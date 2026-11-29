@@ -33,19 +33,20 @@
 
   <!-- ====================== MAC GECMISI ====================== -->
   <section class="screen" id="screen-history">
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
     <div class="stack">
       <h2 class="title">MAC GECMISI</h2>
       <div class="hist-sum" id="hist-sum"></div>
       <div class="hist-list" id="hist-list"></div>
       <div class="menu">
         <button class="btn btn-ghost" data-action="clearHistory" id="hist-clear">GECMISI SIL</button>
-        <button class="btn btn-ghost" data-go="menu">GERI</button>
       </div>
     </div>
   </section>
 
   <!-- ====================== AYARLAR ====================== -->
   <section class="screen" id="screen-settings">
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
     <div class="stack">
       <h2 class="title">AYARLAR</h2>
 
@@ -95,12 +96,12 @@
         </div>
       </div>
 
-      <button class="btn btn-ghost" data-go="menu">GERI</button>
     </div>
   </section>
 
   <!-- ====================== IKI KISI: RENK SECIMI ====================== -->
   <section class="screen" id="screen-colors">
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
     <div class="stack">
       <h2 class="title">RENKLERI SECIN</h2>
       <p class="hint">Bir rengi secen oyuncu onu alir; obur oyuncu ayni rengi secemez.</p>
@@ -119,13 +120,13 @@
 
       <div class="menu">
         <button class="btn btn-primary" data-action="startLocal">BASLA</button>
-        <button class="btn btn-ghost" data-go="menu">GERI</button>
       </div>
     </div>
   </section>
 
   <!-- ====================== SEVIYE ====================== -->
   <section class="screen" id="screen-levels">
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
     <div class="stack">
       <h2 class="title">CPU ZORLUGU</h2>
       <div class="menu">
@@ -139,12 +140,12 @@
           <strong>ZOR</strong><em>Tam guc arama &mdash; hata affetmez</em>
         </button>
       </div>
-      <button class="btn btn-ghost" data-go="menu">GERI</button>
     </div>
   </section>
 
   <!-- ====================== ONLINE ====================== -->
   <section class="screen" id="screen-online">
+    <button class="btn-back" data-go="menu" id="online-back" aria-label="Geri"><span>←</span>GERI</button>
     <div class="stack">
       <h2 class="title">ONLINE</h2>
       <div class="net-state" id="net-state">Baglaniyor&hellip;</div>
@@ -169,7 +170,6 @@
         <button class="btn btn-ghost" data-action="cancelQueue">VAZGEC</button>
       </div>
 
-      <button class="btn btn-ghost" data-go="menu" id="online-back">GERI</button>
     </div>
   </section>
 

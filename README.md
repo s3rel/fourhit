@@ -499,3 +499,6 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 | &#128266; | Ses ac/kapa |
 
 Ana menu: **TEK KISI**, **IKI KISI**, **ONLINE**, **GECMIS**, **AYARLAR**.
+
+Alt ekranlarda **GERI** sol ust kosede sabittir; icerik uzun olup kaydirilsa
+bile yerinde kalir.

@@ -144,6 +144,39 @@ body { background: transparent; }
 
 .btn-small { padding: 12px 16px; font-size: 14px; }
 
+/* Geri: alt ekranlarin SOL UST kosesinde sabit durur.
+ * Icerik uzun olup kaydirilsa bile yerinde kalir (position: fixed). */
+.btn-back {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(12px, env(safe-area-inset-left));
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  appearance: none;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(6, 9, 22, .62);
+  backdrop-filter: blur(4px);
+  color: var(--muted);
+  font: inherit;
+  font-weight: 800;
+  font-size: 12.5px;
+  letter-spacing: 1.4px;
+  padding: 9px 14px 9px 11px;
+  cursor: pointer;
+  transition: color .12s ease, border-color .12s ease, transform .08s ease;
+}
+.btn-back span { font-size: 16px; line-height: 1; }
+.btn-back:hover { color: var(--ink); border-color: var(--accent); }
+.btn-back:active { transform: translateX(-2px); }
+.btn-back:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* geri dugmesi olan ekranlarda icerik ustten yapismasin */
+#screen-history, #screen-settings, #screen-colors,
+#screen-levels, #screen-online { padding-top: 68px; }
+
 .btn-level { display: flex; flex-direction: column; gap: 3px; align-items: center; }
 .btn-level strong { font-size: 19px; letter-spacing: 2px; }
 .btn-level em { font-style: normal; font-size: 12px; font-weight: 500; opacity: .78; letter-spacing: .2px; }
