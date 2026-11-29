@@ -113,6 +113,17 @@ function closeRoom(room, reason) {
 
 function opponentOf(room, p) { return room.players.find(x => x !== p) || null; }
 
+/* Iki oyuncu ayni rengi secmis olabilir. 1. koltuk secimini korur,
+ * 2. koltuga onun tam karsiti verilir; boylece taslar hicbir zaman
+ * karistirilamaz. Koltuk sirasiyla doner. */
+function seatColors(room) {
+  const a = room.players[0], b = room.players[1];
+  const c1 = CONFIG.colorById(a ? a.color : null).id;
+  let c2 = CONFIG.colorById(b ? b.color : null).id;
+  if (!b || c2 === c1) c2 = CONFIG.opponentOf(c1).id;
+  return [c1, c2];
+}
+
 /* ---------------------------------------------------------------- oyun */
 
 function roundsOf(room) { return CONFIG.modeFor(room.connect).rounds; }
@@ -153,6 +164,7 @@ function startRound(room, keepStarter) {
       redraws: room.redraws,
       connect: room.connect,
       lock: room.lock,
+      colors: seatColors(room),
       totalRounds: R.length,
       names: room.players.map(x => x.name)
     });
@@ -280,6 +292,7 @@ function syncTo(p, room) {
     turnMs: TURN_MS,
     connect: room.connect,
     lock: room.lock,
+    colors: seatColors(room),
     totalRounds: R.length,
     names: room.players.map(x => x.name)
   });
@@ -340,6 +353,7 @@ wss.on('connection', (ws, req) => {
         if (player.ws && player.ws !== ws) { try { player.ws.close(); } catch (e) {} }
         player.ws = ws;
         player.name = m.name || player.name;
+        if (m.color) player.color = CONFIG.colorById(m.color).id;
         send(player, { t: 'welcome', id: player.id, token: player.token, name: player.name, resumed: true });
         const room = player.room && rooms.get(player.room);
         if (room) {
@@ -354,7 +368,8 @@ wss.on('connection', (ws, req) => {
       const token = newToken();
       player = {
         id: uid(6), token, name: (m.name || '').toString().slice(0, 16) || ('Oyuncu ' + uid(3)),
-        ws, room: null, seat: 0, graceTimer: null
+        ws, room: null, seat: 0, graceTimer: null,
+        color: CONFIG.colorById(m.color).id
       };
       players.set(token, player);
       send(player, { t: 'welcome', id: player.id, token, name: player.name });
@@ -367,6 +382,7 @@ wss.on('connection', (ws, req) => {
     switch (m.t) {
       case 'quickmatch': {
         if (player.room) return;
+        if (m.color) player.color = CONFIG.colorById(m.color).id;
         player.pref = { connect: m.connect === 6 ? 6 : 4, lock: m.lock === 'longest' ? 'longest' : 'replay' };
         if (!queue.includes(player.token)) queue.push(player.token);
         send(player, { t: 'queued', size: queue.length });
@@ -376,6 +392,7 @@ wss.on('connection', (ws, req) => {
       case 'createRoom': {
         if (player.room) return;
         queue = queue.filter(t => t !== player.token);
+        if (m.color) player.color = CONFIG.colorById(m.color).id;
         const r = createRoom(player, false, { connect: m.connect, lock: m.lock });
         send(player, { t: 'room', code: r.code, you: 1, waiting: true, connect: r.connect });
         log('oda kuruldu', r.code, player.name, r.connect + 'lu');
@@ -388,6 +405,7 @@ wss.on('connection', (ws, req) => {
         if (!r) return send(player, { t: 'error', code: 'yok', message: 'Boyle bir oda yok.' });
         if (r.players.length >= 2) return send(player, { t: 'error', code: 'dolu', message: 'Oda dolu.' });
         queue = queue.filter(t => t !== player.token);
+        if (m.color) player.color = CONFIG.colorById(m.color).id;
         player.seat = 2;
         player.room = r.code;
         r.players.push(player);

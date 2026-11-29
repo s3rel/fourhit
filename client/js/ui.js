@@ -104,6 +104,60 @@
       ov.hidden = false;
     },
 
+    /* Tur basinda bir kez gecen arena karti. */
+    arenaCard(round, name, board) {
+      const el = $('#arena-card');
+      if (!el) return;
+      $('#arena-round').textContent = round || '';
+      $('#arena-name').textContent = name || '';
+      $('#arena-board').textContent = board || '';
+      el.hidden = true;
+      // animasyonu bastan oynatmak icin yeniden akista birak
+      void el.offsetWidth;
+      el.hidden = false;
+      clearTimeout(UI._arenaT);
+      UI._arenaT = setTimeout(() => { el.hidden = true; }, 1900);
+    },
+
+    /* Tas rengi secici: alti kabarcik + "rakip su rengi alir" satiri. */
+    renderSwatches(colors, selectedId, opponent) {
+      const box = $('#swatches');
+      if (!box) return;
+      box.textContent = '';
+      for (const c of colors) {
+        const b = document.createElement('button');
+        b.className = 'swatch' + (c.id === selectedId ? ' on' : '');
+        b.type = 'button';
+        b.dataset.set = 'color';
+        b.dataset.value = c.id;
+        b.title = c.name;
+        b.setAttribute('aria-label', c.name);
+        b.setAttribute('aria-pressed', c.id === selectedId ? 'true' : 'false');
+        b.style.setProperty('--sw-main', c.main);
+        b.style.setProperty('--sw-light', c.light);
+        b.style.setProperty('--sw-dark', c.dark);
+        box.appendChild(b);
+      }
+      const v = $('#versus');
+      if (!v || !opponent) return;
+      v.textContent = '';
+      const mine = colors.find(c => c.id === selectedId) || colors[0];
+      const chip = (col) => {
+        const d = document.createElement('span');
+        d.className = 'chip';
+        d.style.background = col.main;
+        return d;
+      };
+      v.appendChild(chip(mine));
+      v.appendChild(document.createTextNode(mine.name + ' sen'));
+      const sep = document.createElement('span');
+      sep.textContent = '—';
+      sep.style.opacity = '.5';
+      v.appendChild(sep);
+      v.appendChild(chip(opponent));
+      v.appendChild(document.createTextNode(opponent.name + ' rakip'));
+    },
+
     netState(text, cls) {
       const el = $('#net-state');
       if (!el) return;

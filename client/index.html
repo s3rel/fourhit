@@ -10,20 +10,22 @@
 </head>
 <body>
 
+<canvas id="bg" aria-hidden="true"></canvas>
+
 <div id="app">
 
   <!-- ====================== ANA MENU ====================== -->
   <section class="screen is-active" id="screen-menu">
     <div class="stack">
       <h1 class="logo">FOUR<span>HIT</span></h1>
-      <p class="tagline">Dort tasi yan yana diz &mdash; yatay, dikey ya da capraz</p>
+      <p class="tagline">Dort tasi yan yana diz. Yatay, dikey, capraz &mdash; fark etmez.</p>
       <div class="menu">
         <button class="btn btn-primary" data-go="levels">TEK KISI</button>
         <button class="btn" data-action="local2p">IKI KISI</button>
         <button class="btn" data-go="online">ONLINE</button>
         <button class="btn btn-ghost" data-go="settings">AYARLAR</button>
       </div>
-      <p class="hint">3 tur &middot; 2 turu alan maci kazanir &middot; her tur farkli tabla</p>
+      <p class="hint">Uc arena, uc ayri tabla. Ikisini alan maci alir.</p>
       <p class="hint" id="menu-mode"></p>
     </div>
   </section>
@@ -34,10 +36,7 @@
       <h2 class="title">AYARLAR</h2>
 
       <div class="setting">
-        <div class="setting-head">
-          <span class="setting-name">BIRLESTIRME</span>
-          <span class="setting-note">Kac tas yan yana gelirse tur kazanilir</span>
-        </div>
+        <h3 class="setting-q">Kac tas yan yana gelsin?</h3>
         <div class="seg" id="seg-connect">
           <button class="seg-btn" data-set="connect" data-value="4">4'LU</button>
           <button class="seg-btn" data-set="connect" data-value="6">6'LI</button>
@@ -59,10 +58,15 @@
       </div>
 
       <div class="setting">
-        <div class="setting-head">
-          <span class="setting-name">KILITLENINCE</span>
-          <span class="setting-note">Kimse hedefe ulasamaz hale gelirse</span>
-        </div>
+        <h3 class="setting-q">Tas rengin</h3>
+        <p class="setting-note">Rakip her zaman bunun tam karsitini alir.</p>
+        <div class="swatches" id="swatches"></div>
+        <div class="versus" id="versus"></div>
+      </div>
+
+      <div class="setting">
+        <h3 class="setting-q">Tabla kilitlenirse ne olsun?</h3>
+        <p class="setting-note">Iki taraf da hedefe ulasamaz hale geldiginde.</p>
         <div class="seg" id="seg-lock">
           <button class="seg-btn" data-set="lock" data-value="replay">TUR BASTAN</button>
           <button class="seg-btn" data-set="lock" data-value="longest">EN UZUN DIZI</button>
@@ -70,9 +74,7 @@
       </div>
 
       <div class="setting">
-        <div class="setting-head">
-          <span class="setting-name">SES</span>
-        </div>
+        <h3 class="setting-q">Ses</h3>
         <div class="seg" id="seg-sound">
           <button class="seg-btn" data-set="muted" data-value="0">ACIK</button>
           <button class="seg-btn" data-set="muted" data-value="1">KAPALI</button>
@@ -171,6 +173,13 @@
       <span class="status" id="status"></span>
     </footer>
 
+    <!-- tur gecisi: arena karti -->
+    <div class="arena-card" id="arena-card" hidden>
+      <span class="arena-round" id="arena-round"></span>
+      <span class="arena-name" id="arena-name"></span>
+      <span class="arena-board" id="arena-board"></span>
+    </div>
+
     <!-- tur / mac sonu -->
     <div class="overlay" id="overlay" hidden>
       <div class="panel">
@@ -211,6 +220,7 @@
 <script src="js/ai.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
+<script src="js/background.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>

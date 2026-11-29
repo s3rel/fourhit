@@ -104,9 +104,25 @@ Ana menu &rarr; **AYARLAR**. Secimler tarayicida saklanir.
 
 | Ayar | Secenekler |
 |------|-----------|
-| BIRLESTIRME | **4'LU** (varsayilan) / 6'LI |
-| KILITLENINCE | **TUR BASTAN** / EN UZUN DIZI |
-| SES | ACIK / KAPALI |
+| Kac tas yan yana gelsin | **4'LU** (varsayilan) / 6'LI |
+| Tas rengin | ALTIN / MERCAN / ORKIDE / LAVANTA / OKYANUS / YOSUN |
+| Tabla kilitlenirse | **TUR BASTAN** / EN UZUN DIZI |
+| Ses | ACIK / KAPALI |
+
+### Tas rengi
+
+Alti renk ton cemberine esit dagitildi; hicbiri digerine benzemez. Secilen renk
+oyuncunun kimligidir, mac boyunca degismez.
+
+Rakip her zaman secilen rengin **ton olarak tam karsitini** alir
+(ALTIN &rarr; LAVANTA, MERCAN &rarr; OKYANUS, ORKIDE &rarr; YOSUN ...), yani iki
+taraf hicbir kosulda karistirilamaz. Online'da iki oyuncu ayni rengi secerse
+sunucu cozer: 1. koltuk secimini korur, 2. koltuk karsita gecer. Renk esleme
+`start` ve `sync` mesajlariyla gonderildigi icin iki istemci her zaman ayni
+tabloyu gorur.
+
+Secilen renk yalnizca taslari degil; menudeki vurgu rengini, butonlari, HUD
+isaretlerini ve kalip demosunu da belirler.
 
 ### 6'li mod: kazanma kaliplari
 
@@ -162,7 +178,35 @@ Demo 4'lu modda 4 duz yonu, 6'li modda 10 temsilci kalibi gosterir.
 
 ---
 
-## 3. CPU
+## 3. Gorsel: uc arena
+
+Mac uc turdur ve her tur **kendi mekaninda** gecer. Tabla sekli zaten her tur
+degisiyordu; artik zemin, tabla malzemesi ve ortam isigi da degisir, boylece
+hicbir tur oncekine benzemez.
+
+| Tur | Arena | Karakter |
+|-----|-------|----------|
+| 1 | **DERIN** | soguk turkuaz, kuyu dibi |
+| 2 | **OCAK** | bakir / koz, sicak |
+| 3 | **ZIRVE** | mor / indigo, sahne |
+
+- `background.js` tam ekran canli bir zemin cizer: arenanin dikey gecisi,
+  agir agir suruklenen iki isik lekesi, yukari suzulen sonuk tas siluetleri ve
+  bir vinyet. Arena degisince renkler aniden degismez, uzerine yumusakca gecilir.
+- Tabla plakasi arenanin malzemesini alir; delikler alttan koyu golge, ustten
+  ince isik alarak oyulmus durur.
+- Tas yere oturdugunda kivilcim, kazanildiginda dizilimin her hucresinden
+  patlama cikar.
+- Tur basinda bir kez **arena karti** gecer: tur numarasi, arena adi, tabla ve olcu.
+- `prefers-reduced-motion` aciksa zemin hareketi ve dongulu animasyonlar durur;
+  oyun tamamen oynanabilir kalir.
+
+Menude zemin modu degisir: taslar iri ve biraz daha belirgin suzulur, oyunda
+dikkat dagitmamak icin sonuklesir.
+
+---
+
+## 4. CPU
 
 `client/js/ai.js` &mdash; negamax + alfa-beta budama, iteratif derinlesme,
 Zobrist transpozisyon tablosu, killer/history hamle siralamasi. Tum siluet
@@ -212,7 +256,7 @@ Taktik dogrulamasi:
 
 ---
 
-## 4. Online
+## 5. Online
 
 Sunucu **hakemdir**: tabla, sira ve sure sunucuda tutulur. Istemci yalnizca
 "su sutuna oynamak istiyorum" der; onay gelmeden tahtaya tas konmaz. Sirasi
@@ -257,7 +301,7 @@ en uzun dizi karari), `dead` (kilitlendi, tur bastan).
 
 ---
 
-## 5. Dosya duzeni
+## 6. Dosya duzeni
 
 ```
 fourhit/
@@ -271,6 +315,7 @@ fourhit/
       ai.js           CPU arama motoru
       ai.worker.js    CPU'yu arka planda calistirir
       render.js       canvas cizimi ve animasyon
+      background.js   canli arena zemini
       demo.js         kazanma kaliplari animasyonu
       audio.js        ses (dosyasiz, WebAudio ile uretilir)
       net.js          WebSocket istemcisi
@@ -289,7 +334,7 @@ kurallar tek yerde tanimlidir, istemci ile sunucu ayrisamaz.
 
 ---
 
-## 6. Calistirma
+## 7. Calistirma
 
 **Yerel**
 
@@ -331,7 +376,7 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 
 ---
 
-## 7. Kontroller
+## 8. Kontroller
 
 | | |
 |---|---|

@@ -21,6 +21,9 @@
       winT: 0,
       drops: [],          // {col,row,player,t,dur,onDone}
       anim: new Set(),    // animasyonu suren hucreler: izgaradan cizilmez
+      theme: C.LOBBY,     // arena: tabla malzemesi ve delik rengi
+      colors: [C.PIECE_COLORS[0], C.PIECE_COLORS[3]],   // [1. oyuncu, 2. oyuncu]
+      parts: [],          // kivilcimlar
       shake: 0,
       geom: null,
       dpr: 1,
@@ -85,10 +88,11 @@
       view.spans = spans;
       const mp = Math.min(geom.pad, geom.cell * 0.16);
 
+      const th = view.theme;
       const grd = p.createLinearGradient(geom.bx, geom.by, geom.bx, geom.by + geom.bh);
-      grd.addColorStop(0, C.COLORS.boardL);
-      grd.addColorStop(0.5, C.COLORS.board);
-      grd.addColorStop(1, C.COLORS.boardD);
+      grd.addColorStop(0, th.light);
+      grd.addColorStop(0.45, th.face);
+      grd.addColorStop(1, th.dark);
       p.fillStyle = grd;
       p.shadowColor = 'rgba(0,0,0,0.45)';
       p.shadowBlur = 22;
@@ -115,6 +119,18 @@
       p.fill();
       p.shadowColor = 'transparent';
 
+      // capraz isik bandi: duz yuzeyi malzemeye cevirir
+      p.save();
+      p.clip();
+      const sheen = p.createLinearGradient(geom.bx, geom.by, geom.bx + geom.bw, geom.by + geom.bh);
+      sheen.addColorStop(0.00, 'rgba(255,255,255,0.00)');
+      sheen.addColorStop(0.34, 'rgba(255,255,255,0.13)');
+      sheen.addColorStop(0.46, 'rgba(255,255,255,0.02)');
+      sheen.addColorStop(1.00, 'rgba(0,0,0,0.20)');
+      p.fillStyle = sheen;
+      p.fillRect(geom.bx - 40, geom.by - 40, geom.bw + 80, geom.bh + 80);
+      p.restore();
+
       // delikleri ac
       p.globalCompositeOperation = 'destination-out';
       for (let r = 0; r < g.rows; r++) {
@@ -139,9 +155,8 @@
     }
 
     function drawPiece(x, y, rad, player, alpha) {
-      const col = player === 1
-        ? [C.COLORS.p1l, C.COLORS.p1, C.COLORS.p1d]
-        : [C.COLORS.p2l, C.COLORS.p2, C.COLORS.p2d];
+      const t = view.colors[player === 1 ? 0 : 1];
+      const col = [t.light, t.main, t.dark];
       ctx.save();
       if (alpha !== undefined) ctx.globalAlpha = alpha;
       const grd = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.4, rad * 0.1, x, y, rad);
@@ -162,6 +177,43 @@
       ctx.lineWidth = Math.max(1, rad * 0.08);
       ctx.stroke();
       ctx.restore();
+    }
+
+    /* Tas yere oturdugunda kivilcim, kazaninca patlama. */
+    function spark(x, y, player, n, power) {
+      const t = view.colors[player === 1 ? 0 : 1];
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = (0.4 + Math.random()) * power;
+        view.parts.push({
+          x, y,
+          vx: Math.cos(a) * sp,
+          vy: Math.sin(a) * sp - power * 0.4,
+          life: 0,
+          max: 420 + Math.random() * 420,
+          r: 1.6 + Math.random() * 2.6,
+          c: Math.random() < 0.35 ? t.light : t.main
+        });
+      }
+    }
+
+    function drawParts(dt) {
+      for (let i = view.parts.length - 1; i >= 0; i--) {
+        const p = view.parts[i];
+        p.life += dt;
+        if (p.life >= p.max) { view.parts.splice(i, 1); continue; }
+        const k = p.life / p.max;
+        p.x += p.vx * dt * 0.06;
+        p.y += p.vy * dt * 0.06;
+        p.vy += dt * 0.0016 * 60;        // yercekimi
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * 0.9;
+        ctx.fillStyle = p.c;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
 
     function roundRect(x, y, w, h, r) {
@@ -193,7 +245,7 @@
       ctx.translate(sx, sy);
 
       // --- delik zeminleri (plakanin arkasi) ---
-      ctx.fillStyle = C.COLORS.hole;
+      ctx.fillStyle = view.theme.hole;
       for (let r = 0; r < g.rows; r++) {
         for (let c = 0; c < g.cols; c++) {
           if (g.cells[r * g.cols + c] === -1) continue;
@@ -230,6 +282,7 @@
           view.drops.splice(i, 1);
           view.anim.delete(d.row * g.cols + d.col);
           view.shake = Math.min(1, view.shake + 0.45);
+          spark(target.x, target.y + geom.r * 0.5, d.player, 7, 1.5);
           if (d.onDone) d.onDone();
           continue;
         }
@@ -244,15 +297,20 @@
         ctx.restore();
       }
 
-      // delik kenarlari
-      ctx.lineWidth = Math.max(1.5, geom.cell * 0.05);
-      ctx.strokeStyle = 'rgba(0,0,0,0.30)';
+      // delik kenarlari: altta koyu golge, ustte ince isik -> delik oyulmus durur
+      const lw = Math.max(1.5, geom.cell * 0.055);
       for (let r = 0; r < g.rows; r++) {
         for (let c = 0; c < g.cols; c++) {
           if (g.cells[r * g.cols + c] === -1) continue;   // duvar: plakada cizildi
           const p = cellXY(r, c);
+          ctx.lineWidth = lw;
+          ctx.strokeStyle = 'rgba(0,0,0,0.45)';
           ctx.beginPath();
-          ctx.arc(p.x, p.y, geom.r, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, geom.r, Math.PI * 0.15, Math.PI * 0.95);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, geom.r, Math.PI * 1.1, Math.PI * 1.95);
           ctx.stroke();
         }
       }
@@ -276,7 +334,7 @@
           // ok
           ctx.save();
           ctx.globalAlpha = 0.65 + Math.sin(ts / 220) * 0.25;
-          ctx.fillStyle = g.turn === 1 ? C.COLORS.p1 : C.COLORS.p2;
+          ctx.fillStyle = view.colors[g.turn === 1 ? 0 : 1].main;
           const ax = geom.bx + geom.pad + view.hover * geom.cell + geom.cell / 2;
           const ay = hTop - geom.cell * 0.10;
           ctx.beginPath();
@@ -315,6 +373,8 @@
         ctx.restore();
       }
 
+      drawParts(dt);
+
       ctx.restore();
       requestAnimationFrame(render);
     }
@@ -336,7 +396,22 @@
     view.setGame = function (g) { view.game = g; view.winLine = null; view.drops.length = 0; view.anim.clear(); layout(); };
     view.resize = layout;
     view.setHover = function (c) { view.hover = c; };
-    view.setWinLine = function (cells) { view.winLine = cells; view.winT = 0; };
+    view.setWinLine = function (cells) {
+      view.winLine = cells;
+      view.winT = 0;
+      if (cells && cells.length && view.geom && view.game) {
+        const g = view.game;
+        const who = g.cells[cells[0]] === 2 ? 2 : 1;
+        for (const idx of cells) {
+          const q = cellXY(Math.floor(idx / g.cols), idx % g.cols);
+          spark(q.x, q.y, who, 14, 3.2);
+        }
+        view.shake = 1;
+      }
+    };
+    view.setTheme = function (t) { view.theme = t; layout(); };
+    view.setColors = function (pair) { view.colors = pair; };
+    view.burst = spark;
     view.setEnabled = function (b) { view.enabled = b; if (!b) view.hover = -1; };
     view.isAnimating = function () { return view.drops.length > 0; };
     view.drop = function (col, row, player, onDone) {

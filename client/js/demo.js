@@ -26,6 +26,7 @@
       running: false,
       lastTs: 0,
       need: 4,
+      color: C.PIECE_COLORS[0],
       onLabel: o.onLabel || function () {}
     };
 
@@ -115,16 +116,17 @@
     function drawPiece(x, y, rad, alpha) {
       ctx.save();
       ctx.globalAlpha = alpha;
+      const t = d.color;
       const grd = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.4, rad * 0.1, x, y, rad);
-      grd.addColorStop(0, C.COLORS.p1l);
-      grd.addColorStop(0.55, C.COLORS.p1);
-      grd.addColorStop(1, C.COLORS.p1d);
+      grd.addColorStop(0, t.light);
+      grd.addColorStop(0.55, t.main);
+      grd.addColorStop(1, t.dark);
       ctx.beginPath();
       ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fillStyle = grd;
       ctx.fill();
       ctx.lineWidth = Math.max(1.2, rad * 0.12);
-      ctx.strokeStyle = C.COLORS.p1d;
+      ctx.strokeStyle = t.dark;
       ctx.stroke();
       ctx.restore();
     }
@@ -150,6 +152,7 @@
       requestAnimationFrame(tick);
     }
 
+    d.setColor = function (c) { d.color = c; };
     d.setNeed = function (need) {
       d.need = need;
       d.items = root.Boards.showcase(need);

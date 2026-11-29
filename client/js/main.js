@@ -39,6 +39,38 @@
   const view = root.Render.create($('#board'));
   view.start();
 
+  const bg = root.Background.create($('#bg'));
+  bg.start();
+
+  /* Arena: zemin, tabla malzemesi ve vurgu rengi birlikte degisir. */
+  function applyArena(theme) {
+    app.arena = theme;
+    bg.setTheme(theme);
+    view.setTheme(theme);
+    document.documentElement.style.setProperty('--accent', theme.accent);
+  }
+
+  /* Renkler KOLTUK sirasiyla verilir: [1. oyuncu, 2. oyuncu]. */
+  function applySeatColors(id1, id2) {
+    const bySeat = [C.colorById(id1), C.colorById(id2)];
+    app.colors = bySeat;
+    view.setColors(bySeat);
+    bg.setColors(bySeat);
+    // demo her zaman OYUNCUNUN kendi rengini gosterir
+    const mine = bySeat[app.youSeat === 2 ? 1 : 0];
+    if (demoSet) demoSet.setColor(mine);
+    if (demoHow) demoHow.setColor(mine);
+    const rs = document.documentElement.style;
+    rs.setProperty('--p1', bySeat[0].main);
+    rs.setProperty('--p2', bySeat[1].main);
+  }
+
+  /* Yerel modlar: oyuncunun secimi 1. koltuk, karsiti 2. koltuk. */
+  function applyColors(mineId) {
+    const pair = C.colorPair(mineId);
+    applySeatColors(pair[0].id, pair[1].id);
+  }
+
   /* ---------------------------------------------------------------- yardimcilar */
 
   function seatName(seat) { return app.names[seat - 1] || ('OYUNCU ' + seat); }
@@ -121,6 +153,7 @@
       ? ['SEN', 'CPU ' + C.LEVELS[app.level].label]
       : ['OYUNCU 1', 'OYUNCU 2'];
     $('#restart-btn').hidden = false;
+    bg.setMode('game');
     UI.show('game');
     UI.overlay(null);
     if (demoSet) demoSet.stop();
@@ -143,10 +176,13 @@
     app.busy = false;
     app.over = false;
 
+    const arena = C.arenaFor(app.roundIndex);
+    applyArena(arena);
     view.setGame(app.game);
     view.setEnabled(true);
     UI.overlay(null);
     UI.setRound(r.label + '  ' + r.rows + 'x' + r.cols + '  ' + connLabel(S.connect), app.spec.name);
+    UI.arenaCard(r.label, arena.name, app.spec.name + '  ' + r.rows + 'x' + r.cols);
     UI.status(app.redraws ? 'Tur yeniden basladi (' + app.redraws + ')' : '');
     refreshHud();
     beginTurn();
@@ -449,10 +485,16 @@
       app.spec.rows + 'x' + app.spec.cols + '  ' + connLabel(app.spec.need),
       m.boardName || app.spec.name);
     UI.status('');
+    const arena = C.arenaFor(m.roundIndex);
+    applyArena(arena);
+    if (m.colors) applySeatColors(m.colors[0], m.colors[1]);
+    else applyColors(S.color);
     view.setGame(app.game);
     view.setEnabled(true);
     refreshHud();
     startTimer(m.turnMs);
+    UI.arenaCard(m.roundLabel || ('TUR ' + (m.roundIndex + 1)), arena.name,
+                 app.spec.name + '  ' + app.spec.rows + 'x' + app.spec.cols);
     maybeShowHowto(app.spec.need);
   }
 
@@ -614,6 +656,8 @@
       ' · kilitlenince ' + (S.lock === 'longest' ? 'en uzun dizi kazanir' : 'tur bastan baslar');
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
     settingsDemo().setNeed(S.connect);
+    settingsDemo().setColor(C.colorById(S.color));
+    UI.renderSwatches(C.PIECE_COLORS, S.color, C.opponentOf(S.color));
   }
 
   function applySetting(key, value) {
@@ -623,6 +667,9 @@
       if (S.connect === 6 && S.lock === 'replay') S.lock = 'longest';
     } else if (key === 'lock') {
       S.lock = value === 'longest' ? 'longest' : 'replay';
+    } else if (key === 'color') {
+      S.color = C.colorById(value).id;
+      applyColors(S.color);
     } else if (key === 'muted') {
       S.muted = value === '1';
       Sfx.setMuted(S.muted);
@@ -642,6 +689,8 @@
     view.setGame(null);
     UI.overlay(null);
     closeHowto();
+    bg.setMode('menu');
+    applyArena(C.LOBBY);
     UI.toast('');
     UI.show('menu');
   }
@@ -700,15 +749,15 @@
       case 'howtoOpen': return openHowto(app.game ? app.game.need : S.connect);
       case 'howtoClose': return closeHowto();
       case 'quickmatch':
-        ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock });
+        ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock, color: S.color });
         return UI.onlineMode('waiting', { text: 'Rakip araniyor… (' + connLabel(S.connect) + ')' });
       case 'createRoom':
-        ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock });
+        ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock, color: S.color });
         return UI.onlineMode('waiting', { text: 'Oda kuruluyor…' });
       case 'joinRoom': {
         const code = ($('#room-code').value || '').toUpperCase().trim();
         if (code.length < 4) return UI.toast('Oda kodunu gir', 1800);
-        ensureNet().send({ t: 'joinRoom', code });
+        ensureNet().send({ t: 'joinRoom', code, color: S.color });
         return UI.onlineMode('waiting', { text: 'Odaya katiliniyor…' });
       }
       case 'cancelQueue': if (app.net) app.net.send({ t: 'leave' }); return UI.onlineMode('menu');
@@ -733,6 +782,8 @@
 
   /* ilk acilis */
   Sfx.setMuted(S.muted);
+  applyArena(C.LOBBY);
+  applyColors(S.color);
   renderSettings();
   UI.show('menu');
 
