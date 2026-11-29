@@ -124,7 +124,7 @@
       p.clip();
       const sheen = p.createLinearGradient(geom.bx, geom.by, geom.bx + geom.bw, geom.by + geom.bh);
       sheen.addColorStop(0.00, 'rgba(255,255,255,0.00)');
-      sheen.addColorStop(0.34, 'rgba(255,255,255,0.13)');
+      sheen.addColorStop(0.34, 'rgba(255,255,255,0.08)');
       sheen.addColorStop(0.46, 'rgba(255,255,255,0.02)');
       sheen.addColorStop(1.00, 'rgba(0,0,0,0.20)');
       p.fillStyle = sheen;

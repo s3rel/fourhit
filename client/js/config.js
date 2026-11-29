@@ -59,13 +59,22 @@
 
   const STORE = 'fourhit.settings';
 
+  /* Alti tas rengi ve her birinin RAKIP rengi.
+   *
+   * Eslesmeler elle secildi, ton farkina birakilmadi: iki acik mor tonu
+   * (orkide/lavanta) ton cemberinde uzak gorunuyor ama ekranda birbirine
+   * benziyordu. Kurallar:
+   *   - her cift hem TON hem PARLAKLIK olarak ayrisir
+   *   - kirmizi-yesil ciftinden kacinilir (en yaygin renk korlugu bunu karistirir)
+   *   - eslesme karsiliklidir: A'nin rakibi B ise B'nin rakibi de A'dir
+   */
   const PIECE_COLORS = [
-    { id: 'altin',   name: 'ALTIN',   hue: 45,  main: '#ffc93c', light: '#fff0b0', dark: '#9a6a00' },
-    { id: 'mercan',  name: 'MERCAN',  hue: 350, main: '#ff4d6d', light: '#ffc2cd', dark: '#8f0523' },
-    { id: 'orkide',  name: 'ORKIDE',  hue: 300, main: '#e879f9', light: '#f8d1ff', dark: '#86198f' },
-    { id: 'lavanta', name: 'LAVANTA', hue: 255, main: '#a78bfa', light: '#ddd3ff', dark: '#4c2889' },
-    { id: 'okyanus', name: 'OKYANUS', hue: 190, main: '#22d3ee', light: '#b6f3ff', dark: '#0b6b7e' },
-    { id: 'yosun',   name: 'YOSUN',   hue: 142, main: '#4ade80', light: '#c6f6d5', dark: '#14663a' }
+    { id: 'altin',   name: 'ALTIN',   rival: 'mor',     main: '#ffc93c', light: '#fff0b0', dark: '#9a6a00' },
+    { id: 'okyanus', name: 'OKYANUS', rival: 'mercan',  main: '#22d3ee', light: '#b6f3ff', dark: '#0b6b7e' },
+    { id: 'mercan',  name: 'MERCAN',  rival: 'okyanus', main: '#ff4d6d', light: '#ffc2cd', dark: '#8f0523' },
+    { id: 'yosun',   name: 'YOSUN',   rival: 'gumus',   main: '#4ade80', light: '#c6f6d5', dark: '#14663a' },
+    { id: 'mor',     name: 'MOR',     rival: 'altin',   main: '#c15cff', light: '#f0d6ff', dark: '#6a1fb8' },
+    { id: 'gumus',   name: 'GUMUS',   rival: 'yosun',   main: '#dfe7f5', light: '#ffffff', dark: '#5f6b84' }
   ];
 
   function load() {
@@ -107,18 +116,11 @@
       return this.PIECE_COLORS.find(c => c.id === id) || this.PIECE_COLORS[0];
     },
 
-    /* Rakibe, secilen renkten ton olarak EN UZAK rengi verir; iki taraf
-     * hicbir zaman ayni ya da birbirine yakin renkte olmaz. */
+    /* Secilen rengin rakip rengi. Eslesme karsiliklidir. */
     opponentOf(id) {
       const mine = this.colorById(id);
-      let best = null, bestD = -1;
-      for (const c of this.PIECE_COLORS) {
-        if (c.id === mine.id) continue;
-        let d = Math.abs(c.hue - mine.hue) % 360;
-        if (d > 180) d = 360 - d;
-        if (d > bestD) { bestD = d; best = c; }
-      }
-      return best || this.PIECE_COLORS[1];
+      return this.PIECE_COLORS.find(c => c.id === mine.rival) ||
+             this.PIECE_COLORS.find(c => c.id !== mine.id);
     },
 
     /* [1. oyuncunun rengi, 2. oyuncunun rengi] */
@@ -142,13 +144,13 @@
       {
         id: 'ocak', name: 'OCAK',
         bgDeep: '#150802', bgMid: '#35150a', glowA: '#8a3209', glowB: '#4a1a09',
-        face: '#a8490f', dark: '#5a2206', light: '#e07a28', rim: '#2a1004',
+        face: '#8c3a0c', dark: '#471a04', light: '#bf5c18', rim: '#2a1004',
         hole: '#190802', accent: '#ff9545'
       },
       {
         id: 'zirve', name: 'ZIRVE',
         bgDeep: '#0b0618', bgMid: '#1e1040', glowA: '#4a1f9e', glowB: '#2a1366',
-        face: '#5b34c7', dark: '#2a1670', light: '#8f6bff', rim: '#160a3f',
+        face: '#3a2185', dark: '#1a0d4a', light: '#5634ab', rim: '#160a3f',
         hole: '#0a0520', accent: '#a98bff'
       }
     ],

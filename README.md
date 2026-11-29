@@ -105,21 +105,38 @@ Ana menu &rarr; **AYARLAR**. Secimler tarayicida saklanir.
 | Ayar | Secenekler |
 |------|-----------|
 | Kac tas yan yana gelsin | **4'LU** (varsayilan) / 6'LI |
-| Tas rengin | ALTIN / MERCAN / ORKIDE / LAVANTA / OKYANUS / YOSUN |
+| Tas rengin | ALTIN / OKYANUS / MERCAN / YOSUN / MOR / GUMUS |
 | Tabla kilitlenirse | **TUR BASTAN** / EN UZUN DIZI |
 | Ses | ACIK / KAPALI |
 
 ### Tas rengi
 
-Alti renk ton cemberine esit dagitildi; hicbiri digerine benzemez. Secilen renk
-oyuncunun kimligidir, mac boyunca degismez.
+Secilen renk oyuncunun kimligidir, mac boyunca degismez. Rakibin rengi
+secime gore **kendiliginden** belirlenir:
 
-Rakip her zaman secilen rengin **ton olarak tam karsitini** alir
-(ALTIN &rarr; LAVANTA, MERCAN &rarr; OKYANUS, ORKIDE &rarr; YOSUN ...), yani iki
-taraf hicbir kosulda karistirilamaz. Online'da iki oyuncu ayni rengi secerse
-sunucu cozer: 1. koltuk secimini korur, 2. koltuk karsita gecer. Renk esleme
-`start` ve `sync` mesajlariyla gonderildigi icin iki istemci her zaman ayni
-tabloyu gorur.
+| Sen | Rakip |
+|-----|-------|
+| ALTIN `#ffc93c` | MOR `#c15cff` |
+| OKYANUS `#22d3ee` | MERCAN `#ff4d6d` |
+| YOSUN `#4ade80` | GUMUS `#dfe7f5` |
+
+Eslesmeler **karsiliklidir** (MOR secersen rakip ALTIN olur) ve elle secildi,
+ton farkina birakilmadi. Ton cemberinde uzak duran iki renk ekranda yine de
+birbirine benzeyebiliyor &mdash; onceki palette acik mor tonlari (ORKIDE ve
+LAVANTA) 45 derece arayla duruyordu ama ayirt edilemiyordu. Yeni kurallar:
+
+- her cift hem **ton** hem **parlaklik** olarak ayrisir
+- **kirmizi-yesil** cifti kullanilmaz (en yaygin renk korlugu bunu karistirir;
+  mavi-sari ekseni ise korunur)
+- bir macta yalnizca bir cift ekranda olur, yani alti rengin tamaminin
+  birbirinden ayrismasi gerekmez &mdash; yine de secici satirinda ayrisiyorlar
+
+Tabla plakalari her zaman taslardan koyu tutulur, boylece tas hangi arenada
+olursa olsun zeminden ayrilir.
+
+Online'da iki oyuncu ayni rengi secerse sunucu cozer: 1. koltuk secimini
+korur, 2. koltuk karsita gecer. Renk esleme `start` ve `sync` mesajlariyla
+gonderildigi icin iki istemci her zaman ayni tabloyu gorur.
 
 Secilen renk yalnizca taslari degil; menudeki vurgu rengini, butonlari, HUD
 isaretlerini ve kalip demosunu da belirler.
