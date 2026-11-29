@@ -1,0 +1,470 @@
+/* FourHit - online sunucu (VPS)
+ *
+ * Sunucu HAKEMDIR: tabla, sira ve sure burada tutulur. Istemciden gelen her
+ * hamle dogrulanir; gecersizse yok sayilir. Boylece istemci tarafli hile
+ * (baskasinin sirasinda oynama, dolu sutuna atma, sureyi uzatma) mumkun degildir.
+ *
+ * Calistirma:  node server.js            (varsayilan port 8080)
+ *              PORT=3000 node server.js
+ */
+'use strict';
+
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+
+const CONFIG = require('../client/js/config.js');
+const Boards = require('../client/js/boards.js');
+const Engine = require('../client/js/engine.js');
+
+const PORT = Number(process.env.PORT || 8080);
+const CLIENT_DIR = path.resolve(__dirname, '..', 'client');
+const TURN_MS = CONFIG.TURN_SECONDS * 1000;
+const GRACE_MS = CONFIG.RECONNECT_GRACE_MS;
+const ROUND_BREAK_MS = 2600;
+
+/* ---------------------------------------------------------------- statik */
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon',
+  '.webmanifest': 'application/manifest+json'
+};
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    return res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: players.size, uptime: process.uptime() | 0 }));
+  }
+  let rel = decodeURIComponent((req.url || '/').split('?')[0]);
+  if (rel === '/') rel = '/index.html';
+  const file = path.join(CLIENT_DIR, path.normalize(rel).replace(/^([/\\])+/, ''));
+  if (!file.startsWith(CLIENT_DIR)) { res.writeHead(403); return res.end('yasak'); }
+  fs.readFile(file, (err, buf) => {
+    if (err) { res.writeHead(404); return res.end('bulunamadi'); }
+    res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' });
+    res.end(buf);
+  });
+});
+
+/* ---------------------------------------------------------------- durum */
+
+const wss = new WebSocketServer({ server, path: CONFIG.WS_PATH });
+const players = new Map();   // token -> player
+const rooms = new Map();     // code -> room
+let queue = [];              // hizli eslesme bekleyen tokenlar
+
+function uid(n) {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for (let i = 0; i < n; i++) s += abc[(Math.random() * abc.length) | 0];
+  return s;
+}
+function newToken() { return uid(8) + '-' + Date.now().toString(36) + '-' + uid(6); }
+function log(...a) { console.log(new Date().toISOString().slice(11, 19), ...a); }
+
+function send(p, obj) {
+  if (p && p.ws && p.ws.readyState === 1) {
+    try { p.ws.send(JSON.stringify(obj)); } catch (e) { /* yoksay */ }
+  }
+}
+function broadcast(room, obj) { for (const p of room.players) send(p, obj); }
+
+/* ---------------------------------------------------------------- odalar */
+
+function freeCode() {
+  let c;
+  do { c = uid(6); } while (rooms.has(c));
+  return c;
+}
+
+function createRoom(owner, isPublic, opts) {
+  const code = freeCode();
+  const o = opts || {};
+  const room = {
+    code, isPublic: !!isPublic, players: [owner],
+    connect: o.connect === 6 ? 6 : 4,
+    lock: o.lock === 'longest' ? 'longest' : 'replay',
+    roundIndex: 0, score: [0, 0], redraws: 0,
+    game: null, spec: null, starter: 1,
+    turnTimer: null, turnEndsAt: 0, breakTimer: null,
+    lastShapeId: null, over: false
+  };
+  owner.seat = 1;
+  owner.room = code;
+  rooms.set(code, room);
+  return room;
+}
+
+function closeRoom(room, reason) {
+  if (!room) return;
+  clearTimeout(room.turnTimer);
+  clearTimeout(room.breakTimer);
+  for (const p of room.players) {
+    if (p.room === room.code) p.room = null;
+    clearTimeout(p.graceTimer);
+    p.graceTimer = null;
+  }
+  rooms.delete(room.code);
+  log('oda kapandi', room.code, reason || '');
+}
+
+function opponentOf(room, p) { return room.players.find(x => x !== p) || null; }
+
+/* ---------------------------------------------------------------- oyun */
+
+function roundsOf(room) { return CONFIG.modeFor(room.connect).rounds; }
+
+function roundSpecFor(room) {
+  const R = roundsOf(room);
+  const r = R[Math.min(room.roundIndex, R.length - 1)];
+  const spec = Boards.pick(r.rows, r.cols, Math.random, room.lastShapeId, room.connect);
+  room.lastShapeId = spec.id;
+  return spec;
+}
+
+function startRound(room, keepStarter) {
+  clearTimeout(room.breakTimer);
+  room.spec = roundSpecFor(room);
+  room.game = Engine.create(room.spec, room.connect);
+  if (!keepStarter) {
+    // ilk turda rastgele, sonrasinda bir onceki turu KAYBEDEN baslar
+    room.starter = room.roundIndex === 0
+      ? (Math.random() < 0.5 ? 1 : 2)
+      : (room.lastWinner === 1 ? 2 : room.lastWinner === 2 ? 1 : (room.starter === 1 ? 2 : 1));
+  }
+  room.game.turn = room.starter;
+
+  const R = roundsOf(room);
+  const r = R[Math.min(room.roundIndex, R.length - 1)];
+  for (const p of room.players) {
+    send(p, {
+      t: 'start',
+      roundIndex: room.roundIndex,
+      roundLabel: r.label,
+      board: Boards.encode(room.spec),
+      boardName: room.spec.name,
+      you: p.seat,
+      starter: room.starter,
+      turnMs: TURN_MS,
+      score: room.score,
+      redraws: room.redraws,
+      connect: room.connect,
+      lock: room.lock,
+      totalRounds: R.length,
+      names: room.players.map(x => x.name)
+    });
+  }
+  armTurn(room);
+  log('tur basladi', room.code, 'tur', room.roundIndex + 1, room.spec.id,
+      r.rows + 'x' + r.cols, room.connect + 'lu', 'baslayan', room.starter);
+}
+
+function armTurn(room, ms) {
+  clearTimeout(room.turnTimer);
+  if (!room.game || room.game.winner) return;
+  const d = ms || TURN_MS;
+  room.turnEndsAt = Date.now() + d;
+  room.turnTimer = setTimeout(() => onTimeout(room), d + 60);
+}
+
+/* Rakip koptugunda sure durur, dondugunde kaldigi yerden devam eder. */
+function pauseTurn(room) {
+  if (!room.game || room.game.winner) return;
+  room.pausedMsLeft = Math.max(1500, room.turnEndsAt - Date.now());
+  clearTimeout(room.turnTimer);
+  room.turnTimer = null;
+}
+function resumeTurn(room) {
+  if (!room.game || room.game.winner) return;
+  armTurn(room, room.pausedMsLeft || TURN_MS);
+  room.pausedMsLeft = 0;
+}
+
+function onTimeout(room) {
+  if (!room.game || room.game.winner) return;
+  const legal = Engine.legal(room.game);
+  if (!legal.length) return;
+  // merkeze yakin agirlikli rastgele hamle
+  const mid = (room.game.cols - 1) / 2;
+  const w = legal.map(c => 1 + (mid - Math.abs(c - mid)));
+  let total = w.reduce((a, b) => a + b, 0), v = Math.random() * total, col = legal[0];
+  for (let i = 0; i < legal.length; i++) { v -= w[i]; if (v <= 0) { col = legal[i]; break; } }
+  applyMove(room, room.game.turn, col, true);
+}
+
+function applyMove(room, seat, col, byTimeout) {
+  const g = room.game;
+  if (!g || g.winner) return;
+  if (g.turn !== seat) return;
+  const res = Engine.play(g, col);
+  if (!res) return;
+
+  broadcast(room, { t: 'move', col, row: res.row, by: seat, timeout: !!byTimeout, turnMs: TURN_MS });
+
+  const st = Engine.status(g);
+  if (st === 'playing') { armTurn(room); return; }
+
+  clearTimeout(room.turnTimer);
+
+  if (st === 'win') {
+    const w = g.winner;
+    room.lastWinner = w;
+    room.score[w - 1]++;
+    broadcast(room, { t: 'roundEnd', result: 'win', winner: w, line: g.winLine, score: room.score });
+    if (room.score[w - 1] >= CONFIG.ROUNDS_TO_WIN || room.roundIndex + 1 >= roundsOf(room).length) {
+      return endMatch(room);
+    }
+    room.roundIndex++;
+    room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
+  } else {
+    // olu konum: kimse artik hedefe ulasamaz.
+    // 'longest' kuralinda tur en uzun diziyi kurana verilir, beraberlik kalmaz.
+    if (room.lock === 'longest') {
+      const d = Engine.decideLocked(g);
+      if (d.winner) {
+        room.lastWinner = d.winner;
+        room.score[d.winner - 1]++;
+        broadcast(room, { t: 'roundEnd', result: 'longest', winner: d.winner,
+                          runs: [d.p1.max, d.p2.max], score: room.score });
+        if (room.score[d.winner - 1] >= CONFIG.ROUNDS_TO_WIN ||
+            room.roundIndex + 1 >= roundsOf(room).length) return endMatch(room);
+        room.roundIndex++;
+        room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
+        return;
+      }
+    }
+    room.redraws++;
+    broadcast(room, { t: 'roundEnd', result: 'dead', winner: 0, score: room.score, redraws: room.redraws });
+    const giveUp = room.redraws > CONFIG.MAX_REDRAWS;
+    room.breakTimer = setTimeout(() => {
+      if (giveUp) { room.roundIndex++; room.redraws = 0; }
+      if (room.roundIndex >= roundsOf(room).length) return endMatch(room);
+      startRound(room, true);
+    }, ROUND_BREAK_MS);
+  }
+}
+
+function endMatch(room, forfeitWinner) {
+  clearTimeout(room.turnTimer);
+  clearTimeout(room.breakTimer);
+  room.over = true;
+  const winner = forfeitWinner || (room.score[0] > room.score[1] ? 1 : room.score[1] > room.score[0] ? 2 : 0);
+  broadcast(room, { t: 'matchEnd', winner, score: room.score,
+                    forfeit: !!forfeitWinner, totalRounds: roundsOf(room).length });
+  log('mac bitti', room.code, 'kazanan', winner, room.score.join('-'), forfeitWinner ? '(hukmen)' : '');
+}
+
+function syncTo(p, room) {
+  const g = room.game;
+  if (!g) return;
+  const R = roundsOf(room);
+  const r = R[Math.min(room.roundIndex, R.length - 1)];
+  send(p, {
+    t: 'sync',
+    roundIndex: room.roundIndex,
+    roundLabel: r.label,
+    board: Boards.encode(room.spec),
+    boardName: room.spec.name,
+    you: p.seat,
+    starter: room.starter,
+    moves: g.moves.map(m => m.col),
+    turn: g.turn,
+    winner: g.winner,
+    line: g.winLine,
+    score: room.score,
+    msLeft: Math.max(0, room.turnEndsAt - Date.now()),
+    turnMs: TURN_MS,
+    connect: room.connect,
+    lock: room.lock,
+    totalRounds: R.length,
+    names: room.players.map(x => x.name)
+  });
+}
+
+/* ---------------------------------------------------------------- eslestirme */
+
+function tryQuickMatch() {
+  queue = queue.filter(tok => {
+    const p = players.get(tok);
+    return p && p.ws && p.ws.readyState === 1 && !p.room;
+  });
+  // Yalnizca AYNI kurallari (4'lu / 6'li) secen oyuncular eslestirilir.
+  const byMode = new Map();
+  for (const tok of queue) {
+    const p = players.get(tok);
+    const k = (p.pref && p.pref.connect === 6) ? 6 : 4;
+    if (!byMode.has(k)) byMode.set(k, []);
+    byMode.get(k).push(tok);
+  }
+  for (const [mode, toks] of byMode) {
+    while (toks.length >= 2) {
+      const ta = toks.shift(), tb = toks.shift();
+      queue = queue.filter(t => t !== ta && t !== tb);
+      const a = players.get(ta), b = players.get(tb);
+      if (!a || !b) continue;
+      const room = createRoom(a, true, a.pref || { connect: mode });
+      b.seat = 2;
+      b.room = room.code;
+      room.players.push(b);
+      broadcast(room, { t: 'matched', code: room.code, names: [a.name, b.name] });
+      log('eslesme', a.name, 'vs', b.name, room.code, mode + 'lu');
+      setTimeout(() => startRound(room), 900);
+    }
+  }
+  for (const tok of queue) send(players.get(tok), { t: 'queued', size: queue.length });
+}
+
+/* ---------------------------------------------------------------- baglanti */
+
+wss.on('connection', (ws, req) => {
+  let player = null;
+
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+
+  ws.on('message', (raw) => {
+    let m;
+    try { m = JSON.parse(raw); } catch (e) { return; }
+
+    if (m.t === 'hello') {
+      const existing = m.token && players.get(m.token);
+      if (existing) {
+        // yeniden baglanma
+        player = existing;
+        clearTimeout(player.graceTimer);
+        player.graceTimer = null;
+        if (player.ws && player.ws !== ws) { try { player.ws.close(); } catch (e) {} }
+        player.ws = ws;
+        player.name = m.name || player.name;
+        send(player, { t: 'welcome', id: player.id, token: player.token, name: player.name, resumed: true });
+        const room = player.room && rooms.get(player.room);
+        if (room) {
+          const opp = opponentOf(room, player);
+          if (opp) send(opp, { t: 'opponentBack' });
+          resumeTurn(room);
+          syncTo(player, room);
+          log('geri dondu', player.name, room.code);
+        }
+        return;
+      }
+      const token = newToken();
+      player = {
+        id: uid(6), token, name: (m.name || '').toString().slice(0, 16) || ('Oyuncu ' + uid(3)),
+        ws, room: null, seat: 0, graceTimer: null
+      };
+      players.set(token, player);
+      send(player, { t: 'welcome', id: player.id, token, name: player.name });
+      return;
+    }
+
+    if (!player) return;
+    const room = player.room && rooms.get(player.room);
+
+    switch (m.t) {
+      case 'quickmatch': {
+        if (player.room) return;
+        player.pref = { connect: m.connect === 6 ? 6 : 4, lock: m.lock === 'longest' ? 'longest' : 'replay' };
+        if (!queue.includes(player.token)) queue.push(player.token);
+        send(player, { t: 'queued', size: queue.length });
+        tryQuickMatch();
+        break;
+      }
+      case 'createRoom': {
+        if (player.room) return;
+        queue = queue.filter(t => t !== player.token);
+        const r = createRoom(player, false, { connect: m.connect, lock: m.lock });
+        send(player, { t: 'room', code: r.code, you: 1, waiting: true, connect: r.connect });
+        log('oda kuruldu', r.code, player.name, r.connect + 'lu');
+        break;
+      }
+      case 'joinRoom': {
+        if (player.room) return;
+        const code = (m.code || '').toString().toUpperCase().trim();
+        const r = rooms.get(code);
+        if (!r) return send(player, { t: 'error', code: 'yok', message: 'Boyle bir oda yok.' });
+        if (r.players.length >= 2) return send(player, { t: 'error', code: 'dolu', message: 'Oda dolu.' });
+        queue = queue.filter(t => t !== player.token);
+        player.seat = 2;
+        player.room = r.code;
+        r.players.push(player);
+        broadcast(r, { t: 'matched', code: r.code, names: r.players.map(x => x.name) });
+        log('odaya katildi', r.code, player.name);
+        setTimeout(() => startRound(r), 900);
+        break;
+      }
+      case 'move': {
+        if (!room || !room.game) return;
+        applyMove(room, player.seat, Number(m.col), false);
+        break;
+      }
+      case 'rematch': {
+        if (!room || !room.over) return;
+        player.wantsRematch = true;
+        const opp = opponentOf(room, player);
+        if (opp) send(opp, { t: 'rematchOffer' });
+        if (opp && opp.wantsRematch) {
+          room.players.forEach(x => { x.wantsRematch = false; });
+          room.roundIndex = 0; room.score = [0, 0]; room.redraws = 0;
+          room.over = false; room.lastWinner = 0;
+          broadcast(room, { t: 'rematchStart' });
+          setTimeout(() => startRound(room), 700);
+        }
+        break;
+      }
+      case 'leave': {
+        queue = queue.filter(t => t !== player.token);
+        if (room) {
+          const opp = opponentOf(room, player);
+          if (opp && !room.over) endMatch(room, opp.seat);
+          else if (opp) send(opp, { t: 'opponentLeft' });
+          closeRoom(room, 'ayrildi');
+        }
+        player.room = null;
+        send(player, { t: 'left' });
+        break;
+      }
+      case 'ping': send(player, { t: 'pong', ts: m.ts }); break;
+    }
+  });
+
+  ws.on('close', () => {
+    if (!player) return;
+    queue = queue.filter(t => t !== player.token);
+    const room = player.room && rooms.get(player.room);
+    if (!room) {
+      // odada degil: kisa sure sakla, sonra sil
+      player.graceTimer = setTimeout(() => players.delete(player.token), GRACE_MS);
+      return;
+    }
+    const opp = opponentOf(room, player);
+    if (opp) send(opp, { t: 'opponentGone', graceMs: GRACE_MS });
+    pauseTurn(room);
+    log('koptu', player.name, room.code, '-', (GRACE_MS / 1000) + 'sn bekleniyor');
+
+    player.graceTimer = setTimeout(() => {
+      players.delete(player.token);
+      const r = rooms.get(room.code);
+      if (!r) return;
+      const o = opponentOf(r, player);
+      if (o && !r.over) endMatch(r, o.seat);
+      else if (o) send(o, { t: 'opponentLeft' });
+      closeRoom(r, 'sure doldu');
+    }, GRACE_MS);
+  });
+});
+
+/* kopuk baglantilari temizle */
+setInterval(() => {
+  wss.clients.forEach(ws => {
+    if (ws.isAlive === false) return ws.terminate();
+    ws.isAlive = false;
+    try { ws.ping(); } catch (e) {}
+  });
+}, 25000);
+
+server.listen(PORT, () => {
+  log('FourHit sunucu calisiyor  http://localhost:' + PORT + '   ws yolu ' + CONFIG.WS_PATH);
+});
