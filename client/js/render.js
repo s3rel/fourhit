@@ -40,8 +40,11 @@
       const g = view.game;
       if (!g) { view.geom = null; return; }
       const W = rect.width, H = rect.height;
-      const pad = 14;
-      const cell = Math.max(18, Math.min(
+      // Once kaba bir hucre boyu, sonra ona gore cerceve payi: buyuk tablalarda
+      // (11x11) sabit pay ekrani yiyecegi icin pay hucreyle birlikte kuculur.
+      const rough = Math.min(W / g.cols, H / (g.rows + 0.9));
+      const pad = Math.max(5, Math.min(14, rough * 0.22));
+      const cell = Math.max(14, Math.min(
         (W - pad * 2) / g.cols,
         (H - pad * 2) / (g.rows + 0.9)     // ust tarafta tas girisi icin bosluk
       ));

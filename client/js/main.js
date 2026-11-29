@@ -13,6 +13,7 @@
 
   const S = C.load();                                   // kalici ayarlar
   const rounds = () => C.modeFor(S.connect).rounds;     // aktif tur duzeni
+  const connLabel = (n) => C.modeFor(n).label;          // "4'LU" / "6'LI"
 
   const app = {
     mode: null,
@@ -122,7 +123,9 @@
     $('#restart-btn').hidden = false;
     UI.show('game');
     UI.overlay(null);
+    if (demoSet) demoSet.stop();
     startRound(false);
+    maybeShowHowto(S.connect);
   }
 
   function startRound(keepStarter) {
@@ -143,7 +146,7 @@
     view.setGame(app.game);
     view.setEnabled(true);
     UI.overlay(null);
-    UI.setRound(r.label + '  ' + r.rows + 'x' + r.cols + '  ' + S.connect + '’LU', app.spec.name);
+    UI.setRound(r.label + '  ' + r.rows + 'x' + r.cols + '  ' + connLabel(S.connect), app.spec.name);
     UI.status(app.redraws ? 'Tur yeniden basladi (' + app.redraws + ')' : '');
     refreshHud();
     beginTurn();
@@ -256,7 +259,7 @@
     setTimeout(() => {
       UI.overlay({
         title: 'KILITLENDI',
-        sub: 'Iki taraf da artik ' + S.connect + '’lu yapamiyor. ' +
+        sub: 'Iki taraf da artik ' + connLabel(S.connect) + ' yapamiyor. ' +
              'Bu tur yeni bir tabla ile bastan oynanir.',
         score: app.score,
         actions: [{
@@ -443,13 +446,14 @@
     UI.overlay(null);
     UI.setGone(1, false); UI.setGone(2, false);
     UI.setRound((m.roundLabel || ('TUR ' + (m.roundIndex + 1))) + '  ' +
-      app.spec.rows + 'x' + app.spec.cols + '  ' + app.spec.need + '’LU',
+      app.spec.rows + 'x' + app.spec.cols + '  ' + connLabel(app.spec.need),
       m.boardName || app.spec.name);
     UI.status('');
     view.setGame(app.game);
     view.setEnabled(true);
     refreshHud();
     startTimer(m.turnMs);
+    maybeShowHowto(app.spec.need);
   }
 
   function onNetSync(m) {
@@ -513,7 +517,7 @@
       Sfx.play('draw');
       UI.overlay({
         title: 'KILITLENDI',
-        sub: 'Kimse ' + (app.netConnect || 4) + '’lu yapamiyor. Tur yeni bir tabla ile bastan basliyor…',
+        sub: 'Kimse ' + connLabel(app.netConnect || 4) + ' yapamiyor. Tur yeni bir tabla ile bastan basliyor…',
         score: app.score,
         actions: []
       });
@@ -538,6 +542,61 @@
     });
   }
 
+  /* ---------------------------------------------------------------- kalip demosu */
+
+  let demoSet = null, demoHow = null;
+
+  function labelInto(nameSel, countSel) {
+    return function (name, i, total) {
+      $(nameSel).textContent = name;
+      $(countSel).textContent = i + ' / ' + total;
+    };
+  }
+
+  function settingsDemo() {
+    if (!demoSet) {
+      demoSet = root.Demo.create($('#demo-canvas'),
+        { onLabel: labelInto('#demo-name', '#demo-count') });
+    }
+    return demoSet;
+  }
+  function howtoDemo() {
+    if (!demoHow) {
+      demoHow = root.Demo.create($('#howto-canvas'),
+        { onLabel: labelInto('#howto-name', '#howto-count') });
+    }
+    return demoHow;
+  }
+
+  function howtoText(need) {
+    return need === 6
+      ? '6 tasi DUZ dizersen (yatay, dikey ya da capraz) veya BLOK, L, T sekillerinden birini kurarsan turu alirsin.'
+      : '4 tasi yatay, dikey ya da capraz yan yana dizersen turu alirsin.';
+  }
+
+  function openHowto(need) {
+    const d = howtoDemo();
+    d.setNeed(need);
+    $('#howto-title').textContent = connLabel(need) + ' NASIL KAZANILIR';
+    $('#howto-sub').textContent = howtoText(need);
+    $('#howto').hidden = false;
+    d.start();
+  }
+  function closeHowto() {
+    $('#howto').hidden = true;
+    if (demoHow) demoHow.stop();
+  }
+
+  /* 6'li mod ilk kez oynandiginda kaliplari bir kez kendiliginden goster. */
+  function maybeShowHowto(need) {
+    if (need !== 6) return;
+    let seen = false;
+    try { seen = sessionStorage.getItem('fourhit.howto6') === '1'; } catch (e) {}
+    if (seen) return;
+    try { sessionStorage.setItem('fourhit.howto6', '1'); } catch (e) {}
+    openHowto(6);
+  }
+
   /* ---------------------------------------------------------------- ayarlar */
 
   function renderSettings() {
@@ -550,10 +609,11 @@
     if (warn) warn.hidden = S.connect !== 6;
     const R = rounds();
     $('#menu-mode').textContent =
-      S.connect + '’lu dizilim · tablalar ' +
+      connLabel(S.connect) + ' dizilim · tablalar ' +
       R.map(r => r.rows + 'x' + r.cols).join(', ') +
       ' · kilitlenince ' + (S.lock === 'longest' ? 'en uzun dizi kazanir' : 'tur bastan baslar');
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
+    settingsDemo().setNeed(S.connect);
   }
 
   function applySetting(key, value) {
@@ -581,6 +641,7 @@
     app.game = null;
     view.setGame(null);
     UI.overlay(null);
+    closeHowto();
     UI.toast('');
     UI.show('menu');
   }
@@ -621,6 +682,9 @@
     if (el.dataset.go) {
       if (el.dataset.go === 'online') { ensureNet(); UI.onlineMode('menu'); }
       if (el.dataset.go === 'settings' || el.dataset.go === 'menu') renderSettings();
+      // demo yalnizca ayarlar ekranindayken donsun
+      if (el.dataset.go === 'settings') settingsDemo().start();
+      else if (demoSet) demoSet.stop();
       return UI.show(el.dataset.go === 'menu' ? 'menu' : el.dataset.go);
     }
     if (el.dataset.level) return startMatch('cpu', el.dataset.level);
@@ -632,9 +696,12 @@
         if (app.mode && app.mode !== 'online') return startMatch(app.mode, app.level);
         return;
       case 'sound': return applySetting('muted', S.muted ? '0' : '1');
+      case 'demoNext': return settingsDemo().next();
+      case 'howtoOpen': return openHowto(app.game ? app.game.need : S.connect);
+      case 'howtoClose': return closeHowto();
       case 'quickmatch':
         ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock });
-        return UI.onlineMode('waiting', { text: 'Rakip araniyor… (' + S.connect + '’lu)' });
+        return UI.onlineMode('waiting', { text: 'Rakip araniyor… (' + connLabel(S.connect) + ')' });
       case 'createRoom':
         ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock });
         return UI.onlineMode('waiting', { text: 'Oda kuruluyor…' });

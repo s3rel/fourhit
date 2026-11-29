@@ -175,6 +175,43 @@ body::before {
   color: #30210a;
 }
 
+/* ---------------- kalip demosu ---------------- */
+
+.demo-box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: rgba(4, 7, 20, .55);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+}
+.demo-box canvas {
+  width: 100%;
+  height: 158px;
+  display: block;
+}
+.demo-big canvas { height: 200px; }
+
+.demo-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.demo-name {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: var(--p1);
+}
+.demo-count { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+#howto .panel { width: min(430px, 100%); }
+#howto p { margin-bottom: 12px; }
+#howto .menu { margin-top: 14px; }
+
 /* ---------------- online ---------------- */
 
 .net-state { font-size: 13px; color: var(--muted); min-height: 18px; }

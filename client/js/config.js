@@ -30,11 +30,12 @@
     6: {
       connect: 6,
       label: '6\'LI',
-      // 6'li dizilim cok daha zordur: tablalar buyur, yoksa her tur kilitlenir
+      // 6'li dizilim cok daha zordur: tabla turdan ture buyur.
+      // En kucuk 7x7, en buyuk 11x11; hepsi tam ekrana oturur.
       rounds: [
-        { rows: 11, cols: 9, label: 'TUR 1' },
-        { rows: 12, cols: 9, label: 'TUR 2' },
-        { rows: 13, cols: 9, label: 'TUR 3' }
+        { rows: 7, cols: 7, label: 'TUR 1' },     // sikisik: cogu tur en uzun dizi ile biter
+        { rows: 7, cols: 9, label: 'TUR 2' },     // orta
+        { rows: 11, cols: 11, label: 'TUR 3' }    // genis: gercek 6'li dizilim rahat kurulur
       ]
     }
   };

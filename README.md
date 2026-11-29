@@ -10,11 +10,14 @@ Build adimi yoktur: `client/` klasoru oldugu gibi calisir.
 ## 1. Oyun kurgusu
 
 Bir **mac 3 turdur**, **2 turu alan maci kazanir**. Her turda tabla degisir ve
-**sutun sayisi daima tektir** (5 / 7 / 9) &mdash; yani her tablanin gercek bir merkez
-sutunu vardir.
+**sutun sayisi daima tektir** (4'lu modda 5 / 7 / 9, 6'li modda 7 / 9 / 11)
+&mdash; yani her tablanin gercek bir merkez sutunu vardir.
 
 Varsayilan olarak **4 tas** yan yana gelince tur kazanilir. Ayarlardan **6'li**
-secilebilir (bkz. bolum 2).
+secilebilir; 6'li modda tabla olculeri ve kazanma kaliplari degisir (bkz. bolum 2).
+
+6'li modun turlari: **7x7 &rarr; 7x9 &rarr; 11x11** (en kucuk 7x7, en buyuk 11x11;
+hepsi tam ekrana oturacak sekilde olceklenir).
 
 | Tur | Olcu (4'lu) | Karakter |
 |-----|-------------|----------|
@@ -105,25 +108,57 @@ Ana menu &rarr; **AYARLAR**. Secimler tarayicida saklanir.
 | KILITLENINCE | **TUR BASTAN** / EN UZUN DIZI |
 | SES | ACIK / KAPALI |
 
-### 6'li mod hakkinda onemli not
+### 6'li mod: kazanma kaliplari
 
-6 tasi yan yana dizmek 4'e gore kiyaslanamaz olcude zordur: iki taraf da iyi
-oynadiginda birbirini surekli bloke eder. Olculen degerler (derinlik 6 CPU,
-her sekil icin 40 mac):
+6 tasi **duz** dizmek (yatay / dikey / iki capraz) tek basina bir kazanma yolu
+olarak cok zordur; olculen degerlerde turlarin %55-98'i kilitleniyordu. Bu yuzden
+6'li modda duz dizilime ek olarak **BLOK, L ve T** sekilleri de kazandirir.
+Her kalip tam 6 hucredir:
 
-| Olcu | Beraberlik orani |
-|------|------------------|
-| 10x9 | %50 &ndash; %98 |
-| 12x9 | %55 &ndash; %95 |
+```
+ YATAY            DIKEY        CAPRAZ /        CAPRAZ ters
+ o o o o o o        o          . . . . . o     o . . . . .
+                    o          . . . . o .     . o . . . .
+                    o          . . . o . .     . . o . . .
+                    o          . . o . . .     . . . o . .
+                    o          . o . . . .     . . . . o .
+                    o          o . . . . .     . . . . . o
 
-Bu yuzden 6'li mod iki sekilde desteklenir:
+ BLOK 2x3     BLOK 3x2      L SEKLI        T SEKLI
+  o o o         o o          o . .          . o .
+  o o o         o o          o . .          . o .
+                o o          o . .          . o .
+                             o o o          o o o
+```
 
-- Tablalar buyur: **11x9, 12x9, 13x9** (sutun yine 9, satir artar).
-- 6'li secildiginde kilitlenme kurali otomatik olarak **EN UZUN DIZI** yapilir,
-  boylece turlar sonsuz tekrara girmez ve her tur bir kazananla biter.
-  Istenirse `TUR BASTAN` secilebilir, ama o zaman cok sik tekrar yasanir.
+L ve T sekilleri **tum donmus ve aynalanmis halleriyle** sayilir. Toplam
+**18 kalip** olusur (4 duz + 2 blok + 8 L + 4 T).
 
-Ayarlar ekraninda bu uyari oyuncuya da gosterilir.
+> Not: klasik "arti" sekli 5 hucredir, 6'ya oturmadigi icin kullanilmaz.
+
+Etkisi olculdu (rastgele oyun; TEKRAR = kilitlenip gercekten bastan oynanan tur):
+
+| Tabla | Sadece duz dizilim | Kaliplar dahil | TEKRAR |
+|-------|--------------------|----------------|--------|
+| 7x7   | %55-75 kilit | **%17** | %3.8 |
+| 7x9   | %37-48 kilit | **%7** | %2.0 |
+| 11x11 | %4-16 kilit  | **%0** | %0.0 |
+
+Yani kaliplar olmadan 6'li mod oynanabilir degildi; kaliplarla birlikte
+7x7 tablada bile akici hale geldi.
+
+### Kazanma kaliplari animasyonu
+
+Oyuncu bunlari yazidan okumak zorunda kalmaz:
+
+- **Ayarlar &rarr; BIRLESTIRME** altinda canli bir demo doner; taslar sirayla
+  yerine duser, kalip tamamlaninca parlar ve siradaki kalibin animasyonu baslar.
+  `SONRAKI KALIP` ile elle de gezilebilir.
+- 6'li modda **ilk mac baslarken** "6'LI NASIL KAZANILIR" katmani bir kez
+  kendiliginden acilir (oturum basina bir defa).
+- Oyun ekranindaki **`?`** dugmesi kaliplari her an tekrar acar.
+
+Demo 4'lu modda 4 duz yonu, 6'li modda 10 temsilci kalibi gosterir.
 
 ---
 
@@ -131,8 +166,12 @@ Ayarlar ekraninda bu uyari oyuncuya da gosterilir.
 
 `client/js/ai.js` &mdash; negamax + alfa-beta budama, iteratif derinlesme,
 Zobrist transpozisyon tablosu, killer/history hamle siralamasi. Tum siluet
-tablalarini ve hem 4'lu hem 6'li modu destekler. Arama bir **Web Worker**'da
-calisir, arayuz donmaz.
+tablalarini ve hem 4'lu hem 6'li modu (blok/L/T kaliplari dahil) destekler.
+Arama bir **Web Worker**'da calisir, arayuz donmaz.
+
+Konum degerlendirmesi **artimli** tutulur: her hamlede yalnizca o hucreden gecen
+pencereler guncellenir. 6'li modda 11x11 tablada ~1250 pencere olustugu icin
+yaprakta tum pencereleri taramak aramayi oldururdu.
 
 | Seviye | Davranis |
 |--------|----------|
@@ -145,11 +184,13 @@ yenilebilir olmasini saglayan tek mekanizma yukaridaki hata oranidir.
 
 Olculen degerler (950 ms butce, bos tablada ilk hamle):
 
-| Tabla | Ulasilan derinlik | Dugum |
-|-------|-------------------|-------|
-| 8x5 | 14 | ~1.7 M |
-| 7x7 | 14 | ~1.7 M |
-| 7x9 | 12 | ~1.7 M |
+| Tabla | Mod | Pencere | Derinlik | Dugum |
+|-------|-----|---------|----------|-------|
+| 8x5   | 4'lu | 61   | 16 | 2.8 M |
+| 7x9   | 4'lu | 126  | 12 | 2.4 M |
+| 7x7   | 6'li | 336  | 13 | 0.77 M |
+| 7x9   | 6'li | 492  | 11 | 0.70 M |
+| 11x11 | 6'li | 1248 | 10 | 0.69 M |
 
 Guc karsilastirmasi (baslayan sirayla degisiyor):
 
@@ -160,8 +201,14 @@ ORTA         vs  KOLAY             27 -  2   (30 mac)
 KOLAY        vs  rastgele oynayan  39 -  1   (40 mac)
 ```
 
-Taktik dogrulamasi: hem 4'lu hem 6'li modda, hem kazanma hamlesini alma hem
-rakibin kazanma hamlesini kapatma testleri geciyor.
+Taktik dogrulamasi:
+
+- 4'lu: kazanma hamlesini alma ve rakibinkini kapatma &mdash; gecti.
+- 6'li: **BLOK, L ve T** kaliplarinin her biri icin hem tamamlama hem
+  engelleme testi &mdash; 6/6 gecti. Rakip ayni anda iki kalip tehdit ettiginde
+  CPU bunu "cift tehdit" olarak raporlayip birini kapatiyor.
+- Artimli degerlendirme, bagimsiz bir referans hesapla 351 konumda
+  karsilastirildi: 0 sapma.
 
 ---
 
@@ -224,6 +271,7 @@ fourhit/
       ai.js           CPU arama motoru
       ai.worker.js    CPU'yu arka planda calistirir
       render.js       canvas cizimi ve animasyon
+      demo.js         kazanma kaliplari animasyonu
       audio.js        ses (dosyasiz, WebAudio ile uretilir)
       net.js          WebSocket istemcisi
       ui.js           ekran / HUD yardimcilari
@@ -291,4 +339,5 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 | `1` &ndash; `9` | Sutun secerek oyna |
 | &#8962; | Ana menu |
 | &#8635; | Maci bastan baslat (online disinda) |
+| ? | Kazanma kaliplari animasyonunu ac |
 | &#128266; | Ses ac/kapa |

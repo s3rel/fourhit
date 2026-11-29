@@ -26,6 +26,96 @@
     { dc: 1, dr: -1, kind: 'a' }   // capraz \
   ];
 
+  /* ---------------- kazanma kaliplari ----------------
+   *
+   * 4'lu modda yalnizca DUZ dizilim kazandirir (yatay / dikey / iki capraz).
+   * 6'li modda duz dizilime ek olarak BLOK, L ve T sekilleri de kazandirir;
+   * aksi halde 6 tasi yan yana dizmek neredeyse imkansiz olur ve turlar surekli
+   * kilitlenir. Her kalip tam olarak N hucredir.
+   */
+
+  function normalize(cells) {
+    let minr = Infinity, minc = Infinity;
+    for (const [r, c] of cells) { if (r < minr) minr = r; if (c < minc) minc = c; }
+    return cells.map(([r, c]) => [r - minr, c - minc])
+                .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  }
+  function keyOf(cells) { return normalize(cells).map(p => p.join(',')).join(' '); }
+  function rotate(cells) { return cells.map(([r, c]) => [c, -r]); }   // 90 derece
+  function mirror(cells) { return cells.map(([r, c]) => [r, -c]); }
+
+  /* Bir seklin tum donmus ve aynalanmis halleri (tekrarlar ayiklanir). */
+  function orientations(cells) {
+    const seen = new Map();
+    let cur = cells;
+    for (let i = 0; i < 4; i++) {
+      for (const v of [cur, mirror(cur)]) {
+        const k = keyOf(v);
+        if (!seen.has(k)) seen.set(k, normalize(v));
+      }
+      cur = rotate(cur);
+    }
+    return Array.from(seen.values());
+  }
+
+  function linearPatterns(n) {
+    const out = [];
+    for (const d of DIRS) {
+      const cells = [];
+      for (let k = 0; k < n; k++) cells.push([d.dr * k, d.dc * k]);
+      out.push({ kind: d.kind, cells: normalize(cells) });
+    }
+    return out;
+  }
+
+  /* 6'li moda ozel sekiller. Hepsi 6 hucredir.
+   *   BLOK : 2x3 dikdortgen (donunce 3x2)
+   *   L    : 4'lu kol + ucunda 2'li ayak
+   *   T    : 3'lu cubuk + ortasindan 3'lu sap
+   * Not: klasik "arti" sekli 5 hucredir, 6'ya oturmadigi icin kullanilmaz. */
+  const SHAPE6 = [
+    { kind: 'block', base: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2]] },
+    { kind: 'L',     base: [[0, 0], [1, 0], [2, 0], [3, 0], [0, 1], [0, 2]] },
+    { kind: 'T',     base: [[0, 0], [0, 1], [0, 2], [1, 1], [2, 1], [3, 1]] }
+  ];
+
+  const patternCache = new Map();
+
+  function patternsFor(n) {
+    const N = n || 4;
+    if (patternCache.has(N)) return patternCache.get(N);
+    const out = linearPatterns(N);
+    if (N === 6) {
+      for (const s of SHAPE6) {
+        for (const cells of orientations(s.base)) out.push({ kind: s.kind, cells });
+      }
+    }
+    patternCache.set(N, out);
+    return out;
+  }
+
+  /* Oyuncuya gosterilecek ornek kaliplar (demo animasyonu icin).
+   * Her kalip icin tek bir temsilci yon dondurulur. */
+  function showcase(n) {
+    const N = n || 4;
+    const lin = linearPatterns(N);
+    const items = [
+      { kind: 'h', name: 'YATAY', cells: lin[0].cells },
+      { kind: 'v', name: 'DIKEY', cells: lin[1].cells },
+      { kind: 'd', name: 'CAPRAZ /', cells: lin[2].cells },
+      { kind: 'a', name: 'CAPRAZ \\', cells: lin[3].cells }
+    ];
+    if (N === 6) {
+      items.push({ kind: 'block', name: 'BLOK 2x3', cells: normalize(SHAPE6[0].base) });
+      items.push({ kind: 'block', name: 'BLOK 3x2', cells: orientations(SHAPE6[0].base)[1] });
+      items.push({ kind: 'L', name: 'L SEKLI', cells: normalize(SHAPE6[1].base) });
+      items.push({ kind: 'L', name: 'L (DONMUS)', cells: orientations(SHAPE6[1].base)[3] });
+      items.push({ kind: 'T', name: 'T SEKLI', cells: normalize(SHAPE6[2].base) });
+      items.push({ kind: 'T', name: 'T (DONMUS)', cells: orientations(SHAPE6[2].base)[2] });
+    }
+    return items;
+  }
+
   function blank(rows, cols, fill) {
     const m = new Uint8Array(rows * cols);
     if (fill) m.fill(1);
@@ -62,21 +152,28 @@
     return true;
   }
 
-  /* Tabladaki tum N'li pencereleri dondurur. */
+  /* Tabladaki tum kazanma pencerelerini dondurur (tabla disina tasanlar ve
+   * icinde duvar bulunanlar elenir, ayni hucre kumesi iki kez sayilmaz). */
   function windows(rows, cols, mask, n) {
     const N = n || 4;
+    const pats = patternsFor(N);
     const out = [];
-    for (const d of DIRS) {
+    const seen = new Set();
+    for (const p of pats) {
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const cells = [];
           let ok = true;
-          for (let k = 0; k < N; k++) {
-            const rr = r + d.dr * k, cc = c + d.dc * k;
+          for (let k = 0; k < p.cells.length; k++) {
+            const rr = r + p.cells[k][0], cc = c + p.cells[k][1];
             if (rr < 0 || rr >= rows || cc < 0 || cc >= cols || !mask[rr * cols + cc]) { ok = false; break; }
             cells.push(rr * cols + cc);
           }
-          if (ok) out.push({ cells, kind: d.kind });
+          if (!ok) continue;
+          const key = cells.slice().sort((a, b) => a - b).join(',');
+          if (seen.has(key)) continue;
+          seen.add(key);
+          out.push({ cells, kind: p.kind });
         }
       }
     }
@@ -110,8 +207,12 @@
 
     // Pencere yogunlugu = kazanma firsati bollugu. Dusuk yogunluk, sik beraberlik
     // demektir; esikler rastgele oyun simulasyonlariyla belirlendi.
+    // Pencere yogunlugu = kazanma firsati bollugu; dusuk yogunluk sik kilitlenme
+    // demektir. 6'li dizilimde ayni tabladan cok daha az pencere cikar, bu yuzden
+    // esik moda gore ayarlanir (ikisi de rastgele oyun simulasyonuyla secildi).
     const density = wins.length / playable;
-    if (density < 1.05) return { ok: false, reason: 'dusuk yogunluk: ' + density.toFixed(2) };
+    const minDensity = N >= 6 ? 1.5 : 1.05;
+    if (density < minDensity) return { ok: false, reason: 'dusuk yogunluk: ' + density.toFixed(2) };
 
     return { ok: true, playable, windows: wins.length, density };
   }
@@ -269,6 +370,7 @@
 
   return {
     SHAPES, shapesFor, pick, validate, windows, encode, decode,
-    fromHeights, raiseFloor, isSilhouette, columnSpans, DIRS
+    fromHeights, raiseFloor, isSilhouette, columnSpans, DIRS,
+    patternsFor, showcase, orientations, normalize
   };
 });

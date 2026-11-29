@@ -37,7 +37,21 @@
       else if (k === need - 2) w[k] = 14;
       else w[k] = k;
     }
+    w[need] = 400;   // yalnizca gecici: kazanma ayrica ele alinir
     return w;
+  }
+
+  /* Bir pencerenin 1. oyuncu acisindan katkisi. Icinde iki renk varsa olu. */
+  function contrib(wt, a, b) {
+    if (a !== 0) return b === 0 ? wt[a] : 0;
+    return b !== 0 ? -wt[b] : 0;
+  }
+
+  function sumContrib(ctx, ws) {
+    const c1 = ctx.g.cnt1, c2 = ctx.g.cnt2, wt = ctx.wt;
+    let s = 0;
+    for (let k = 0; k < ws.length; k++) { const wi = ws[k]; s += contrib(wt, c1[wi], c2[wi]); }
+    return s;
   }
 
   function rnd32() { return (Math.random() * 0x100000000) >>> 0; }
@@ -62,7 +76,7 @@
     const need = g.need || 4;
     return {
       g, cols, rows, size,
-      need, wt: weightTable(need),
+      need, wt: weightTable(need), score: 0,
       z1, z2, h1: 0, h2: 0,
       tops,
       ttKey: new Float64Array(TT_SIZE),
@@ -93,6 +107,7 @@
     ctx.nodes = 0;
     ctx.aborted = false;
     ctx.deadline = 0;
+    ctx.score = fullEvaluate(ctx);
     return ctx;
   }
 
@@ -106,7 +121,13 @@
     const r = ctx.tops[c];
     const idx = r * ctx.cols + c;
     const p = g.turn;
+    // Degerlendirme ARTIMLI tutulur: yaprakta tum pencereleri taramak,
+    // 6'li modda tabla basina ~1250 pencereyle arama hizini oldururdu.
+    const ws = g.cellWindows[idx];
+    const before = sumContrib(ctx, ws);
     Engine.play(g, c);
+    ctx.score += sumContrib(ctx, ws) - before +
+                 (p === 1 ? ctx.centerScore[c] : -ctx.centerScore[c]);
     ctx.h1 ^= ctx.z1[p - 1][idx];
     ctx.h2 ^= ctx.z2[p - 1][idx];
     // bir sonraki dusus satiri: bu satirin ustundeki ilk bos hucre
@@ -120,7 +141,12 @@
 
   function undoMove(ctx, c) {
     const g = ctx.g;
+    const last = g.moves[g.moves.length - 1];
+    const ws = g.cellWindows[last.idx];
+    const before = sumContrib(ctx, ws);
     const mv = Engine.undo(g);
+    ctx.score += sumContrib(ctx, ws) - before -
+                 (mv.player === 1 ? ctx.centerScore[c] : -ctx.centerScore[c]);
     ctx.h1 ^= ctx.z1[mv.player - 1][mv.idx];
     ctx.h2 ^= ctx.z2[mv.player - 1][mv.idx];
     ctx.tops[c] = mv.row;
@@ -143,16 +169,11 @@
     return false;
   }
 
-  /* Konumu 1. oyuncu acisindan degerlendirir. */
-  function evaluate(ctx) {
+  /* Konumu bastan degerlendirir (yalnizca arama baslarken bir kez calisir). */
+  function fullEvaluate(ctx) {
     const g = ctx.g, c1 = g.cnt1, c2 = g.cnt2, n = c1.length, wt = ctx.wt;
     let s = 0;
-    for (let i = 0; i < n; i++) {
-      const a = c1[i], b = c2[i];
-      if (a !== 0) { if (b === 0) s += wt[a]; }
-      else if (b !== 0) s -= wt[b];
-    }
-    // merkez kontrolu
+    for (let i = 0; i < n; i++) s += contrib(wt, c1[i], c2[i]);
     const cols = ctx.cols, rows = ctx.rows, cells = g.cells, cs = ctx.centerScore;
     for (let c = 0; c < cols; c++) {
       const w = cs[c];
@@ -164,6 +185,9 @@
     }
     return s;
   }
+
+  /* Yaprakta kullanilan deger: artimli tutuldugu icin O(1). */
+  function evaluate(ctx) { return ctx.score; }
 
   /* ---------------- negamax ---------------- */
 

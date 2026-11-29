@@ -43,10 +43,19 @@
           <button class="seg-btn" data-set="connect" data-value="6">6'LI</button>
         </div>
         <p class="setting-warn" id="warn-connect" hidden>
-          6'li dizilim cok zordur: iki taraf da iyi oynadiginda turlarin buyuk
-          cogunlugu kilitlenir. Bu yuzden 6'li secilince tablalar buyur ve
-          asagidaki kuralin <strong>EN UZUN DIZI</strong> olmasi onerilir.
+          6'li modda duz dizilimin yani sira <strong>BLOK, L ve T</strong>
+          sekilleri de kazandirir &mdash; 6 tasi duz dizmek tek basina cok zor
+          oldugu icin. Tablalar da buyur: 7x7 &rarr; 7x9 &rarr; 11x11.
         </p>
+
+        <div class="demo-box">
+          <canvas id="demo-canvas"></canvas>
+          <div class="demo-bar">
+            <span class="demo-name" id="demo-name"></span>
+            <span class="demo-count" id="demo-count"></span>
+          </div>
+          <button class="btn btn-small btn-ghost" data-action="demoNext">SONRAKI KALIP</button>
+        </div>
       </div>
 
       <div class="setting">
@@ -158,6 +167,7 @@
 
     <footer class="gamebar">
       <button class="icon-btn" data-action="restart" id="restart-btn" title="Yeniden">&#8635;</button>
+      <button class="icon-btn" data-action="howtoOpen" id="howto-btn" title="Kazanma kaliplari">?</button>
       <span class="status" id="status"></span>
     </footer>
 
@@ -168,6 +178,24 @@
         <p id="ov-sub"></p>
         <div class="score-line" id="ov-score"></div>
         <div class="menu" id="ov-actions"></div>
+      </div>
+    </div>
+
+    <!-- nasil kazanilir: kalip animasyonlari -->
+    <div class="overlay" id="howto" hidden>
+      <div class="panel">
+        <h3 id="howto-title">NASIL KAZANILIR</h3>
+        <p id="howto-sub"></p>
+        <div class="demo-box demo-big">
+          <canvas id="howto-canvas"></canvas>
+          <div class="demo-bar">
+            <span class="demo-name" id="howto-name"></span>
+            <span class="demo-count" id="howto-count"></span>
+          </div>
+        </div>
+        <div class="menu">
+          <button class="btn btn-primary" data-action="howtoClose">ANLADIM, BASLA</button>
+        </div>
       </div>
     </div>
 
@@ -183,6 +211,7 @@
 <script src="js/ai.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
+<script src="js/demo.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
