@@ -14,35 +14,32 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* Birlestirme uzunluguna gore TABLA DONGUSU.
+  /* TABLA DONGUSU (tum modlar icin ayni).
    *
-   * Mac "ilk 3 galibiyet" ile biter; sabit sayida tur yoktur. Her oyunda
-   * sirada bir sonraki olcu gelir, liste bitince basa doner. Boylece 3-5
-   * oyunluk bir macta her olcu en az bir kez gorulur.
+   * Mac "ilk 3 galibiyet" ile biter; sabit tur sayisi yoktur. Her oyunda sirada
+   * bir sonraki olcu gelir, liste bitince basa doner.
    *
-   * Olculer, 10 seklin hepsinin dogrulamayi gectigi ve beraberligin en dusuk
-   * oldugu degerlerdir (rastgele oyun simulasyonlariyla secildi). */
+   * Olculer SUTUN x SATIR olarak dusunulmustur: sutun sayisi en fazla 8'de
+   * tutulur, zorluk SATIR ekleyerek artar. Telefon ekrani dar oldugu icin
+   * sutun eklemek hucreleri kucultur; satir eklemek kucultmez.
+   *   390 px genislikte hucre boyu:  9 sutun -> 41 px,  8 sutun -> 46 px,
+   *                                  7 sutun -> 52 px
+   *
+   * Not: 8 sutunlu tablalarda tek bir orta sutun yoktur (ortada iki sutun
+   * bulunur), bu yuzden acilis avantaji 7 sutunlu tablalardakinden farklidir.
+   */
+  const BOARDS = [
+    { cols: 7, rows: 8 },
+    { cols: 7, rows: 9 },
+    { cols: 7, rows: 10 },
+    { cols: 8, rows: 8 },
+    { cols: 8, rows: 9 },
+    { cols: 8, rows: 10 }
+  ];
+
   const MODES = {
-    4: {
-      connect: 4,
-      label: '4\'LU',
-      rounds: [
-        { rows: 8, cols: 5 },   // dar ve derin
-        { rows: 7, cols: 7 },   // klasik
-        { rows: 7, cols: 9 }    // genis
-      ]
-    },
-    6: {
-      connect: 6,
-      label: '6\'LI',
-      // 6'li dizilim cok daha zordur: tabla turdan ture buyur.
-      // En kucuk 7x7, en buyuk 11x11; hepsi tam ekrana oturur.
-      rounds: [
-        { rows: 7, cols: 7 },     // sikisik: cogu oyun en uzun dizi ile biter
-        { rows: 7, cols: 9 },     // orta
-        { rows: 11, cols: 11 }    // genis: gercek 6'li dizilim rahat kurulur
-      ]
-    }
+    4: { connect: 4, label: "4'LU", rounds: BOARDS },
+    6: { connect: 6, label: "6'LI", rounds: BOARDS }
   };
 
   const LEVELS = {
@@ -115,9 +112,18 @@
     RECONNECT_GRACE_MS: 15000,
     WS_PATH: '/ws',
 
-    /* Hizli eslesme: bu sure icinde gercek rakip bulunamazsa sunucu en zor
-     * seviyede bir yapay rakip atar (bkz. server/bot.js). */
-    MATCH_WAIT_MS: 30000,
+    /* Reklam kapilari. ADS_PROVIDER yoksa yer tutucu oynatici kullanilir
+     * (bkz. client/js/ads.js). */
+    AD_SECONDS: 5,            // yer tutucu reklamin suresi
+    LOSS_STREAK_AD: 2,        // tek kisilikte ust uste bu kadar yenilince reklam
+    REMATCH_TTL_MS: 300000,   // rovans istegi 5 dk sonra duser
+
+    /* Hizli eslesme: once MATCH_WAIT_MS boyunca gercek rakip aranir. Bulunamazsa
+     * BOT_JOIN_DELAY_MS kadar daha beklenir (bu arada gercek biri gelirse yine
+     * o onceliklidir) ve ardindan en zor seviyede bir yapay rakip atanir.
+     * 10 sn arama + 2 sn = 12. saniyede rakip hazir. */
+    MATCH_WAIT_MS: 10000,
+    BOT_JOIN_DELAY_MS: 2000,
     BOT_ENABLED: true,
     BOT_LEVEL: 'hard',
     BOT_THINK_MS: 800,        // sunucudaki arama butcesi

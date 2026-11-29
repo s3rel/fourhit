@@ -18,26 +18,18 @@ const CONFIG = require('../client/js/config.js');
 
 /* ---------------------------------------------------------------- isimler */
 
-const FIRST = [
-  // Turkce
-  'Emre', 'Zeynep', 'Kaan', 'Elif', 'Mert', 'Selin', 'Burak', 'Deniz', 'Yigit',
-  'Ayse', 'Can', 'Ece', 'Baran', 'Nehir', 'Tolga', 'Ada', 'Kerem', 'Sude',
-  'Efe', 'Derya', 'Ozan', 'Melis', 'Cagri', 'Irem', 'Serkan', 'Bade', 'Umut',
-  'Defne', 'Onur', 'Ilayda', 'Arda', 'Pinar', 'Bora', 'Esra', 'Sinan', 'Nisan',
-  'Berkan', 'Cansu', 'Hakan', 'Merve', 'Tuna', 'Zehra', 'Furkan', 'Gizem',
-  'Alper', 'Buse', 'Koray', 'Sevgi', 'Taner', 'Yasemin', 'Volkan', 'Beril',
-  // karisik
-  'Alex', 'Nova', 'Viktor', 'Mika', 'Luca', 'Dante', 'Kira', 'Elena'
-];
-
-// soyadi bas harfi (Turkce alfabede bulunmayan Q, W, X yok)
-const INITIAL = 'ABCDEFGHIJKLMNOPRSTUVYZ'.split('');
+const NAMES = require('./names.js');
 
 function pick(a) { return a[(Math.random() * a.length) | 0]; }
 
-/* Gercek bir oyuncu adi gibi gorunsun: "Berkan O.", "Nehir A." */
+/* Gercek bir oyuncu adi gibi gorunsun: "Berkan O.", "Nehir A."
+ * Havuz 500 ad: 400 Turkce + 100 yabanci. Turkce adlar %80 agirlikla secilir,
+ * yani liste oraniyla ayni dagilim. */
 function randomName() {
-  return pick(FIRST) + ' ' + pick(INITIAL) + '.';
+  const first = Math.random() < NAMES.TR.length / (NAMES.TR.length + NAMES.FOREIGN.length)
+    ? pick(NAMES.TR)
+    : pick(NAMES.FOREIGN);
+  return first + ' ' + pick(NAMES.INITIAL) + '.';
 }
 
 /* ---------------------------------------------------------------- arama */

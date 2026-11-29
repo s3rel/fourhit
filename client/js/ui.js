@@ -35,9 +35,17 @@
       $('#pname-2').textContent = n2;
     },
 
+    /* target > 0 ise yildiz, 0 ise duz sayac (tek kisilik seri modu). */
     setScore(score, target) {
-      UI.fillStars($('#stars-1'), score[0], target);
-      UI.fillStars($('#stars-2'), score[1], target);
+      const a = $('#stars-1'), b = $('#stars-2');
+      if (!target) {
+        a.className = 'stars count'; b.className = 'stars count';
+        a.textContent = score[0]; b.textContent = score[1];
+        return;
+      }
+      a.className = 'stars'; b.className = 'stars';
+      UI.fillStars(a, score[0], target);
+      UI.fillStars(b, score[1], target);
     },
 
     setActive(seat) {
@@ -66,10 +74,17 @@
 
     status(text) { $('#status').textContent = text || ''; },
 
-    toast(text, ms) {
+    /* Ustten inen bildirim. kind: 'info' | 'warn' | 'ok' | 'bad' */
+    toast(text, ms, kind) {
       const el = $('#toast');
       if (!text) { el.hidden = true; return; }
-      el.textContent = text;
+      const k = kind || 'info';
+      $('#toast-text').textContent = text;
+      $('#toast-icon').textContent =
+        k === 'ok' ? '✓' : (k === 'bad' ? '✕' : '!');
+      el.className = 'push ' + k;
+      el.hidden = true;
+      void el.offsetWidth;           // animasyonu her seferinde bastan oynat
       el.hidden = false;
       clearTimeout(toastTimer);
       if (ms !== 0) toastTimer = setTimeout(() => { el.hidden = true; }, ms || 2600);

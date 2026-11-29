@@ -489,7 +489,7 @@ body { background: transparent; }
   padding: 2px 9px;
 }
 
-.players { display: flex; align-items: center; gap: 10px; }
+.players { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
 
 .pcard {
   display: flex; align-items: center; gap: 7px;
@@ -498,7 +498,8 @@ body { background: transparent; }
   border: 2px solid transparent;
   background: rgba(255, 255, 255, .05);
   font-size: 12.5px; font-weight: 800; letter-spacing: .6px;
-  max-width: 34vw;
+  min-width: 0;
+  flex: 0 1 auto;
 }
 .pcard .dot { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; }
 .pcard.p1 .dot { background: var(--p1); box-shadow: 0 0 0 2px rgba(0, 0, 0, .42) inset; }
@@ -512,6 +513,12 @@ body { background: transparent; }
 .stars { letter-spacing: 1px; font-size: 11px; display: inline-flex; gap: 1px; }
 .star { color: rgba(255, 255, 255, .22); transition: color .25s, transform .25s; }
 .star.on { color: var(--p1); transform: scale(1.15); }
+.stars.count {
+  font-size: 13px; font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  min-width: 12px; justify-content: center;
+}
 .pcard.p2 .star.on { color: var(--p2); }
 
 .timer {
@@ -608,6 +615,7 @@ body { background: transparent; }
 
 @media (prefers-reduced-motion: reduce) {
   .arena-card { animation-duration: 1.2s; }
+  .push { animation: none; }
   .spinner { animation: none; }
   .timer.low { animation: none; }
   .btn, .seg-btn, .swatch { transition: none; }
@@ -632,6 +640,46 @@ body.is-gold .board-name {
   background: rgba(255, 215, 102, .16);
   border-color: rgba(255, 215, 102, .4);
 }
+
+/* ---------------- reklam kapisi ---------------- */
+
+.ad {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  background: rgba(2, 3, 10, .93);
+  backdrop-filter: blur(6px);
+}
+.ad-box {
+  width: min(340px, calc(100vw - 36px));
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: 28px 22px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--panel);
+}
+.ad-label {
+  font-size: 11px; font-weight: 800; letter-spacing: .34em;
+  color: var(--muted);
+}
+.ad-count {
+  width: 92px; height: 92px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  font-size: 40px; font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--p1);
+  border: 3px solid color-mix(in srgb, var(--p1) 45%, transparent);
+  background: rgba(255, 255, 255, .04);
+}
+.ad-note { margin: 0; font-size: 12.5px; color: var(--muted); }
+.ad .btn { width: 100%; }
 
 /* ---------------- katmanlar ---------------- */
 
@@ -663,21 +711,78 @@ body.is-gold .board-name {
 .score-line .s1 { color: var(--p1); }
 .score-line .s2 { color: var(--p2); }
 
-.toast {
-  position: absolute;
-  left: 50%; bottom: 68px;
-  transform: translateX(-50%);
-  background: rgba(8, 12, 28, .94);
+/* Ustten inen bildirim. Oyun ekraninin icinde degil, uygulama kokunde durur;
+ * boylece menu, ayarlar ve online ekranlarinda da gorunur. */
+.push {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: min(260px, calc(100vw - 28px));
+  max-width: min(440px, calc(100vw - 28px));
+  padding: 11px 16px 11px 12px;
+  border-radius: 14px;
+  background: rgba(10, 14, 30, .93);
   border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 9px 16px;
-  font-size: 13px;
-  z-index: 30;
-  max-width: 90%;
-  text-align: center;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .6);
+  backdrop-filter: blur(8px);
+  transform: translateX(-50%);
+  animation: pushIn .3s cubic-bezier(.2, .9, .25, 1);
+}
+.push-icon {
+  flex: 0 0 auto;
+  width: 26px; height: 26px;
+  border-radius: 8px;
+  display: grid; place-items: center;
+  font-size: 14px; font-weight: 900;
+  background: rgba(122, 162, 255, .18);
+  color: var(--accent);
+}
+.push.warn .push-icon { background: rgba(255, 180, 60, .20); color: #ffc96b; }
+.push.ok   .push-icon { background: rgba(74, 222, 128, .20); color: #7ef0a6; }
+.push.bad  .push-icon { background: rgba(255, 107, 129, .20); color: #ff9aa8; }
+.push-text { font-size: 13.5px; line-height: 1.35; }
+
+@keyframes pushIn {
+  from { opacity: 0; transform: translate(-50%, -26px); }
+  to   { opacity: 1; transform: translate(-50%, 0); }
 }
 
-@media (max-width: 420px) {
-  .pcard { font-size: 11px; padding: 4px 8px; }
-  .timer { font-size: 17px; min-width: 40px; }
+/* Oyun ekraninda HUD en ustte: bildirim onun altina iner, skor ve sayac
+ * kapanmaz. (#toast, ekranlardan SONRA geldigi icin kardes secici calisir.) */
+#screen-game.is-active ~ .push {
+  top: calc(max(10px, env(safe-area-inset-top)) + 68px);
+}
+
+/* Dar ekranda tek satira ev + iki kart + sayac + ses sigmiyor, ogeler
+ * birbirine giriyordu. Bu genislikten sonra HUD iki satira ayrilir:
+ *   satir 1 : [ev]  tur bilgisi  [ses]
+ *   satir 2 : oyuncu kartlari ve sayac (tam genislik) */
+@media (max-width: 560px) {
+  .hud {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "home  round  sound"
+      "play  play   play";
+    align-items: center;
+    gap: 7px 10px;
+  }
+  .hud > .icon-btn:first-child { grid-area: home; }
+  .hud > #sound-btn { grid-area: sound; }
+  .hud-center { display: contents; }
+  .round-bar { grid-area: round; justify-content: center; flex-wrap: wrap; }
+  .players { grid-area: play; width: 100%; }
+  .pcard { flex: 1 1 0; justify-content: center; overflow: hidden; }
+  .icon-btn { width: 38px; height: 38px; font-size: 18px; }
+}
+
+@media (max-width: 400px) {
+  .pcard { font-size: 11px; padding: 5px 7px; gap: 5px; }
+  .pcard .dot { width: 10px; height: 10px; }
+  .timer { font-size: 16px; min-width: 38px; padding: 3px 6px; }
+  .round-bar { font-size: 10px; letter-spacing: 1.1px; }
 }

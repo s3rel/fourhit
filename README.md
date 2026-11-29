@@ -9,42 +9,35 @@ Build adimi yoktur: `client/` klasoru oldugu gibi calisir.
 
 ## 1. Oyun kurgusu
 
-Maci **ilk 3 galibiyete** ulasan kazanir &mdash; yani en az 3, en fazla 5 oyun.
-Sabit sayida tur yoktur. Her oyunda hem **tabla** hem **arena** degisir; olculer
-ve arenalar sirayla doner, liste bitince basa sarar.
+**Online ve iki kisilik** macta ilk **3 galibiyete** ulasan kazanir &mdash; en az 3,
+en fazla 5 oyun. **Tek kisilik** modda mac yoktur: oyunlar pes pese gider, seri
+devam eder (bkz. bolum 4).
 
-**Sutun sayisi daima tektir** (4'lu modda 5 / 7 / 9, 6'li modda 7 / 9 / 11)
-&mdash; yani her tablanin gercek bir merkez sutunu vardir.
+Her oyunda hem **tabla** hem **arena** degisir; ikisi de sirayla doner, liste
+bitince basa sarar.
+
+| Oyun | Tabla (sutun x satir) |
+|------|------------------------|
+| 1 | 7 x 8 |
+| 2 | 7 x 9 |
+| 3 | 7 x 10 |
+| 4 | 8 x 8 |
+| 5 | 8 x 9 |
+| 6 | 8 x 10 |
+
+Zorluk **satir** ekleyerek artar, sutun ekleyerek degil. Telefon ekrani dar
+oldugu icin sutun sayisi hucreleri dogrudan kucultur:
 
 ```
-oyun 1   DERIN  8x5    -> P1   1-0
-oyun 2   OCAK   7x7    -> P2   1-1
-oyun 3   ZIRVE  7x9    -> P1   2-1
-oyun 4   DERIN  8x5    -> P2   2-2   <- berabere
-oyun 5   GOLD TUR      -> P1   3-2   MACI P1 ALDI
+390 px genislikte hucre boyu
+  11 sutun -> 34 px      (eski)
+   9 sutun -> 41 px      (eski)
+   8 sutun -> 46 px      (simdi en genis)
+   7 sutun -> 52 px
 ```
 
-### GOLD TUR
-
-Skor **2-2** olursa siradaki oyun GOLD TUR'dur: kazanani belirleyen son oyun.
-Kendi arenasi vardir &mdash; siyah-altin. Plaka neredeyse siyah oldugu icin alti
-tas renginin hicbiriyle karismaz; altin yalnizca isik, kenar ve arayuz vurgusu
-olarak girer. Tabla ve HUD da bu sirada altin cerceveye gecer.
-
-Ayni kurgu uc modda da gecerlidir (CPU, iki kisi, online); online'da GOLD
-durumunu sunucu belirler ve `start` / `sync` mesajlariyla bildirir.
-
-Varsayilan olarak **4 tas** yan yana gelince tur kazanilir. Ayarlardan **6'li**
-secilebilir; 6'li modda tabla olculeri ve kazanma kaliplari degisir (bkz. bolum 2).
-
-6'li modun turlari: **7x7 &rarr; 7x9 &rarr; 11x11** (en kucuk 7x7, en buyuk 11x11;
-hepsi tam ekrana oturacak sekilde olceklenir).
-
-| Tur | Olcu (4'lu) | Karakter |
-|-----|-------------|----------|
-| 1 | 8 satir x 5 sutun | dar ve derin, dikey oyun |
-| 2 | 7 satir x 7 sutun | klasik denge |
-| 3 | 7 satir x 9 sutun | genis, capraz oyun |
+> Not: 8 sutunlu tablalarda tek bir orta sutun yoktur (ortada iki sutun bulunur),
+> bu yuzden acilis avantaji 7 sutunlu tablalardan farklidir.
 
 ### Tabla sekilleri
 
@@ -272,7 +265,17 @@ dikkat dagitmamak icin sonuklesir.
 
 ---
 
-## 4. CPU
+## 4. CPU (tek kisilik)
+
+Tek kisilik mod bir **seridir**: "3'e gelen kazanir" yoktur, oyunlar pes pese
+gider ve HUD'da yildiz yerine kazanilan oyun **sayaci** durur. Seri ancak
+oyuncu ana menuye donunce biter; o anki skor gecmise yazilir.
+
+**Reklam kapisi:** ust uste **2 yenilgi** alindiginda siradaki oyuna baslamak
+icin reklam izlenir. Dugme bunu acikca yazar: `DEVAM (REKLAM IZLE)`. Reklamdan
+sonra sayac sifirlanir; galibiyet de sayaci sifirlar.
+
+
 
 `client/js/ai.js` &mdash; negamax + alfa-beta budama, iteratif derinlesme,
 Zobrist transpozisyon tablosu, killer/history hamle siralamasi. Tum siluet
@@ -340,12 +343,14 @@ olmayan ya da gecersiz hamleler sessizce yok sayilir (test edildi).
 
 ### Rakip bulunamazsa: yapay rakip
 
-Hizli eslesmede **30 saniye** (`CONFIG.MATCH_WAIT_MS`) icinde gercek bir rakip
-cikmazsa odaya bir yapay rakip alinir.
+Once **10 saniye** (`CONFIG.MATCH_WAIT_MS`) gercek rakip aranir. Bulunamazsa
+**2 saniye** daha beklenir (`BOT_JOIN_DELAY_MS`) ve **12. saniyede** odaya bir
+yapay rakip alinir. Aradaki 2 saniyede gercek biri gelirse yine o onceliklidir.
 
 - Seviye **EN ZOR**: tam guc arama, hata payi yok (`CONFIG.BOT_LEVEL = 'hard'`).
-- Rastgele bir ad alir: **ad + soyadi bas harfi** bicimi, havuz agirlikli
-  olarak Turkce isimlerden olusur &mdash; `Berkan O.`, `Nehir A.`, `Zeynep K.`
+- Rastgele bir ad alir: **ad + soyadi bas harfi** bicimi &mdash; `Berkan O.`,
+  `Nehir A.`, `Zeynep K.` Havuz `server/names.js` icinde **500 ad**:
+  **400 Turkce + 100 yabanci** (agirlik liste oraniyla ayni).
 - Hamlesini hemen degil, **1.2 - 3.4 sn** arasinda rastgele bir gecikmeyle
   gonderir; arama suresi bu gecikmenin icinde sayilir.
 - Protokol acisindan normal bir oyuncudur: ayni `move` / `roundEnd` mesajlari,
@@ -380,7 +385,45 @@ vermezse oyun asili kalmaz: sure dolumu zaten gecerli bir hamle oynatir.
   yuzden "maci kazandin / 0-0" gibi anlamsiz bir sonuc cikabiliyordu.)
 - Istemci tarafinda WebSocket ustel geri cekilmeli olarak yeniden baglanmayi dener.
 
-Mac bitince **ROVANS** teklif edilebilir; iki taraf da kabul ederse mac sifirlanir.
+### Mac sonu: rovans ve yeni rakip
+
+| Dugme | Ne yapar |
+|-------|----------|
+| `ROVANS (REKLAM IZLE)` | reklam izlenir, sonra rakibe rovans istegi gider |
+| `YENI RAKIP ARA` | odadan cikar, yeniden kuyruga girer |
+| `ANA MENU` | cikar |
+
+Reklami **yalnizca dugmeye basan** taraf izler; kabul eden taraf izlemez.
+
+**Rovans istegi odaya degil OYUNCUYA baglidir**, boylece taraflardan biri baska
+bir mactayken de gonderilebilir:
+
+1. Istegi gonderen taraf "hazir" sayilir.
+2. Karsi taraf **baska bir mactaysa** istek beklemeye alinir ve gonderene
+   *"X su an oyunda. Oyunu bitince istegin iletilecek."* bildirimi gider.
+3. Karsi taraf macini bitirince teklif ona iletilir.
+4. Kabul eden taraf hazir olur. Bu sirada **gonderen** baska bir maca girdiyse
+   onun hazirligi duser; maci bitince ona sorulur ve bu kez *kabul edene*
+   ayni bildirim gider.
+5. Iki taraf da ayni anda hazir ve bos oldugunda yeni oda acilir.
+6. Istek **5 dakika** (`CONFIG.REMATCH_TTL_MS`) icinde sonuclanmazsa duser;
+   yeniden gondermek gerekir.
+
+Yapay rakip rovansi her zaman ve aninda kabul eder.
+
+### Reklamlar
+
+Reklam yalnizca **iki yerde** cikar:
+
+1. tek kisilikte ust uste 2 yenilgiden sonra siradaki oyuna baslarken
+2. online mac sonunda rovans isteyen tarafta
+
+Oyunun ortasinda, tur aralarinda ya da online mac devam ederken **reklam yoktur**.
+
+`client/js/ads.js` su an bir **yer tutucu** oynatir (tam ekran sayac + DEVAM).
+Gercek saglayiciya gecmek icin `window.FourHitAds = { play(onDone, onFail) }`
+tanimlamak yeterli; ads.js varsa otomatik onu kullanir. Reklam yuklenemezse
+kapi yine acilir &mdash; oyuncu reklam yuzunden kilitlenmez.
 
 **Protokol ozeti**
 
@@ -445,13 +488,15 @@ fourhit/
       background.js   canli arena zemini
       demo.js         kazanma kaliplari animasyonu
       history.js      mac gecmisi (localStorage)
+      ads.js          reklam kapisi (yer tutucu + saglayici baglantisi)
       audio.js        ses (dosyasiz, WebAudio ile uretilir)
       net.js          WebSocket istemcisi
       ui.js           ekran / HUD yardimcilari
       main.js         oyun akisi
   server/
     server.js         WebSocket hakem + statik servis
-    bot.js            yapay rakip: isim uretimi + arama istegi
+    bot.js            yapay rakip: isim secimi + arama istegi
+    names.js          500 adlik havuz (400 Turkce + 100 yabanci)
     ai-worker.js      aramayi ayri is parcaciginda calistirir
     package.json
   deploy/
@@ -464,7 +509,49 @@ kurallar tek yerde tanimlidir, istemci ile sunucu ayrisamaz.
 
 ---
 
-## 8. Calistirma
+## 8. Kapasite (olculen)
+
+`GET /health` sunucu durumunu verir:
+`{rooms, liveRooms, botRooms, players, sockets, queue, rematches, rssMB, heapMB, uptime}`
+
+**400 gercek oyuncu / 200 es zamanli oda** ile yapilan yuk testi
+(ayni makinede hem sunucu hem 400 istemci):
+
+| Olcu | Deger |
+|------|-------|
+| Sunucu RSS | 130 MB (bos: 71 MB) |
+| Baglanti basina | ~150 KB RSS |
+| Hamle hizi | 272 hamle/sn |
+| Onay gecikmesi | p50 0 ms, p95 1 ms |
+| Oyuncu basina trafik | ~118 B/sn |
+| Mesaj boyutu | istemci 22 B, sunucu 76 B |
+| Istemci indirme | 163 KB (sikistirilmamis, tek seferlik) |
+
+**Darbogaz WebSocket degil, yapay rakibin aramasidir.** Her bot hamlesi
+`BOT_THINK_MS` kadar (varsayilan 800 ms) CPU harcar ve tek bir worker
+thread'de sirayla islenir:
+
+```
+isci basina        1000 / 800  = 1.25 bot hamlesi/sn
+oyun basina        ~20 bot hamlesi (olculdu)
+bir bot oyunu      ~60 sn surer -> ~0.33 hamle/sn ister
+es zamanli bot oyunu  1.25 / 0.33  = yaklasik 4 oyun / isci
+```
+
+Yani **bot oyunlari** ucuz degildir; insan-insan oyunlari ise neredeyse
+bedavadir. Bot ancak rakip bulunamadiginda devreye girdigi icin yuk profili
+kendini sinirlar: oyuncu sayisi artinca birbirleriyle eslesirler.
+
+Bot kapasitesini artirmak icin, etki sirasiyla:
+
+1. `CONFIG.BOT_THINK_MS` dusur (400 ms -> iki kati bot oyunu, arama sigligi
+   birkac ply azalir)
+2. ikinci bir worker thread ekle (2 vCPU'da en fazla 2 onerilir)
+3. `CONFIG.BOT_ENABLED = false` ile tamamen kapat
+
+---
+
+## 9. Calistirma
 
 **Yerel**
 
@@ -506,7 +593,7 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 
 ---
 
-## 9. Kontroller
+## 10. Kontroller
 
 | | |
 |---|---|

@@ -84,9 +84,13 @@
     return false;
   }
 
+  /* Tek kisilik mod bir SERIDIR: "3'e gelen kazanir" yoktur, oyunlar pes pese
+   * gider. Bu yuzden HUD'da yildiz degil sayac gosterilir. */
+  function scoreTarget() { return app.mode === 'cpu' ? 0 : C.WINS_TO_WIN; }
+
   function refreshHud() {
     const g = app.game;
-    UI.setScore(app.score, C.WINS_TO_WIN);
+    UI.setScore(app.score, scoreTarget());
     UI.setNames(seatName(1), seatName(2));
     UI.setActive(g && !g.winner ? g.turn : 0);
     if (!g || g.winner || app.over) { UI.banner(''); return; }
@@ -134,7 +138,7 @@
     const w = legal.map(c => 1 + (mid - Math.abs(c - mid)));
     let total = w.reduce((a, b) => a + b, 0), v = Math.random() * total, col = legal[0];
     for (let i = 0; i < legal.length; i++) { v -= w[i]; if (v <= 0) { col = legal[i]; break; } }
-    UI.toast('Sure doldu — otomatik hamle', 1600);
+    UI.toast('Suren doldu — otomatik hamle oynandi', 2200, 'warn');
     doLocalMove(col);
   }
 
@@ -151,6 +155,7 @@
     app.lastWinner = 0;
     app.lastShapeId = null;
     app.recorded = false;
+    app.lossStreak = 0;
     const me = (S.name || 'SEN').toUpperCase();
     app.names = mode === 'cpu'
       ? [me, 'CPU ' + C.LEVELS[app.level].label]
@@ -261,13 +266,17 @@
     app.lastWinner = winner;
     app.score[winner - 1]++;
     refreshHud();
-    UI.setScore(app.score, C.WINS_TO_WIN);
+    UI.setScore(app.score, scoreTarget());
     UI.banner('');
 
     const youWon = (app.mode === 'local') ? false : winner === app.youSeat;
     Sfx.play(app.mode === 'local' ? 'win' : (youWon ? 'win' : 'lose'));
 
-    const matchOver = app.score[winner - 1] >= C.WINS_TO_WIN;
+    // tek kisilikte mac bitmez, seri devam eder
+    const matchOver = app.mode !== 'cpu' && app.score[winner - 1] >= C.WINS_TO_WIN;
+    if (app.mode === 'cpu') {
+      app.lossStreak = (winner === app.youSeat) ? 0 : (app.lossStreak || 0) + 1;
+    }
     setTimeout(() => {
       if (matchOver) return showMatchEnd(winner);
       UI.overlay({
@@ -278,10 +287,12 @@
           : 'Siradaki oyun: yeni tabla, yeni arena.'),
         score: app.score,
         actions: [{
-          label: 'DEVAM', primary: true, onClick: () => {
-            app.roundIndex++;
-            app.lastDraw = false;
-            startRound(false);
+          label: nextGateLabel(), primary: true, onClick: () => {
+            goNextGame(() => {
+              app.roundIndex++;
+              app.lastDraw = false;
+              startRound(false);
+            });
           }
         }]
       });
@@ -311,16 +322,30 @@
              'bir oyun daha oynanir.',
         score: app.score,
         actions: [{
-          label: 'DEVAM', primary: true, onClick: () => {
-            // skor aynen kalir, siradaki tabla ve arena ile bir oyun daha
-            app.roundIndex++;
-            app.lastDraw = true;
-            app.lastWinner = 0;        // kaybeden yok -> baslayan taraf degisir
-            startRound(false);
+          label: nextGateLabel(), primary: true, onClick: () => {
+            goNextGame(() => {
+              // skor aynen kalir, siradaki tabla ve arena ile bir oyun daha
+              app.roundIndex++;
+              app.lastDraw = true;
+              app.lastWinner = 0;      // kaybeden yok -> baslayan taraf degisir
+              startRound(false);
+            });
           }
         }]
       });
     }, 900);
+  }
+
+  /* Tek kisilikte ust uste 2 yenilgiden sonra siradaki oyun reklamla acilir. */
+  function needsAdGate() {
+    return app.mode === 'cpu' && (app.lossStreak || 0) >= C.LOSS_STREAK_AD;
+  }
+  function nextGateLabel() {
+    return needsAdGate() ? 'DEVAM (REKLAM IZLE)' : 'DEVAM';
+  }
+  function goNextGame(run) {
+    if (!needsAdGate()) return run();
+    root.Ads.play(() => { app.lossStreak = 0; run(); });
   }
 
   function showMatchEnd(winner) {
@@ -395,7 +420,9 @@
     const wait = Math.max(0, minDelay - (Date.now() - thinkStartedAt));
     setTimeout(() => {
       if (!app.game || app.game.winner || app.over) return;
-      UI.status(m.depth ? ('CPU: ' + m.depth + ' hamle ileri') : (m.reason || ''));
+      // yalnizca arama derinligi gosterilir; 'seviye hatasi' gibi ic etiketler
+      // oyuncuya gosterilmez
+      UI.status(m.depth ? ('CPU: ' + m.depth + ' hamle ileri') : '');
       if (m.col >= 0) doLocalMove(m.col);
     }, wait);
   }
@@ -433,7 +460,7 @@
       else UI.netState('Baglanti yok', 'bad');
       if (app.mode === 'online' && UI.current === 'game') {
         if (s === 'bagli') UI.toast('');
-        else UI.toast('Baglanti koptu, yeniden deneniyor…', 0);
+        else UI.toast('Baglanti koptu, yeniden deneniyor…', 0, 'bad');
       }
     });
     net.on('gaveup', () => UI.netState('Sunucuya ulasilamadi', 'bad'));
@@ -451,13 +478,14 @@
 
     net.on('matched', (m) => {
       stopQueueTicker();
+      closeInvite();
       Sfx.play('join');
       UI.onlineMode('waiting', { text: 'Rakip bulundu: ' + (m.names || []).join(' vs ') });
     });
 
     net.on('error', (m) => {
       stopQueueTicker();
-      UI.toast(m.message || 'Hata', 2600);
+      UI.toast(m.message || 'Hata', 2600, 'bad');
       UI.onlineMode('menu');
     });
 
@@ -466,23 +494,35 @@
     net.on('move', (m) => onNetMove(m));
     net.on('roundEnd', (m) => onNetRoundEnd(m));
     net.on('matchEnd', (m) => onNetMatchEnd(m));
-    net.on('rematchStart', () => { UI.overlay(null); UI.toast('Rovans basliyor…', 1500); });
-    net.on('rematchOffer', () => UI.toast('Rakip rovans istiyor', 3000));
+    net.on('rematchStart', () => {
+      UI.overlay(null); closeInvite();
+      UI.toast('Rovans basliyor…', 1600, 'ok');
+    });
+    net.on('rematchOffer', (m) => showInvite(m.id, m.name || 'Rakip'));
+    net.on('rematchPending', (m) => UI.toast(
+      (m.name || 'Rakip') + ' su an oyunda. Oyunu bitince istegin iletilecek.', 4200, 'info'));
+    net.on('rematchExpired', (m) => {
+      closeInvite();
+      UI.toast(m.reason === 'red'
+        ? 'Rovans istegi reddedildi.'
+        : 'Rovans istegi dustu. Yeniden gondermen gerekiyor.', 3400, 'warn');
+    });
 
     net.on('opponentGone', (m) => {
       app.oppGone = true;
       UI.setGone(app.youSeat === 1 ? 2 : 1, true);
       stopTimer();
-      UI.toast('Rakibin baglantisi koptu — ' + Math.round(m.graceMs / 1000) + ' sn bekleniyor', 0);
+      UI.toast('Rakibin baglantisi koptu — ' + Math.round(m.graceMs / 1000) +
+               ' sn bekleniyor', 0, 'warn');
     });
     net.on('opponentBack', () => {
       app.oppGone = false;
       UI.setGone(app.youSeat === 1 ? 2 : 1, false);
-      UI.toast('Rakip geri geldi', 1800);
+      UI.toast('Rakip geri geldi', 2000, 'ok');
     });
     net.on('opponentLeft', () => {
       app.oppGone = true;
-      UI.toast('Rakip ayrildi', 2600);
+      UI.toast('Rakip oyundan ayrildi', 2600, 'bad');
     });
     net.on('left', () => { stopQueueTicker(); UI.onlineMode('menu'); });
 
@@ -551,7 +591,7 @@
       startTimer(m.msLeft || m.turnMs);
     }
     refreshHud();
-    UI.toast('Oyuna geri donuldu', 1800);
+    UI.toast('Oyuna geri donuldu', 2000, 'ok');
   }
 
   function onNetMove(m) {
@@ -563,7 +603,11 @@
     app.busy = true;
     view.setEnabled(false);
     Sfx.play('drop');
-    if (m.timeout && m.by === app.youSeat) UI.toast('Suren doldu — otomatik hamle', 1800);
+    if (m.timeout) {
+      UI.toast(m.by === app.youSeat
+        ? 'Suren doldu — otomatik hamle oynandi'
+        : 'Rakibin suresi doldu — otomatik hamle', 2200, 'warn');
+    }
     view.drop(m.col, row, m.by, () => {
       Sfx.play('land');
       app.busy = false;
@@ -579,7 +623,7 @@
     stopTimer();
     view.setEnabled(false);
     app.score = m.score || app.score;
-    UI.setScore(app.score, C.WINS_TO_WIN);
+    UI.setScore(app.score, scoreTarget());
     if (m.result === 'win' || m.result === 'longest') {
       if (m.line) view.setWinLine(m.line);
       const youWon = m.winner === app.youSeat;
@@ -624,7 +668,16 @@
       sub: m.forfeit ? 'Rakip oyundan ayrildi.' : 'Ilk ' + C.WINS_TO_WIN + ' galibiyete ulasan kazandi.',
       score: m.score || app.score,
       actions: [
-        { label: 'ROVANS', primary: true, onClick: () => { app.net.send({ t: 'rematch' }); UI.toast('Rovans teklifi gonderildi', 2200); } },
+        {
+          label: 'ROVANS (REKLAM IZLE)', primary: true, onClick: () => {
+            // reklami yalnizca dugmeye BASAN taraf izler
+            root.Ads.play(() => {
+              app.net.send({ t: 'rematch' });
+              UI.toast('Rovans istegi gonderildi', 2400, 'ok');
+            });
+          }
+        },
+        { label: 'YENI RAKIP ARA', onClick: () => findNewOpponent() },
         { label: 'ANA MENU', ghost: true, onClick: goHome }
       ]
     });
@@ -825,17 +878,50 @@
     renderSettings();
   }
 
+  /* Mac sonunda ayni odadan cikip yeniden kuyruga girer. */
+  function findNewOpponent() {
+    if (!app.net) return;
+    UI.overlay(null);
+    closeInvite();
+    app.net.send({ t: 'leave' });
+    app.net.send({ t: 'quickmatch', connect: S.connect, lock: S.lock, color: S.color });
+    app.mode = null;
+    app.over = true;
+    bg.setMode('menu');
+    applyArena(C.LOBBY);
+    UI.show('online');
+    UI.onlineMode('waiting', { text: 'Rakip araniyor…' });
+    startQueueTicker();
+  }
+
+  function showInvite(id, name) {
+    app.inviteId = id;
+    $('#invite-sub').textContent = name + ' seninle rovans oynamak istiyor.';
+    $('#invite').hidden = false;
+    Sfx.play('join');
+  }
+  function closeInvite() {
+    app.inviteId = null;
+    const el = $('#invite');
+    if (el) el.hidden = true;
+  }
+
   /* ---------------------------------------------------------------- girdi */
 
   function goHome() {
     stopTimer();
     app.over = true;
+    // tek kisilik seri bitti: skoru gecmise yaz
+    if (app.mode === 'cpu' && (app.score[0] + app.score[1]) > 0) {
+      recordMatch(app.score, false);
+    }
     if (app.mode === 'online' && app.net) app.net.send({ t: 'leave' });
     app.mode = null;
     app.game = null;
     view.setGame(null);
     UI.overlay(null);
     closeHowto();
+    closeInvite();
     bg.setMode('menu');
     applyArena(C.LOBBY);
     UI.toast('');
@@ -857,7 +943,7 @@
     if (!isHumanTurn() || app.busy) return;
     const col = colFromEvent(e);
     if (col < 0) return;
-    if (root.Engine.landingRow(app.game, col) < 0) { UI.toast('Bu sutun dolu', 1200); return; }
+    if (root.Engine.landingRow(app.game, col) < 0) { UI.toast('Bu sutun dolu', 1400, 'warn'); return; }
     if (app.mode === 'online') {
       app.net.send({ t: 'move', col });
       view.setEnabled(false);
@@ -905,15 +991,23 @@
         return UI.show('menu');
       }
       case 'renameMe': {
-        if (!setName($('#settings-name').value)) return UI.toast('En az 2 harf yaz', 1800);
+        if (!setName($('#settings-name').value)) return UI.toast('En az 2 harf yaz', 1800, 'warn');
         renderSettings();
-        return UI.toast('Adin kaydedildi', 1600);
+        return UI.toast('Adin kaydedildi', 1800, 'ok');
       }
+      case 'inviteAccept':
+        if (app.net) app.net.send({ t: 'rematchAccept', id: app.inviteId });
+        closeInvite();
+        return;
+      case 'inviteDecline':
+        if (app.net) app.net.send({ t: 'rematchDecline' });
+        closeInvite();
+        return;
       case 'demoNext': return settingsDemo().next();
       case 'clearHistory':
         root.History.clear();
         renderHistory();
-        UI.toast('Gecmis silindi', 1800);
+        UI.toast('Gecmis silindi', 1800, 'ok');
         return;
       case 'howtoOpen': return openHowto(app.game ? app.game.need : S.connect);
       case 'howtoClose': return closeHowto();
@@ -927,7 +1021,7 @@
         return UI.onlineMode('waiting', { text: 'Oda kuruluyor…' });
       case 'joinRoom': {
         const code = ($('#room-code').value || '').toUpperCase().trim();
-        if (code.length < 4) return UI.toast('Oda kodunu gir', 1800);
+        if (code.length < 4) return UI.toast('Oda kodunu gir', 1800, 'warn');
         ensureNet().send({ t: 'joinRoom', code, color: S.color });
         return UI.onlineMode('waiting', { text: 'Odaya katiliniyor…' });
       }
@@ -937,7 +1031,7 @@
         return UI.onlineMode('menu');
       case 'copyCode': {
         const code = $('#code-value').textContent;
-        if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => UI.toast('Kod kopyalandi', 1500));
+        if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => UI.toast('Kod kopyalandi', 1600, 'ok'));
         return;
       }
     }

@@ -271,9 +271,35 @@
       </div>
     </div>
 
-    <!-- baglanti uyarisi -->
-    <div class="toast" id="toast" hidden></div>
   </section>
+
+  <!-- rovans daveti (her ekranda gorunebilir) -->
+  <div class="overlay" id="invite" hidden>
+    <div class="panel">
+      <h3 id="invite-title">ROVANS ISTEGI</h3>
+      <p id="invite-sub"></p>
+      <div class="menu">
+        <button class="btn btn-primary" data-action="inviteAccept">KABUL ET</button>
+        <button class="btn btn-ghost" data-action="inviteDecline">SIMDI DEGIL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- reklam kapisi -->
+  <div class="ad" id="ad" hidden>
+    <div class="ad-box">
+      <span class="ad-label">REKLAM</span>
+      <div class="ad-count" id="ad-count">5</div>
+      <p class="ad-note">Reklam bitince devam edebilirsin.</p>
+      <button class="btn btn-primary" id="ad-skip" hidden>DEVAM</button>
+    </div>
+  </div>
+
+  <!-- ustten inen bildirim (her ekranda gorunur) -->
+  <div class="push" id="toast" role="status" aria-live="polite" hidden>
+    <span class="push-icon" id="toast-icon">!</span>
+    <span class="push-text" id="toast-text"></span>
+  </div>
 
 </div>
 
@@ -284,6 +310,7 @@
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
 <script src="js/history.js"></script>
+<script src="js/ads.js"></script>
 <script src="js/background.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/net.js"></script>

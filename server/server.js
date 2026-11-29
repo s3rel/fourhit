@@ -36,8 +36,19 @@ const MIME = {
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
+    const mem = process.memoryUsage();
+    let botRooms = 0, liveRooms = 0;
+    for (const [, r] of rooms) { if (r.hasBot) botRooms++; if (!r.over) liveRooms++; }
     res.writeHead(200, { 'content-type': 'application/json' });
-    return res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: players.size, uptime: process.uptime() | 0 }));
+    return res.end(JSON.stringify({
+      ok: true,
+      rooms: rooms.size, liveRooms, botRooms,
+      players: players.size, sockets: wss.clients.size,
+      queue: queue.length, rematches: rematches.size,
+      rssMB: +(mem.rss / 1048576).toFixed(1),
+      heapMB: +(mem.heapUsed / 1048576).toFixed(1),
+      uptime: process.uptime() | 0
+    }));
   }
   let rel = decodeURIComponent((req.url || '/').split('?')[0]);
   if (rel === '/') rel = '/index.html';
@@ -281,6 +292,11 @@ function endMatch(room, forfeitWinner) {
   broadcast(room, { t: 'matchEnd', winner, score: room.score,
                     forfeit: !!forfeitWinner, winsToWin: CONFIG.WINS_TO_WIN });
   log('mac bitti', room.code, 'kazanan', winner, room.score.join('-'), forfeitWinner ? '(hukmen)' : '');
+
+  // mac bitti -> taraflar artik bos; bekleyen rovans varsa simdi sorulur
+  for (const p of room.players.slice()) {
+    if (!p.isBot) setTimeout(() => onRoomFree(p), 300);
+  }
 }
 
 function syncTo(p, room) {
@@ -348,12 +364,99 @@ function tryQuickMatch() {
       b.seat = 2;
       b.room = room.code;
       room.players.push(b);
+      onEnterRoom(a); onEnterRoom(b);
       broadcast(room, { t: 'matched', code: room.code, names: [a.name, b.name] });
       log('eslesme', a.name, 'vs', b.name, room.code, mode + 'lu');
       setTimeout(() => startRound(room), 900);
     }
   }
   for (const tok of queue) send(players.get(tok), { t: 'queued', size: queue.length });
+}
+
+/* ---------------------------------------------------------------- rovans */
+/*
+ * Rovans istegi ODAYA degil OYUNCUYA baglidir, boylece taraflardan biri baska
+ * bir mactayken de gonderilebilir. Kural:
+ *   - istegi gonderen "hazir" sayilir
+ *   - karsi taraf mesgulse istek beklemeye alinir, gonderene haber verilir
+ *   - karsi taraf macini bitirince teklif ona iletilir
+ *   - kabul eden taraf hazir olur; bu sirada gonderen baska bir maca
+ *     girdiyse onun hazirligi DUSER ve maci bitince yeniden sorulur
+ *   - iki taraf da ayni anda hazir ve bos oldugunda yeni oda acilir
+ *   - istek REMATCH_TTL_MS icinde sonuclanmazsa duser
+ */
+
+const rematches = new Map();   // id -> istek
+
+function isOnline(p) { return !!(p && p.ws && p.ws.readyState === 1); }
+function isBusy(p) {
+  const r = p && p.room && rooms.get(p.room);
+  return !!(r && !r.over);
+}
+function readyKey(req, tok) { return tok === req.from ? 'fromReady' : 'toReady'; }
+function otherTok(req, tok) { return tok === req.from ? req.to : req.from; }
+
+function dropRematch(req, reason) {
+  if (!req || !rematches.has(req.id)) return;
+  clearTimeout(req.timer);
+  rematches.delete(req.id);
+  for (const tok of [req.from, req.to]) {
+    const p = players.get(tok);
+    if (!p) continue;
+    if (p.rematchId === req.id) p.rematchId = null;
+    send(p, { t: 'rematchExpired', reason: reason || 'sure' });
+  }
+  log('rovans dustu', req.id, reason || 'sure');
+}
+
+/* Teklifi bir tarafa iletir; o taraf mesgulse karsi tarafi bilgilendirir. */
+function offerTo(req, tok) {
+  if (req[readyKey(req, tok)]) return;          // zaten hazir
+  const p = players.get(tok), other = players.get(otherTok(req, tok));
+  if (!p || !other) return;
+  if (!isOnline(p)) return;
+  if (isBusy(p)) { send(other, { t: 'rematchPending', name: p.name }); return; }
+  send(p, { t: 'rematchOffer', id: req.id, name: other.name });
+}
+
+/* Iki taraf da hazir ve bossa yeni odayi acar. */
+function tryStartRematch(req) {
+  const a = players.get(req.from), b = players.get(req.to);
+  if (!a || !b) return dropRematch(req, 'ayrildi');
+  if (!req.fromReady || !req.toReady) return;
+  if (isBusy(a) || isBusy(b)) return;
+  if (!isOnline(a) || !isOnline(b)) return;
+
+  clearTimeout(req.timer);
+  rematches.delete(req.id);
+  a.rematchId = null; b.rematchId = null;
+
+  for (const p of [a, b]) {
+    const r = p.room && rooms.get(p.room);
+    if (r) closeRoom(r, 'rovans');
+  }
+  const room = createRoom(a, true, req.opts);
+  b.seat = 2;
+  b.room = room.code;
+  room.players.push(b);
+  onEnterRoom(a); onEnterRoom(b);
+  broadcast(room, { t: 'matched', code: room.code, names: [a.name, b.name], rematch: true });
+  log('rovans basladi', a.name, 'vs', b.name, room.code);
+  setTimeout(() => startRound(room), 900);
+}
+
+/* Oyuncu yeni bir maca girdi: bekleyen rovans hazirligi duser. */
+function onEnterRoom(p) {
+  const req = p && p.rematchId && rematches.get(p.rematchId);
+  if (req) req[readyKey(req, p.token)] = false;
+}
+
+/* Oyuncunun maci bitti: bekleyen rovans varsa simdi sorulur. */
+function onRoomFree(p) {
+  const req = p && p.rematchId && rematches.get(p.rematchId);
+  if (!req) return;
+  if (req[readyKey(req, otherTok(req, p.token))]) offerTo(req, p.token);
+  tryStartRematch(req);
 }
 
 /* ------------------------------------------------------------ yapay rakip */
@@ -376,6 +479,7 @@ function startBotMatch(player) {
     isBot: true
   };
   room.players.push(bot);
+  onEnterRoom(player);
   room.hasBot = true;
   room.botSeq = 0;
 
@@ -474,10 +578,14 @@ wss.on('connection', (ws, req) => {
         if (!queue.includes(player.token)) queue.push(player.token);
         send(player, { t: 'queued', size: queue.length, waitMs: CONFIG.MATCH_WAIT_MS });
         tryQuickMatch();
-        // bu sure icinde gercek rakip cikmazsa yapay rakip atanir
+        // Once MATCH_WAIT_MS boyunca gercek rakip aranir; cikmazsa kisa bir
+        // bekleme daha olur (o arada gercek biri gelirse yine o onceliklidir)
+        // ve ardindan yapay rakip atanir.
         if (!player.room && CONFIG.BOT_ENABLED) {
           clearWait(player);
-          player.waitTimer = setTimeout(() => startBotMatch(player), CONFIG.MATCH_WAIT_MS);
+          player.waitTimer = setTimeout(() => {
+            player.waitTimer = setTimeout(() => startBotMatch(player), CONFIG.BOT_JOIN_DELAY_MS);
+          }, CONFIG.MATCH_WAIT_MS);
         }
         break;
       }
@@ -515,17 +623,49 @@ wss.on('connection', (ws, req) => {
       }
       case 'rematch': {
         if (!room || !room.over) return;
-        player.wantsRematch = true;
         const opp = opponentOf(room, player);
-        if (opp && opp.isBot) opp.wantsRematch = true;    // yapay rakip her zaman kabul eder
-        else if (opp) send(opp, { t: 'rematchOffer' });
-        if (opp && opp.wantsRematch) {
-          room.players.forEach(x => { x.wantsRematch = false; });
+        if (!opp) return;
+
+        // yapay rakip her zaman kabul eder: ayni odada yeniden basla
+        if (opp.isBot) {
           room.roundIndex = 0; room.score = [0, 0]; room.draws = 0;
           room.over = false; room.lastWinner = 0;
           broadcast(room, { t: 'rematchStart' });
           setTimeout(() => startRound(room), 700);
+          return;
         }
+
+        let req = player.rematchId && rematches.get(player.rematchId);
+        if (!req) {
+          req = {
+            id: uid(8), from: player.token, to: opp.token,
+            fromReady: true, toReady: false,
+            opts: { connect: room.connect, lock: room.lock }
+          };
+          req.timer = setTimeout(() => dropRematch(req, 'sure'), CONFIG.REMATCH_TTL_MS);
+          rematches.set(req.id, req);
+          player.rematchId = req.id;
+          opp.rematchId = req.id;
+          log('rovans istegi', player.name, '->', opp.name, req.id);
+        } else {
+          req[readyKey(req, player.token)] = true;
+        }
+        offerTo(req, opp.token);
+        tryStartRematch(req);
+        break;
+      }
+      case 'rematchAccept': {
+        const req = rematches.get(m.id) ||
+                    (player.rematchId && rematches.get(player.rematchId));
+        if (!req) return send(player, { t: 'rematchExpired', reason: 'sure' });
+        req[readyKey(req, player.token)] = true;
+        offerTo(req, otherTok(req, player.token));
+        tryStartRematch(req);
+        break;
+      }
+      case 'rematchDecline': {
+        const req = player.rematchId && rematches.get(player.rematchId);
+        if (req) dropRematch(req, 'red');
         break;
       }
       case 'leave': {
