@@ -129,6 +129,44 @@
     BOT_THINK_MS: 800,        // sunucudaki arama butcesi
     BOT_DELAY_MS: [1200, 3400],   // hamleyi gonderme gecikmesi (insan hissi)
 
+    /* ------------------------------------------------------------ turnuva
+     *
+     * Gunde tek hakli, sekiz kisilik eleme turnuvasi:
+     *   CEYREK FINAL -> YARI FINAL -> FINAL
+     *
+     * Ceyrek ve yari kisa maclardir (2 galibiyet); FINAL uzundur (3 galibiyet),
+     * boylece sampiyonluk kolay dusmez. Tamamini oynamak yaklasik 10-15 dk
+     * surer - bir gunluk oturum icin dogru uzunluk.
+     *
+     * Sekiz kisilik tablo ANINDA dolar: o an turnuva arayan gercek oyuncular
+     * rastgele yerlestirilir, bos kalan koltuklara 500 kisilik kadrodan
+     * (server/roster.js) oyuncu oturur. Oyuncu hicbir zaman beklemez.
+     *
+     * Zorluk tur tur artar: ceyrekte rakip hata yapabilir, finalde yapmaz.
+     */
+    TOURNEY: {
+      SIZE: 8,
+      STAGES: [
+        { id: 'ceyrek', name: 'CEYREK FINAL', short: 'CEYREK', wins: 2 },
+        { id: 'yari',   name: 'YARI FINAL',   short: 'YARI',   wins: 2 },
+        { id: 'final',  name: 'FINAL',        short: 'FINAL',  wins: 3 }
+      ],
+      FILL_WAIT_MS: 6000,        // tabloyu doldurmadan once gercek oyuncu beklenir
+      BREAK_MS: 4500,            // turlar arasi ara (tablo guncellenir)
+      SIM_MS: [1200, 3200],      // tablodaki diger maclarin sonuclanma suresi
+      /* Rakip gucu tur tur artar (ai.js seviye ayarlari). */
+      FOE: [
+        { depth: 10, randomness: 0.08, timeMs: 500 },   // ceyrek
+        { depth: 14, randomness: 0.03, timeMs: 650 },   // yari
+        { depth: 60, randomness: 0,    timeMs: 900 }    // final: tam guc
+      ]
+    },
+
+    /* Tepki kiti frenleri. Sunucu bunlari bagimsiz uygular; istemci yalnizca
+     * dugmeyi kapatir (bkz. client/js/reactions.js). */
+    REACT_COOLDOWN_MS: 2500,
+    REACT_MAX_PER_GAME: 12,
+
     /* Oyuncunun secebilecegi tas renkleri. Alti renk ton cemberine esit
      * dagitildi, boylece ikisi birbirine benzemez. Secilen renk mac boyunca
      * sabit kalir: oyuncunun kimligidir. */
