@@ -198,9 +198,11 @@
 
     const g = ctx.createLinearGradient(0, bb.y, 0, bb.y + bb.h);
     if (dim) {
-      g.addColorStop(0, '#39415c');
-      g.addColorStop(0.45, '#262c42');
-      g.addColorStop(1, '#141825');
+      // Kilitli kupa okunabilir kalmali: oyuncu NEYI kacirdigini gormezse
+      // geri gelmek icin sebebi de olmaz.
+      g.addColorStop(0, '#5c698f');
+      g.addColorStop(0.45, '#3a4260');
+      g.addColorStop(1, '#222839');
     } else {
       g.addColorStop(0, pal.a);
       g.addColorStop(0.26, pal.b);

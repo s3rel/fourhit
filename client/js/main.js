@@ -33,7 +33,9 @@
     thinkId: 0,
     worker: null,
     net: null,
-    oppGone: false
+    oppGone: false,
+    tour: null,        // { bracket, active } - acik turnuva tablosu
+    tourStage: null    // { stage, name, wins } - oynanan turnuva maci
   };
 
   const view = root.Render.create($('#board'));
@@ -166,6 +168,9 @@
     if (mode === 'local') applySeatColors(S.color, S.color2);
     else applyColors(S.color);
     $('#restart-btn').hidden = false;
+    app.tourStage = null;
+    syncReactButton();
+    root.Screens.clearReacts();
     bg.setMode('game');
     UI.show('game');
     UI.overlay(null);
@@ -275,6 +280,10 @@
     Sfx.play(app.mode === 'local' ? 'win' : (youWon ? 'win' : 'lose'));
 
     // tek kisilikte mac bitmez, seri devam eder
+    if (app.mode === 'cpu' && winner === app.youSeat) {
+      root.Profile.addXp(root.Profile.XP.oyunKazan, 'oyun');
+      refreshCareerChip();
+    }
     const matchOver = app.mode !== 'cpu' && app.score[winner - 1] >= C.WINS_TO_WIN;
     if (app.mode === 'cpu') {
       app.lossStreak = (winner === app.youSeat) ? 0 : (app.lossStreak || 0) + 1;
@@ -353,6 +362,11 @@
   function showMatchEnd(winner) {
     app.over = true;
     recordMatch(app.score, false);
+    if (app.mode !== 'local') {
+      const kazandi = winner === app.youSeat;
+      root.Profile.recordMatch(kazandi);
+      if (kazandi) award(root.Profile.XP.cpuKazan[app.level] || 4, 'CPU galibiyeti');
+    }
     stopTimer();
     view.setEnabled(false);
     const w = winner || (app.score[0] > app.score[1] ? 1 : app.score[1] > app.score[0] ? 2 : 0);
@@ -482,6 +496,12 @@
       stopQueueTicker();
       closeInvite();
       Sfx.play('join');
+      app.tourStage = m.tour || null;
+      if (m.tour) {
+        // turnuva maci: oyuncu zaten tablo ekraninda, online bekleme gosterilmez
+        UI.toast(m.tour.name + ' — ' + (m.names || []).join(' vs '), 2800, 'ok');
+        return;
+      }
       UI.onlineMode('waiting', { text: 'Rakip bulundu: ' + (m.names || []).join(' vs ') });
     });
 
@@ -526,11 +546,97 @@
       app.oppGone = true;
       UI.toast('Rakip oyundan ayrildi', 2600, 'bad');
     });
+    /* --------------------------------------------------- tepki ve turnuva */
+
+    net.on('react', (m) => root.Screens.showReact(m.seat, m.id));
+
+    net.on('tourQueued', () => {
+      root.Screens.tourneyMode('waiting');
+      const el = $('#tourney-waiting-text');
+      if (el) el.textContent = 'Rakipler toplaniyor…';
+    });
+
+    net.on('tourDenied', () => {
+      UI.toast('Bugun turnuvaya zaten girdin. Yarin yeni kupa, yeni sans.', 3600, 'warn');
+      renderTourney();
+    });
+
+    net.on('tourStart', (m) => {
+      app.tour = { bracket: m.bracket, active: true };
+      app.tourStage = null;
+      // Gunluk hak burada yanar: tabloya oturdun, girdin sayilirsin.
+      root.Profile.markEntered(m.bracket.dayKey);
+      UI.show('tourney');
+      renderTourney();
+      Sfx.play('join');
+      award(root.Profile.XP.turnuvaKatil, 'turnuvaya katilim');
+      UI.toast(m.bracket.cupName + ' turnuvasi — 8 kisi, tek eleme', 3200, 'ok');
+    });
+
+    net.on('tourBracket', (m) => {
+      app.tour = app.tour || {};
+      app.tour.bracket = m.bracket;
+      if (UI.current === 'tourney') {
+        root.Screens.tourneyMode('bracket');
+        root.Screens.bracket(m.bracket);
+      }
+    });
+
+    net.on('tourOut', (m) => {
+      app.tour = app.tour || {};
+      app.tour.bracket = m.bracket;
+      app.tour.active = false;
+      app.tourStage = null;
+      app.mode = null;
+      app.over = true;
+      stopTimer();
+      UI.overlay(null);
+      closeReactKit();
+      bg.setMode('menu');
+      applyArena(C.LOBBY);
+      UI.show('tourney');
+      renderTourney();
+      Sfx.play('lose');
+      UI.toast('Turnuvadan elendin — ' + stageName(m.stage) + '. Tablo oynanmaya devam ediyor.',
+               3600, 'bad');
+    });
+
+    net.on('tourEnd', (m) => {
+      app.tour = app.tour || {};
+      app.tour.bracket = m.bracket;
+      app.tour.active = false;
+      app.tourStage = null;
+      app.mode = null;
+      app.over = true;
+      stopTimer();
+      UI.overlay(null);
+      closeReactKit();
+      bg.setMode('menu');
+      applyArena(C.LOBBY);
+      UI.show('tourney');
+
+      if (m.won && m.cup) {
+        // Kupayi SUNUCU verir: gunu ve sampiyonu bilen taraf orasi.
+        const cup = root.Cups.byId[m.cup] || root.Cups.forDay(m.cupDay);
+        const adet = root.Profile.markWon(m.dayKey, m.cup);
+        Sfx.play('match');
+        root.Screens.cupWin(cup, adet);
+      } else {
+        UI.toast('Turnuva bitti — sampiyon ' + (m.champion || '—'), 3600, 'info');
+      }
+      renderTourney();
+    });
+
     net.on('left', () => { stopQueueTicker(); UI.onlineMode('menu'); });
 
     let token = null;
     try { token = sessionStorage.getItem('fourhit.token'); } catch (e) {}
     net.token = token;
+    // sunucu gunluk turnuva hakkini cihaza baglar, tabloda da seviye gosterir
+    net.extra = () => {
+      const sm = root.Profile.summary();
+      return { device: root.Profile.deviceId(), level: sm.level, cups: sm.cups.farkli };
+    };
     net.connect(S.name || undefined);   // ad bossa sunucu rastgele bir tane atar
     return net;
   }
@@ -561,7 +667,8 @@
     UI.show('game');
     UI.overlay(null);
     UI.setGone(1, false); UI.setGone(2, false);
-    UI.setRound((app.gold ? 'GOLD TUR' : ('OYUN ' + (m.roundIndex + 1))) + '  ' +
+    const tourTag = app.tourStage ? (C.TOURNEY.STAGES[app.tourStage.stage] || {}).short + ' · ' : '';
+    UI.setRound(tourTag + (app.gold ? 'GOLD TUR' : ('OYUN ' + (m.roundIndex + 1))) + '  ' +
       app.spec.cols + 'x' + app.spec.rows + '  ' + connLabel(app.spec.need),
       m.boardName || app.spec.name);
     UI.status('');
@@ -571,6 +678,10 @@
     else applyColors(S.color);
     view.setGame(app.game);
     view.setEnabled(true);
+    root.Screens.clearReacts();
+    reactLimit.reset();
+    syncReactButton();
+    closeReactKit();
     refreshHud();
     startTimer(m.turnMs);
     UI.arenaCard(
@@ -662,8 +773,32 @@
     recordMatch(app.score, m.forfeit);
     stopTimer();
     view.setEnabled(false);
+    closeReactKit();
     const youWon = m.winner === app.youSeat;
     Sfx.play(youWon ? 'match' : 'lose');
+    root.Profile.recordMatch(youWon);
+
+    // TURNUVA MACI: siradaki adimi tablo belirler (tourBracket / tourOut /
+    // tourEnd). Rovans ya da yeni rakip dugmesi gostermek akisi bozardi.
+    if (app.tourStage) {
+      const st = app.tourStage;
+      if (youWon) {
+        root.Profile.recordStage((C.TOURNEY.STAGES[st.stage] || {}).id);
+        award(stageXp(st.stage), stageName(st.stage) + ' kazandin');
+      }
+      return UI.overlay({
+        title: youWon ? stageName(st.stage) + ' SENIN' : 'ELENDIN',
+        tone: youWon ? 'win' : 'lose',
+        sub: youWon
+          ? 'Siradaki tur hazirlaniyor — tablo guncelleniyor…'
+          : 'Tablo oynanmaya devam ediyor.',
+        score: m.score || app.score,
+        actions: []
+      });
+    }
+
+    award(youWon ? root.Profile.XP.onlineKazan : root.Profile.XP.onlineKayip,
+          youWon ? 'online galibiyet' : 'online mac');
     UI.overlay({
       title: !m.winner ? 'BERABERE' : (youWon ? 'MACI KAZANDIN' : 'MACI KAYBETTIN'),
       tone: !m.winner ? '' : (youWon ? 'win' : 'lose'),
@@ -909,6 +1044,118 @@
     if (el) el.hidden = true;
   }
 
+  /* ------------------------------------------------- kariyer ve puanlar
+   *
+   * Seviye her macta ilerler. Puan kazanimi oyuncuya BILDIRILIR: sessizce
+   * artan bir sayinin motive edici bir yani yok.
+   */
+
+  function award(n, reason) {
+    const r = root.Profile.addXp(n, reason);
+    if (r.leveledUp) {
+      Sfx.play('match');
+      root.Screens.levelUp(r);
+    } else if (n > 0) {
+      UI.toast('+' + n + ' puan' + (reason ? ' — ' + reason : ''), 1800, 'ok');
+    }
+    refreshCareerChip();
+    return r;
+  }
+
+  function refreshCareerChip() {
+    const s = root.Profile.summary();
+    root.Screens.menuChip(s);
+    root.Screens.menuTourney(s);
+    return s;
+  }
+
+  function renderCareer() { root.Screens.career(root.Profile.summary()); }
+
+  function renderCups() {
+    root.Screens.collection(root.Profile.collection(), (it) => {
+      const c = it.cup;
+      if (it.count > 0) {
+        UI.toast(c.name + ' — koleksiyonunda ' + it.count + ' tane', 2600, 'ok');
+        return;
+      }
+      const d = root.Profile.nextChanceFor(c.day);
+      const bugun = d.toDateString() === new Date().toDateString();
+      UI.toast(c.name + ' — ' + (bugun
+        ? 'bugunku turnuvanin kupasi, kazanirsan senin'
+        : 'siradaki sans ' + d.getDate() + ' ' + AY[d.getMonth()]), 3200, 'info');
+    });
+  }
+
+  /* -------------------------------------------------------------- turnuva */
+
+  function renderTourney() {
+    const s = refreshCareerChip();
+    root.Screens.today(s);
+    if (app.tour && app.tour.bracket) {
+      root.Screens.tourneyMode('bracket');
+      root.Screens.bracket(app.tour.bracket);
+    } else {
+      root.Screens.tourneyMode('menu');
+    }
+  }
+
+  /* Turnuvada her tur kendi puanini verir; finali kazanmak ayrica kupa. */
+  function stageXp(stage) {
+    const P = root.Profile.XP;
+    return [P.turnuvaCeyrek, P.turnuvaYari, P.turnuvaFinal][stage] || P.turnuvaCeyrek;
+  }
+  function stageName(stage) {
+    const st = C.TOURNEY.STAGES[stage];
+    return st ? st.name : 'TUR';
+  }
+
+  function tourJoin() {
+    const net = ensureNet();
+    if (!root.Profile.canEnter()) {
+      UI.toast('Bugunluk hakkin bitti. Yeni turnuva ' +
+               root.Screens.sureMetni(root.Profile.msToTomorrow()) + ' sonra.', 3400, 'warn');
+      return;
+    }
+    net.send({ t: 'tourJoin' });
+    root.Screens.tourneyMode('waiting');
+    $('#tourney-waiting-text').textContent = 'Tablo kuruluyor…';
+  }
+
+  /* -------------------------------------------------------------- tepkiler */
+
+  const reactLimit = root.Reactions.limiter();
+
+  function reactAllowed() {
+    return app.mode === 'online' && app.game && !app.game.winner && !app.over;
+  }
+
+  function openReactKit() {
+    if (!reactAllowed()) return;
+    root.Screens.buildReactKit(sendReact);
+    root.Screens.reactKitOpen(true, reactLimit.left());
+  }
+  function closeReactKit() { root.Screens.reactKitOpen(false, reactLimit.left()); }
+
+  function sendReact(id) {
+    const chk = reactLimit.check();
+    if (!chk.ok) {
+      UI.toast(chk.reason === 'limit'
+        ? 'Bu oyunda tepki hakkin doldu'
+        : 'Biraz bekle — tepkiler arasinda ' +
+          Math.ceil(root.Reactions.COOLDOWN_MS / 1000) + ' sn var', 1800, 'warn');
+      return;
+    }
+    reactLimit.note();
+    if (app.net) app.net.send({ t: 'react', id });
+    closeReactKit();
+  }
+
+  /* Oyun ekraninda tepki dugmesi yalnizca ONLINE maclarda anlamlidir. */
+  function syncReactButton() {
+    const b = $('#react-btn');
+    if (b) b.hidden = app.mode !== 'online';
+  }
+
   /* ---------------------------------------------------------------- girdi */
 
   function goHome() {
@@ -918,7 +1165,14 @@
     if (app.mode === 'cpu' && (app.score[0] + app.score[1]) > 0) {
       recordMatch(app.score, false);
     }
-    if (app.mode === 'online' && app.net) app.net.send({ t: 'leave' });
+    if (app.mode === 'online' && app.net) {
+      // Turnuva macindan cikmak turnuvadan cekilmektir: sunucu maci hukmen
+      // sonuclandirir ve tablo oyuncusuz devam eder.
+      app.net.send({ t: app.tourStage ? 'tourLeave' : 'leave' });
+    }
+    if (app.tourStage) { app.tourStage = null; app.tour = null; }
+    closeReactKit();
+    root.Screens.clearReacts();
     app.mode = null;
     app.game = null;
     view.setGame(null);
@@ -968,6 +1222,10 @@
       if (el.dataset.go === 'online') { ensureNet(); UI.onlineMode('menu'); }
       if (el.dataset.go === 'settings' || el.dataset.go === 'menu') renderSettings();
       if (el.dataset.go === 'history') renderHistory();
+      if (el.dataset.go === 'menu') refreshCareerChip();
+      if (el.dataset.go === 'career') renderCareer();
+      if (el.dataset.go === 'cups') renderCups();
+      if (el.dataset.go === 'tourney') { ensureNet(); renderTourney(); }
       // demo yalnizca ayarlar ekranindayken donsun
       if (el.dataset.go === 'settings') settingsDemo().start();
       else if (demoSet) demoSet.stop();
@@ -1007,6 +1265,18 @@
         closeInvite();
         return;
       case 'demoNext': return settingsDemo().next();
+      case 'tourJoin': return tourJoin();
+      case 'reactOpen': return openReactKit();
+      case 'reactClose': return closeReactKit();
+      case 'cupwinClose': {
+        $('#cupwin').hidden = true;
+        renderCups();
+        return UI.show('cups');
+      }
+      case 'levelupClose': {
+        $('#levelup').hidden = true;
+        return;
+      }
       case 'clearHistory':
         root.History.clear();
         renderHistory();
@@ -1056,6 +1326,7 @@
   applyArena(C.LOBBY);
   applyColors(S.color);
   renderSettings();
+  refreshCareerChip();
   if (!S.name) {
     const inp = $('#name-input');
     if (inp) setTimeout(() => inp.focus(), 150);

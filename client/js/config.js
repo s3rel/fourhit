@@ -225,9 +225,11 @@
       hole: '#070500', accent: '#ffd766'
     },
 
-    /* Skor 2-2 ise siradaki oyun GOLD TUR'dur. */
-    isDecider(score) {
-      const n = this.WINS_TO_WIN - 1;
+    /* Son oyuna gelindiyse (orn. 3 galibiyetlik macta 2-2) siradaki oyun
+     * GOLD TUR'dur. Turnuva maclari daha kisa oldugu icin esik disaridan
+     * verilebilir: 2 galibiyetlik macta karar oyunu 1-1'de acilir. */
+    isDecider(score, winsToWin) {
+      const n = (winsToWin || this.WINS_TO_WIN) - 1;
       return !!score && score[0] === n && score[1] === n;
     },
 

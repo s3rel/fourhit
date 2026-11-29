@@ -41,7 +41,10 @@
         net.tries = 0;
         net.state = 'bagli';
         emit('state', net.state);
-        net.send({ t: 'hello', name: name || net.name, token: net.token });
+        // net.extra() ile uygulama kendi kimlik alanlarini ekler
+        // (cihaz kimligi, seviye, kupa sayisi - turnuva tablosu icin)
+        const extra = typeof net.extra === 'function' ? (net.extra() || {}) : (net.extra || {});
+        net.send(Object.assign({ t: 'hello', name: name || net.name, token: net.token }, extra));
         net.name = name || net.name;
         while (net.queue.length) ws.send(JSON.stringify(net.queue.shift()));
       };

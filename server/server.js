@@ -18,6 +18,9 @@ const CONFIG = require('../client/js/config.js');
 const Boards = require('../client/js/boards.js');
 const Engine = require('../client/js/engine.js');
 const Bot = require('./bot.js');
+const Roster = require('./roster.js');
+const Tour = require('./tournament.js');
+const Reactions = require('../client/js/reactions.js');
 
 const PORT = Number(process.env.PORT || 8080);
 const CLIENT_DIR = path.resolve(__dirname, '..', 'client');
@@ -45,6 +48,7 @@ const server = http.createServer((req, res) => {
       rooms: rooms.size, liveRooms, botRooms,
       players: players.size, sockets: wss.clients.size,
       queue: queue.length, rematches: rematches.size,
+      brackets: brackets.size, tourLobby: lobby ? lobby.tokens.length : 0,
       rssMB: +(mem.rss / 1048576).toFixed(1),
       heapMB: +(mem.heapUsed / 1048576).toFixed(1),
       uptime: process.uptime() | 0
@@ -102,7 +106,12 @@ function createRoom(owner, isPublic, opts) {
     roundIndex: 0, score: [0, 0], draws: 0,
     game: null, spec: null, starter: 1,
     turnTimer: null, turnEndsAt: 0, breakTimer: null,
-    lastShapeId: null, over: false
+    lastShapeId: null, over: false,
+    // Mac kac galibiyete biter? Normal maclarda 3; turnuvada tur tur degisir
+    // (ceyrek/yari 2, final 3). Bot gucu de oda basina ayarlanir.
+    winsToWin: o.winsToWin || CONFIG.WINS_TO_WIN,
+    botOpts: o.botOpts || null,
+    tour: o.tour || null          // { id, stage, matchIndex } - turnuva maci ise
   };
   owner.seat = 1;
   owner.room = code;
@@ -164,7 +173,7 @@ function startRound(room, keepStarter) {
   room.game.turn = room.starter;
 
   const r = boardOf(room);
-  room.gold = CONFIG.isDecider(room.score);
+  room.gold = CONFIG.isDecider(room.score, room.winsToWin);
   for (const p of room.players) {
     send(p, {
       t: 'start',
@@ -181,10 +190,13 @@ function startRound(room, keepStarter) {
       lock: room.lock,
       colors: seatColors(room),
       gold: room.gold,
-      winsToWin: CONFIG.WINS_TO_WIN,
+      winsToWin: room.winsToWin,
       names: room.players.map(x => x.name)
     });
   }
+  // tepki frenleri oyun basina sifirlanir (bkz. client/js/reactions.js)
+  for (const p of room.players) { p.reactAt = 0; p.reactCount = 0; }
+
   armTurn(room);
   maybeBotMove(room);
   log('oyun basladi', room.code, 'oyun', room.roundIndex + 1, room.spec.id,
@@ -244,7 +256,8 @@ function applyMove(room, seat, col, byTimeout) {
     room.lastWinner = w;
     room.score[w - 1]++;
     broadcast(room, { t: 'roundEnd', result: 'win', winner: w, line: g.winLine, score: room.score });
-    if (room.score[w - 1] >= CONFIG.WINS_TO_WIN) return endMatch(room);
+    botReact(room, w === botSeat(room) ? 'oyunKazandi' : 'oyunKaybetti');
+    if (room.score[w - 1] >= room.winsToWin) return endMatch(room);
     room.roundIndex++;
     room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
   } else {
@@ -258,7 +271,7 @@ function applyMove(room, seat, col, byTimeout) {
         broadcast(room, { t: 'roundEnd', result: 'longest', winner: d.winner,
                           runs: [d.p1.max, d.p2.max],
                           counts: [d.p1.count, d.p2.count], score: room.score });
-        if (room.score[d.winner - 1] >= CONFIG.WINS_TO_WIN) return endMatch(room);
+        if (room.score[d.winner - 1] >= room.winsToWin) return endMatch(room);
         room.roundIndex++;
         room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
         return;
@@ -268,6 +281,7 @@ function applyMove(room, seat, col, byTimeout) {
     // oynanir. Yine 3 galibiyete ulasan maci alir.
     room.draws++;
     broadcast(room, { t: 'roundEnd', result: 'dead', winner: 0, score: room.score, draws: room.draws });
+    botReact(room, 'beraberlik');
     room.lastWinner = 0;          // kaybeden yok -> baslayan taraf degisir
     room.roundIndex++;
     room.breakTimer = setTimeout(() => {
@@ -285,17 +299,20 @@ function endMatch(room, forfeitWinner) {
   // HUKMEN: oyundan ayrilan tarafin skoru ne olursa olsun mac 3-0 yazilir.
   // Aksi halde "maci kazandin / 0-0" gibi anlamsiz bir sonuc cikiyordu.
   if (forfeitWinner) {
-    const w = CONFIG.WINS_TO_WIN;
+    const w = room.winsToWin;
     room.score = forfeitWinner === 1 ? [w, 0] : [0, w];
   }
 
   broadcast(room, { t: 'matchEnd', winner, score: room.score,
-                    forfeit: !!forfeitWinner, winsToWin: CONFIG.WINS_TO_WIN });
+                    forfeit: !!forfeitWinner, winsToWin: room.winsToWin });
   log('mac bitti', room.code, 'kazanan', winner, room.score.join('-'), forfeitWinner ? '(hukmen)' : '');
+
+  // turnuva maciysa tabloyu ilerlet
+  if (room.tour) onTourMatchEnd(room, winner);
 
   // mac bitti -> taraflar artik bos; bekleyen rovans varsa simdi sorulur
   for (const p of room.players.slice()) {
-    if (!p.isBot) setTimeout(() => onRoomFree(p), 300);
+    if (!p.isBot && !p.tour) setTimeout(() => onRoomFree(p), 300);
   }
 }
 
@@ -322,7 +339,7 @@ function syncTo(p, room) {
     lock: room.lock,
     colors: seatColors(room),
     gold: !!room.gold,
-    winsToWin: CONFIG.WINS_TO_WIN,
+    winsToWin: room.winsToWin,
     names: room.players.map(x => x.name)
   });
 }
@@ -501,7 +518,7 @@ function maybeBotMove(room) {
                       !room.game || room.game.winner || room.game.turn !== bot.seat;
 
   Bot.think(Boards.encode(room.spec), room.game.moves.map(m => m.col),
-            room.starter, room.connect, (res) => {
+            room.starter, room.connect, room.botOpts, (res) => {
     if (stale()) return;
     let col = res.col;
     if (col < 0 || Engine.landingRow(room.game, col) < 0) {
@@ -516,6 +533,318 @@ function maybeBotMove(room) {
       applyMove(room, bot.seat, col, false);
     }, wait);
   });
+}
+
+/* ---------------------------------------------------------------- tepkiler
+ *
+ * Sohbet yok; kapali bir tepki kiti var (bkz. client/js/reactions.js).
+ * Frenler BURADA da uygulanir: istemci dugmeyi kapatsa da kapatmasa da
+ * sunucu sinirin ustundeki tepkiyi gecirmez.
+ */
+
+function botSeat(room) {
+  const b = room.players.find(p => p.isBot);
+  return b ? b.seat : 0;
+}
+
+/* Yapay rakip de tepki verir - masanin karsisinda biri varmis hissinin
+ * buyuk kismi bundan gelir. Her durumda degil, aralikli: surekli tepki
+ * veren bir rakip insan gibi degil, bozuk bir oyuncak gibi durur. */
+function botReact(room, situation, chance) {
+  const seat = botSeat(room);
+  if (!seat || !room.players.length) return;
+  if (Math.random() > (chance === undefined ? 0.45 : chance)) return;
+  const id = Reactions.pickFor(situation);
+  if (!id) return;
+  setTimeout(() => {
+    if (!rooms.has(room.code)) return;
+    broadcast(room, { t: 'react', seat, id });
+  }, 700 + Math.random() * 1200);
+}
+
+function handleReact(player, room, id) {
+  if (!room || !room.game || room.over) return;
+  if (!Reactions.isValid(id)) return;
+  const now = Date.now();
+  if (now - (player.reactAt || 0) < CONFIG.REACT_COOLDOWN_MS) return;
+  if ((player.reactCount || 0) >= CONFIG.REACT_MAX_PER_GAME) return;
+  player.reactAt = now;
+  player.reactCount = (player.reactCount || 0) + 1;
+  broadcast(room, { t: 'react', seat: player.seat, id });
+}
+
+/* ---------------------------------------------------------------- turnuva
+ *
+ * Gunde tek hakli, sekiz kisilik eleme. Tablo mantigi tournament.js'te;
+ * burada yalnizca ODALAR ve ZAMANLAMA var.
+ *
+ * Akis:
+ *   tourJoin -> lobi (kisa sure gercek oyuncu beklenir)
+ *            -> tablo kurulur (bos koltuklara 500 kisilik kadro oturur)
+ *            -> her turda insan maclari gercekten oynanir, kadro maclari
+ *               benzetilir; tur bitince kisa bir ara ve siradaki tur
+ *            -> finali kazanan gunun kupasini alir
+ */
+
+const brackets = new Map();        // bracket.id -> tablo
+const dailyEntries = new Map();    // cihaz kimligi -> girdigi gun ("2026-03-12")
+let lobby = null;                  // { dayKey, tokens[], timer }
+
+/* Gunluk hak kaydi sonsuza kadar birikmesin. */
+setInterval(() => {
+  const today = Tour.cupForNow().dayKey;
+  for (const [dev, day] of dailyEntries) if (day !== today) dailyEntries.delete(dev);
+}, 3600000);
+
+/* Cihaz kimligi istemciden gelir (localStorage). Hesap sistemi olmadigi icin
+ * hile korumasi DEGILDIR - veriyi silen oyuncu yeni hak kazanir. Amaci durust
+ * oyuncunun iki sekmeden ayni gun iki kez girmesini engellemek. */
+function deviceOf(p) { return p.device || p.token; }
+
+function tourJoin(player) {
+  if (player.tour || player.room) return;
+  const dayKey = Tour.cupForNow().dayKey;
+  if (dailyEntries.get(deviceOf(player)) === dayKey) {
+    return send(player, { t: 'tourDenied', reason: 'bugun', dayKey });
+  }
+  queue = queue.filter(t => t !== player.token);
+  clearWait(player);
+
+  if (!lobby || lobby.dayKey !== dayKey) {
+    if (lobby) clearTimeout(lobby.timer);
+    lobby = { dayKey, tokens: [], timer: null };
+  }
+  if (!lobby.tokens.includes(player.token)) lobby.tokens.push(player.token);
+  send(player, { t: 'tourQueued', waitMs: CONFIG.TOURNEY.FILL_WAIT_MS, size: lobby.tokens.length });
+
+  // Sekiz gercek oyuncu toplandiysa beklemenin anlami yok
+  if (lobby.tokens.length >= Tour.SIZE) return closeLobby();
+  if (!lobby.timer) lobby.timer = setTimeout(closeLobby, CONFIG.TOURNEY.FILL_WAIT_MS);
+}
+
+function closeLobby() {
+  const L = lobby;
+  lobby = null;
+  if (!L) return;
+  clearTimeout(L.timer);
+
+  const humans = L.tokens.map(t => players.get(t)).filter(p => isOnline(p) && !p.room && !p.tour);
+  if (!humans.length) return;
+
+  const b = Tour.create(humans.map(p => ({
+    token: p.token, name: p.name, level: p.level || 1, cups: p.cups || 0
+  })));
+  b.watchers = humans.map(p => p.token);
+  brackets.set(b.id, b);
+
+  for (const p of humans) {
+    p.tour = b.id;
+    dailyEntries.set(deviceOf(p), b.dayKey);
+    send(p, { t: 'tourStart', bracket: Tour.view(b, p.token) });
+  }
+  log('turnuva basladi', b.id, humans.length + ' insan', b.cupName, '(' + b.dayKey + ')');
+  setTimeout(() => startStage(b), 1800);
+}
+
+function pushBracket(b) {
+  for (const tok of b.watchers || []) {
+    const p = players.get(tok);
+    if (isOnline(p)) send(p, { t: 'tourBracket', bracket: Tour.view(b, tok) });
+  }
+}
+
+/* Bu tabloda hala oynayacak insan var mi? */
+function anyHumanAlive(b) {
+  return b.entrants.some((e, i) => e.token && players.has(e.token) && !Tour.isOut(b, i));
+}
+
+/* Bir insan macinin odasini acar. Taraflardan biri ayrilmissa hukmen
+ * sonuclandirir; tablo asla asili kalmaz. */
+function openTourRoom(b, f) {
+  const stage = b.stage, info = Tour.stageInfo(stage);
+  const ia = f.m.a, ib = f.m.b;
+  const ea = Tour.entrant(b, ia), eb = Tour.entrant(b, ib);
+  const pa = ea.token ? players.get(ea.token) : null;
+  const pb = eb.token ? players.get(eb.token) : null;
+
+  const aOk = !ea.token || isOnline(pa);
+  const bOk = !eb.token || isOnline(pb);
+  if (!aOk || !bOk) {
+    const w = (!aOk && !bOk) ? (Math.random() < 0.5 ? ia : ib) : (aOk ? ia : ib);
+    Tour.setResult(b, stage, f.i, w, w === ia ? [info.wins, 0] : [0, info.wins]);
+    return false;
+  }
+
+  const host = pa || pb;
+  const hostIdx = pa ? ia : ib;
+  const guestIdx = pa ? ib : ia;
+  const guestEnt = Tour.entrant(b, guestIdx);
+  const guest = guestEnt.token ? players.get(guestEnt.token) : null;
+
+  for (const p of [host, guest]) {
+    if (!p) continue;
+    const old = p.room && rooms.get(p.room);
+    if (old) closeRoom(old, 'turnuva');
+  }
+
+  const pref = host.pref || { connect: 4, lock: 'replay' };
+  const room = createRoom(host, true, {
+    connect: pref.connect, lock: pref.lock,
+    winsToWin: info.wins,
+    botOpts: Tour.foeOpts(stage),
+    tour: { id: b.id, stage, i: f.i, seat1: hostIdx, seat2: guestIdx }
+  });
+
+  let other;
+  if (guest) {
+    guest.seat = 2;
+    guest.room = room.code;
+    room.players.push(guest);
+    other = guest;
+  } else {
+    other = {
+      id: uid(6), token: 'bot-' + uid(10), name: guestEnt.name,
+      ws: null, room: room.code, seat: 2, graceTimer: null,
+      color: CONFIG.opponentOf(host.color).id, isBot: true
+    };
+    room.players.push(other);
+    room.hasBot = true;
+    room.botSeq = 0;
+  }
+
+  f.m.live = true;
+  f.m.room = room.code;
+  onEnterRoom(host);
+  if (guest) onEnterRoom(guest);
+
+  broadcast(room, {
+    t: 'matched', code: room.code, names: [host.name, other.name],
+    tour: { stage, name: info.name, wins: info.wins }
+  });
+  log('turnuva maci', b.id, info.short, host.name, 'vs', other.name, guest ? '' : '[bot]');
+  setTimeout(() => startRound(room), 900);
+  return true;
+}
+
+/* Turu acar: insan maclari oynanir, kadro maclari kisa bir gecikmeyle
+ * benzetilir (tablo canli doluyormus gibi gorunsun). */
+function startStage(b) {
+  if (!brackets.has(b.id)) return;
+  if (b.done) return finishTour(b);
+
+  if (!anyHumanAlive(b)) {
+    // izleyen insan kalmadi: tabloyu hemen bitir, bosa zamanlayici tutma
+    Tour.finish(b);
+    return finishTour(b);
+  }
+
+  const stage = b.stage;
+  for (const f of Tour.humanMatches(b, stage)) openTourRoom(b, f);
+
+  const lo = CONFIG.TOURNEY.SIM_MS[0], hi = CONFIG.TOURNEY.SIM_MS[1];
+  for (const f of Tour.botMatches(b, stage)) {
+    setTimeout(() => {
+      if (!brackets.has(b.id) || b.stage !== stage || f.m.done) return;
+      const ea = Tour.entrant(b, f.m.a), eb = Tour.entrant(b, f.m.b);
+      const r = Roster.simulate(ea, eb, Tour.stageInfo(stage).wins);
+      const widx = r.winner === ea ? f.m.a : f.m.b;
+      Tour.setResult(b, stage, f.i, widx,
+                     r.winner === ea ? r.score : [r.score[1], r.score[0]]);
+      pushBracket(b);
+      checkStage(b);
+    }, lo + Math.random() * (hi - lo));
+  }
+
+  pushBracket(b);
+  checkStage(b);           // hepsi hukmen bittiyse beklemeden ilerle
+}
+
+/* Turnuva maci bitti: sonucu tabloya yaz, elenen insana haber ver. */
+function onTourMatchEnd(room, winner) {
+  const t = room.tour;
+  const b = t && brackets.get(t.id);
+  if (!b) return;
+  const widx = winner === 1 ? t.seat1 : t.seat2;
+  if (!Tour.setResult(b, t.stage, t.i, widx, (room.score || [0, 0]).slice())) return;
+
+  for (const idx of [t.seat1, t.seat2]) {
+    const e = Tour.entrant(b, idx);
+    if (!e || !e.token || idx === widx) continue;
+    const p = players.get(e.token);
+    if (!p) continue;
+    p.tour = null;
+    send(p, {
+      t: 'tourOut',
+      bracket: Tour.view(b, e.token),
+      placement: Tour.placement(b, idx),
+      stage: t.stage
+    });
+  }
+  pushBracket(b);
+  checkStage(b);
+}
+
+function checkStage(b) {
+  if (b.done || b.advancing || !brackets.has(b.id)) return;
+  if (!Tour.stageComplete(b)) return;
+  b.advancing = true;
+  setTimeout(() => {
+    b.advancing = false;
+    if (!brackets.has(b.id)) return;
+    const next = Tour.advance(b);
+    if (next === -1) return finishTour(b);
+    pushBracket(b);
+    startStage(b);
+  }, CONFIG.TOURNEY.BREAK_MS);
+}
+
+/* Tablo bitti. Kupayi SUNUCU verir: gunu ve sampiyonu bilen taraf burasi. */
+function finishTour(b) {
+  if (!brackets.has(b.id)) return;
+  brackets.delete(b.id);
+  const champ = Tour.entrant(b, b.champion);
+
+  for (const tok of b.watchers || []) {
+    const p = players.get(tok);
+    if (p && p.tour === b.id) p.tour = null;
+    if (!isOnline(p)) continue;
+    const idx = Tour.indexOfToken(b, tok);
+    const won = idx >= 0 && idx === b.champion;
+    send(p, {
+      t: 'tourEnd',
+      bracket: Tour.view(b, tok),
+      placement: Tour.placement(b, idx),
+      champion: champ ? champ.name : '',
+      won,
+      cup: won ? b.cup : null,
+      cupName: b.cupName, cupDay: b.cupDay, dayKey: b.dayKey
+    });
+  }
+  log('turnuva bitti', b.id, 'sampiyon', champ ? champ.name : '?',
+      champ && !champ.bot ? '(insan)' : '');
+}
+
+/* Oyuncu turnuvadan ciktiginda: lobiden ve tablodan dusur. */
+function tourLeave(player) {
+  if (lobby) {
+    lobby.tokens = lobby.tokens.filter(t => t !== player.token);
+    if (!lobby.tokens.length) { clearTimeout(lobby.timer); lobby = null; }
+  }
+  const b = player.tour && brackets.get(player.tour);
+  player.tour = null;
+  if (!b) return;
+  const idx = Tour.indexOfToken(b, player.token);
+  if (idx >= 0 && !Tour.isOut(b, idx)) {
+    const f = Tour.matchOf(b, idx);
+    if (f && !f.m.done) {
+      const other = f.m.a === idx ? f.m.b : f.m.a;
+      const info = Tour.stageInfo(b.stage);
+      Tour.setResult(b, b.stage, f.i, other,
+                     f.m.a === idx ? [0, info.wins] : [info.wins, 0]);
+      pushBracket(b);
+      checkStage(b);
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- baglanti */
@@ -541,6 +870,9 @@ wss.on('connection', (ws, req) => {
         player.ws = ws;
         player.name = m.name || player.name;
         if (m.color) player.color = CONFIG.colorById(m.color).id;
+        if (m.device) player.device = String(m.device).slice(0, 48);
+        if (m.level) player.level = Math.max(1, m.level | 0);
+        if (m.cups !== undefined) player.cups = Math.max(0, m.cups | 0);
         send(player, { t: 'welcome', id: player.id, token: player.token, name: player.name, resumed: true });
         const room = player.room && rooms.get(player.room);
         if (room) {
@@ -560,7 +892,12 @@ wss.on('connection', (ws, req) => {
         // boylece oyuncu listesinde herkes ayni bicimde gorunur
         name: (m.name || '').toString().slice(0, 16) || Bot.randomName(),
         ws, room: null, seat: 0, graceTimer: null,
-        color: CONFIG.colorById(m.color).id
+        color: CONFIG.colorById(m.color).id,
+        // turnuvanin gunluk hakki cihaza baglidir (bkz. tourJoin)
+        device: m.device ? String(m.device).slice(0, 48) : null,
+        level: Math.max(1, m.level | 0) || 1,
+        cups: Math.max(0, m.cups | 0),
+        tour: null, reactAt: 0, reactCount: 0
       };
       players.set(token, player);
       send(player, { t: 'welcome', id: player.id, token, name: player.name });
@@ -671,6 +1008,7 @@ wss.on('connection', (ws, req) => {
       case 'leave': {
         queue = queue.filter(t => t !== player.token);
         clearWait(player);
+        if (player.tour) tourLeave(player);
         if (room) {
           const opp = opponentOf(room, player);
           if (opp && !room.over) endMatch(room, opp.seat);
@@ -681,6 +1019,22 @@ wss.on('connection', (ws, req) => {
         send(player, { t: 'left' });
         break;
       }
+      case 'react': handleReact(player, room, m.id); break;
+
+      case 'tourJoin': tourJoin(player); break;
+
+      case 'tourLeave': {
+        tourLeave(player);
+        if (room && !room.over) {
+          const opp = opponentOf(room, player);
+          if (opp) endMatch(room, opp.seat);
+          closeRoom(room, 'turnuvadan ayrildi');
+          player.room = null;
+        }
+        send(player, { t: 'left' });
+        break;
+      }
+
       case 'ping': send(player, { t: 'pong', ts: m.ts }); break;
     }
   });
@@ -701,6 +1055,7 @@ wss.on('connection', (ws, req) => {
     log('koptu', player.name, room.code, '-', (GRACE_MS / 1000) + 'sn bekleniyor');
 
     player.graceTimer = setTimeout(() => {
+      if (player.tour) tourLeave(player);
       players.delete(player.token);
       const r = rooms.get(room.code);
       if (!r) return;

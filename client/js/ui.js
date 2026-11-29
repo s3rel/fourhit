@@ -83,6 +83,25 @@
       $('#toast-icon').textContent =
         k === 'ok' ? '✓' : (k === 'bad' ? '✕' : '!');
       el.className = 'push ' + k;
+
+      // Oyun ekraninda bildirim HUD'un ALTINA iner. Yuksekligi sabit degil
+      // (dar ekranda HUD iki satira cikar), bu yuzden olcup konumlandiriyoruz.
+      // Ayrica tepki balonlari oyuncu adinin hemen altinda durur; bildirim
+      // onlarin da altina gecmeli, yoksa ustlerini kapatir.
+      const game = document.getElementById('screen-game');
+      if (game && game.classList.contains('is-active')) {
+        const hud = game.querySelector('.hud');
+        let alt = hud ? hud.getBoundingClientRect().bottom : 64;
+        // Tepki balonlari oyuncu kartinin ALTINDA durur ve HUD'dan tasabilir;
+        // bildirim onlarin da altina inmeli, yoksa ustlerini kapatir.
+        game.querySelectorAll('.pcard').forEach(c => {
+          alt = Math.max(alt, c.getBoundingClientRect().bottom + 32);
+        });
+        el.style.top = Math.round(alt + 12) + 'px';
+      } else {
+        el.style.top = '';
+      }
+
       el.hidden = true;
       void el.offsetWidth;           // animasyonu her seferinde bastan oynat
       el.hidden = false;

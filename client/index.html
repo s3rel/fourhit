@@ -34,10 +34,24 @@
     <div class="stack">
       <h1 class="logo">FOUR<span>HIT</span></h1>
       <p class="tagline">Dort tasi yan yana diz. Yatay, dikey, capraz &mdash; fark etmez.</p>
+      <button class="career-chip" data-go="career" id="career-chip">
+        <img class="career-chip-medal" id="career-chip-medal" alt="">
+        <span class="career-chip-text">
+          <b id="career-chip-tier">CIRAK</b>
+          <em id="career-chip-level">SEVIYE 1</em>
+        </span>
+        <span class="career-chip-bar"><i id="career-chip-fill"></i></span>
+      </button>
+
       <div class="menu">
+        <button class="btn btn-tourney" data-go="tourney">
+          <img class="btn-cup" id="menu-cup" alt="">
+          <span><strong>GUNUN TURNUVASI</strong><em id="menu-tourney-note">Gunde tek hak</em></span>
+        </button>
         <button class="btn btn-primary" data-go="levels">TEK KISI</button>
         <button class="btn" data-action="local2p">IKI KISI</button>
         <button class="btn" data-go="online">ONLINE</button>
+        <button class="btn btn-ghost" data-go="career">KARIYER</button>
         <button class="btn btn-ghost" data-go="history">GECMIS</button>
         <button class="btn btn-ghost" data-go="settings">AYARLAR</button>
       </div>
@@ -56,6 +70,86 @@
       <div class="menu">
         <button class="btn btn-ghost" data-action="clearHistory" id="hist-clear">GECMISI SIL</button>
       </div>
+    </div>
+  </section>
+
+  <!-- ====================== KARIYER ====================== -->
+  <section class="screen" id="screen-career">
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
+    <div class="stack">
+      <h2 class="title">KARIYER</h2>
+
+      <div class="rank-card">
+        <img class="rank-medal" id="rank-medal" alt="">
+        <div class="rank-info">
+          <b class="rank-tier" id="rank-tier">CIRAK</b>
+          <span class="rank-level" id="rank-level">SEVIYE 1</span>
+          <div class="xp-bar"><i id="xp-fill"></i></div>
+          <span class="rank-next" id="rank-next"></span>
+        </div>
+      </div>
+
+      <div class="stat-grid" id="stat-grid"></div>
+
+      <button class="coll-strip" data-go="cups">
+        <span class="coll-strip-head">
+          <b id="coll-count">0 / 30</b>
+          <em>KUPA KOLEKSIYONU</em>
+        </span>
+        <span class="coll-strip-row" id="coll-strip-row"></span>
+        <span class="coll-strip-go">TUMUNU GOR →</span>
+      </button>
+
+      <p class="hint">
+        Her mac seviye kazandirir. Her 5 seviyede bir derece atlarsin.
+        Kupalar yalnizca gunun turnuvasini kazanarak gelir.
+      </p>
+    </div>
+  </section>
+
+  <!-- ====================== KUPA KOLEKSIYONU ====================== -->
+  <section class="screen" id="screen-cups">
+    <button class="btn-back" data-go="career" aria-label="Geri"><span>←</span>GERI</button>
+    <div class="stack">
+      <h2 class="title">KOLEKSIYON</h2>
+      <p class="hint" id="cups-sum"></p>
+      <div class="cup-grid" id="cup-grid"></div>
+      <p class="credit" id="cup-credit"></p>
+    </div>
+  </section>
+
+  <!-- ====================== TURNUVA ====================== -->
+  <section class="screen" id="screen-tourney">
+    <button class="btn-back" data-go="menu" id="tourney-back" aria-label="Geri"><span>←</span>GERI</button>
+    <div class="stack">
+      <h2 class="title">GUNUN TURNUVASI</h2>
+
+      <!-- giris karti: bugunku kupa ve katilim durumu -->
+      <div class="today" id="tourney-today">
+        <img class="today-cup" id="today-cup" alt="">
+        <div class="today-info">
+          <b id="today-name">—</b>
+          <span id="today-day"></span>
+          <span class="today-state" id="today-state"></span>
+        </div>
+      </div>
+
+      <div class="menu" id="tourney-menu">
+        <button class="btn btn-primary" data-action="tourJoin" id="tourney-join">TURNUVAYA KATIL</button>
+        <p class="hint">
+          Sekiz kisi, tek eleme: <strong>CEYREK FINAL → YARI FINAL → FINAL</strong>.
+          Kazanan gunun kupasini alir. Gunde tek hak; kaybedersen bu kupayi
+          gelecek ay ayni gun yeniden deneyebilirsin.
+        </p>
+      </div>
+
+      <div class="waiting" id="tourney-waiting" hidden>
+        <div class="spinner"></div>
+        <p id="tourney-waiting-text">Tablo kuruluyor…</p>
+      </div>
+
+      <!-- eleme tablosu -->
+      <div class="bracket" id="bracket" hidden></div>
     </div>
   </section>
 
@@ -212,12 +306,14 @@
             <span class="dot"></span>
             <span class="pname" id="pname-1">SEN</span>
             <span class="stars" id="stars-1"></span>
+            <span class="react" id="react-1" hidden></span>
           </div>
           <div class="timer" id="timer">10</div>
           <div class="pcard p2" id="pcard-2">
             <span class="dot"></span>
             <span class="pname" id="pname-2">CPU</span>
             <span class="stars" id="stars-2"></span>
+            <span class="react" id="react-2" hidden></span>
           </div>
         </div>
       </div>
@@ -233,8 +329,22 @@
     <footer class="gamebar">
       <button class="icon-btn" data-action="restart" id="restart-btn" title="Yeniden">&#8635;</button>
       <button class="icon-btn" data-action="howtoOpen" id="howto-btn" title="Kazanma kaliplari">?</button>
+      <button class="icon-btn" data-action="reactOpen" id="react-btn" title="Tepki gonder" hidden>&#9786;</button>
       <span class="status" id="status"></span>
     </footer>
+
+    <!-- tepki kiti: sohbet yok, kapali bir kit var -->
+    <div class="react-kit" id="react-kit" hidden>
+      <div class="react-kit-box">
+        <div class="react-kit-head">
+          <span>TEPKI GONDER</span>
+          <button class="icon-btn" data-action="reactClose" aria-label="Kapat">&times;</button>
+        </div>
+        <div class="react-row" id="react-emojis"></div>
+        <div class="react-row wrap" id="react-texts"></div>
+        <p class="react-note" id="react-note"></p>
+      </div>
+    </div>
 
     <!-- tur gecisi: arena karti -->
     <div class="arena-card" id="arena-card" hidden>
@@ -285,6 +395,32 @@
     </div>
   </div>
 
+  <!-- turnuva kupasi kazanildi -->
+  <div class="overlay" id="cupwin" hidden>
+    <div class="panel cup-panel">
+      <span class="cup-kicker" id="cupwin-kicker">GUNUN SAMPIYONU</span>
+      <canvas id="cupwin-canvas" width="200" height="200"></canvas>
+      <b class="cup-title" id="cupwin-name"></b>
+      <p id="cupwin-sub"></p>
+      <div class="menu">
+        <button class="btn btn-primary" data-action="cupwinClose">KOLEKSIYONA EKLE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- seviye atlama -->
+  <div class="overlay" id="levelup" hidden>
+    <div class="panel cup-panel">
+      <span class="cup-kicker" id="levelup-kicker">SEVIYE ATLADIN</span>
+      <img class="levelup-medal" id="levelup-medal" alt="">
+      <b class="cup-title" id="levelup-title">SEVIYE 2</b>
+      <p id="levelup-sub"></p>
+      <div class="menu">
+        <button class="btn btn-primary" data-action="levelupClose">DEVAM</button>
+      </div>
+    </div>
+  </div>
+
   <!-- reklam kapisi -->
   <div class="ad" id="ad" hidden>
     <div class="ad-box">
@@ -314,7 +450,12 @@
 <script src="js/background.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/net.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/cups.js"></script>
+<script src="js/profile.js"></script>
+<script src="js/reactions.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

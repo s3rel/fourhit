@@ -58,8 +58,23 @@ function ensureWorker() {
   return worker;
 }
 
-/* Verilen konum icin en iyi sutunu dondurur. */
-function think(board, moves, starter, need, cb) {
+/* Varsayilan guc: hizli eslesmede atanan yapay rakip EN ZOR seviyededir. */
+function defaultOpts() {
+  return {
+    depth: CONFIG.LEVELS[CONFIG.BOT_LEVEL].depth,
+    randomness: 0,                       // en zor: hata payi yok
+    timeMs: CONFIG.BOT_THINK_MS
+  };
+}
+
+/* Verilen konum icin en iyi sutunu dondurur.
+ *
+ * opts verilmezse en zor seviye kullanilir. Turnuvada her tur kendi gucunu
+ * gonderir: ceyrekte rakip hata yapabilir, finalde yapmaz
+ * (bkz. CONFIG.TOURNEY.FOE). */
+function think(board, moves, starter, need, opts, cb) {
+  if (typeof opts === 'function') { cb = opts; opts = null; }
+  const use = Object.assign(defaultOpts(), opts || {});
   const w = ensureWorker();
   if (!w) return cb({ col: -1 });
   const id = ++seq;
@@ -67,15 +82,8 @@ function think(board, moves, starter, need, cb) {
   // isci yanit vermezse oyunu asili birakma
   setTimeout(() => {
     if (pending.has(id)) { pending.delete(id); cb({ col: -1 }); }
-  }, Math.max(4000, CONFIG.BOT_THINK_MS * 4));
-  w.postMessage({
-    id, board, moves, starter, need,
-    opts: {
-      depth: CONFIG.LEVELS[CONFIG.BOT_LEVEL].depth,
-      randomness: 0,                       // en zor: hata payi yok
-      timeMs: CONFIG.BOT_THINK_MS
-    }
-  });
+  }, Math.max(4000, use.timeMs * 4));
+  w.postMessage({ id, board, moves, starter, need, opts: use });
 }
 
 function delayMs() {
@@ -83,4 +91,4 @@ function delayMs() {
   return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
-module.exports = { randomName, think, delayMs };
+module.exports = { randomName, think, delayMs, defaultOpts };
