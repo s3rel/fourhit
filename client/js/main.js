@@ -1242,7 +1242,10 @@
       const ms = v.rounds[st] || [];
       for (const m of ms) {
         if ((m.a === me || m.b === me) && m.done && m.winner !== me) {
-          return 'Elendin. Tablo oynanmaya devam ediyor — canli maclari izleyebilirsin.';
+          // Son insan elendiginde sunucu tabloyu hemen sonuclandirir (bos
+          // yere yapay zeka maci oynatmanin anlami yok), bu yuzden burada
+          // "izleyebilirsin" demek yaniltici olurdu.
+          return 'Elendin. Tablo sonuclaniyor — sampiyon birazdan belli olacak.';
         }
       }
     }

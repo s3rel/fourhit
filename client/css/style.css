@@ -1024,14 +1024,31 @@ body.is-gold .board-name {
   box-shadow: none; border: 1px dashed rgba(150, 175, 255, .28);
 }
 
-/* kazananin kurdelesi */
+/* Kazanan rozeti: ustte altin kupa madalyonu, altinda kirmizi WON kurdelesi.
+ * Referanstaki rozetle ayni kurgu - ikon once goze carpar, yazi onu dogrular. */
 .bribbon {
-  position: absolute; top: 42px; left: 6px;
-  padding: 2px 7px; border-radius: 4px;
+  /* Seviye rozetinin tam karsi kosesi: boylece ne seviyeyi ne de adi kapatir.
+   * Kurdele avatarin sol kenarina biner - referanstaki yerlesimin aynisi. */
+  position: absolute; top: 4px; left: 3px;
+  display: flex; flex-direction: column; align-items: center; gap: 0;
+  transform: rotate(-9deg);
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .6));
+  pointer-events: none;
+}
+.bribbon-ico {
+  font-style: normal; font-size: 11px; line-height: 1;
+  width: 20px; height: 20px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 36% 30%, #fff3c4, #ffc93c 55%, #9a6a00);
+  border: 1.5px solid #fff0b0;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .35);
+}
+.bribbon b {
+  margin-top: -3px;
+  padding: 2px 6px; border-radius: 3px;
   background: linear-gradient(180deg, #ff5d73, #c01830);
-  color: #fff; font-size: 8.5px; font-weight: 900; letter-spacing: 1px;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, .5);
-  transform: rotate(-8deg);
+  border: 1px solid rgba(255, 255, 255, .22);
+  color: #fff; font-size: 8px; font-weight: 900; letter-spacing: 1.2px;
 }
 
 .bname {
@@ -1073,7 +1090,8 @@ body.is-gold .board-name {
   .bav { width: 40px; height: 40px; font-size: 17px; }
   .bname { font-size: 10.5px; }
   .bslot { padding: 12px 5px 10px; }
-  .bribbon { top: 37px; left: 3px; }
+  .bribbon { top: 3px; left: 2px; }
+  .bribbon-ico { width: 18px; height: 18px; font-size: 10px; }
   .bprize-cup { width: 48px; height: 48px; }
   .bprize-pts { font-size: 18px; }
 }
@@ -1204,6 +1222,8 @@ body.is-gold .board-name {
   color: #a9c3ff; font: inherit; font-size: 10.5px; font-weight: 800;
   letter-spacing: 1.4px; text-align: center;
 }
+.bs-watch { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.bs-watch-ico { font-style: normal; font-size: 9px; opacity: .9; }
 .bs-watch:hover { background: rgba(122, 162, 255, .30); color: #fff; }
 .bs-watch:active { transform: translateY(1px); }
 
@@ -1216,3 +1236,84 @@ body.is-gold .board-name {
 }
 .btn-watchstop:hover { background: rgba(122, 162, 255, .28); }
 .btn-watchstop:active { transform: translateY(2px); }
+
+/* ---------------- eleme agaci: cift baglari ve asama gecisleri ----------------
+ *
+ * Referans tablo yatay bir agac: dort ceyrek mac, "}" baglariyla ikiser ikiser
+ * yari finale, oradan finale akar. Telefonda sekiz adi yan yana dizmek mumkun
+ * olmadigi icin ayni agac DIKEYE cevrildi: kartlar alt alta, her cift sagindaki
+ * "}" bagiyla birlesir, turlar arasinda inen bir ok vardir.
+ */
+
+.bpair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  align-items: stretch;
+}
+.bpair-cards { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
+/* Cifti saran "}" bagi. Ust ve alt kartin ortasindan baslar, ortada birlesir. */
+.bpair-link { position: relative; }
+.bpair-link::before {
+  content: '';
+  position: absolute; left: 5px; top: 34px; bottom: 34px; width: 12px;
+  border: 2px solid rgba(170, 195, 255, .45);
+  border-left: 0;
+  border-radius: 0 10px 10px 0;
+}
+.bpair-link::after {
+  content: '';
+  position: absolute; left: 17px; top: 50%; width: 7px; height: 2px;
+  margin-top: -1px; background: rgba(170, 195, 255, .45);
+}
+/* birlesme noktasi */
+.bpair-dot {
+  position: absolute; right: 0; top: 50%;
+  width: 9px; height: 9px; margin-top: -4.5px;
+  border-radius: 50%; background: rgba(170, 195, 255, .55);
+  box-shadow: 0 0 0 2px rgba(10, 14, 32, .9);
+}
+
+/* Cift sonuclandiysa bag altin olur: agacin neresinin bittigi tek bakista
+ * gorunsun. */
+.bpair.resolved .bpair-link::before { border-color: rgba(255, 201, 60, .55); }
+.bpair.resolved .bpair-link::after { background: rgba(255, 201, 60, .55); }
+.bpair.resolved .bpair-dot { background: #ffd766; }
+.bracket-stage.now .bpair-link::before,
+.bracket-stage.now .bpair-link::after { border-color: var(--accent); background-color: var(--accent); }
+.bracket-stage.now .bpair-link::after { background: var(--accent); }
+.bracket-stage.now .bpair-dot { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+
+/* Turlar arasi gecis: inen ok */
+.bstage-join {
+  display: flex; align-items: center; justify-content: center;
+  height: 26px; position: relative;
+}
+.bstage-join::before {
+  content: ''; position: absolute; top: 0; bottom: 0; width: 2px;
+  background: linear-gradient(180deg, rgba(150,175,255,.05), rgba(150,175,255,.30));
+}
+.bstage-arrow {
+  position: relative; font-size: 9px; line-height: 1;
+  color: rgba(150, 175, 255, .45);
+  background: #0a0e20; padding: 2px 4px; border-radius: 4px;
+}
+.bstage-join.passed::before { background: linear-gradient(180deg, rgba(255,201,60,.10), rgba(255,201,60,.40)); }
+.bstage-join.passed .bstage-arrow { color: #ffd766; }
+
+/* Asama numarasi: hangi turdayiz tek bakista belli olsun */
+.bs-step {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 17px; height: 17px; border-radius: 50%; flex: 0 0 auto;
+  margin-right: 7px;
+  background: rgba(255, 255, 255, .09); color: var(--muted);
+  font-size: 9.5px; font-weight: 900;
+}
+.bracket-stage.now .bs-step { background: var(--accent); color: var(--accent-ink); }
+.bracket-stage-head { align-items: center; }
+
+@media (max-width: 400px) {
+  .bpair { grid-template-columns: minmax(0, 1fr) 24px; }
+  .bpair-link::before { left: 3px; width: 9px; top: 30px; bottom: 30px; }
+  .bpair-link::after { left: 12px; width: 6px; }
+}

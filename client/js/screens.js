@@ -184,7 +184,7 @@
   /* Eleme tablosu.
    *
    * Her mac bir KART: iki oyuncu yan yana, aralarinda VS, kazananin ustunde
-   * adi ve "GALIP" kurdelesi. Rakibin seviyesi karesinin sag ust kosesinde
+   * adi ve kupa ikonlu "WON" rozeti. Rakibin seviyesi karesinin sag ust kosesinde
    * duran altin rozette yazar - kiminle oynadigin tek bakista belli olsun.
    *
    * Telefonda uc sutunlu klasik agac okunmuyor (sekiz ad yan yana sigmiyor),
@@ -233,7 +233,13 @@
     av.style.setProperty('--av-light', col.light);
     d.appendChild(av);
 
-    if (o.win) d.appendChild(el('span', 'bribbon', 'GALIP'));
+    // Kazanan rozeti: ustte kupa ikonu, altinda WON kurdelesi.
+    if (o.win) {
+      const rb = el('span', 'bribbon');
+      rb.appendChild(el('i', 'bribbon-ico', '🏆'));
+      rb.appendChild(el('b', null, 'WON'));
+      d.appendChild(rb);
+    }
 
     d.appendChild(el('span', 'bname', e.name));
     if (!e.bot && !e.you) d.appendChild(el('span', 'btag', 'oyuncu'));
@@ -256,6 +262,7 @@
       const st = v.stages[si];
       const sec = el('div', 'bracket-stage' + (si === v.stage && !v.done ? ' now' : ''));
       const t = el('div', 'bracket-stage-head');
+      t.appendChild(el('span', 'bs-step', String(si + 1)));
       t.appendChild(el('span', 'bs-name', st.name));
       t.appendChild(el('span', 'bs-wins', 'ilk ' + st.wins + ' galibiyet'));
       sec.appendChild(t);
@@ -263,7 +270,7 @@
       // FINALIN USTU: ne icin oynaniyor
       if (si === v.rounds.length - 1) sec.appendChild(prize(v));
 
-      ms.forEach((m, mi) => {
+      const kart = (m, mi) => {
         const ea = m.a >= 0 ? v.entrants[m.a] : null;
         const eb = m.b >= 0 ? v.entrants[m.b] : null;
         const card = el('div', 'bmatch' + (m.live ? ' live' : '') + (m.done ? ' done' : ''));
@@ -292,14 +299,47 @@
         // Kendi macin icin izleme dugmesi gosterilmez: zaten oynuyorsun.
         const benimMacim = m.a === v.you || m.b === v.you;
         if (m.live && o.onWatch && !benimMacim) {
-          const w = el('button', 'bs-watch', 'CANLI IZLE');
+          const w = el('button', 'bs-watch');
           w.type = 'button';
+          w.appendChild(el('i', 'bs-watch-ico', '▶'));
+          w.appendChild(document.createTextNode('CANLI IZLE'));
           w.addEventListener('click', () => o.onWatch(si, mi));
           card.appendChild(w);
         }
-        sec.appendChild(card);
-      });
+        return card;
+      };
+
+      /* Kartlari IKISERLI baglar: bir ciftin kazanani bir sonraki turda ayni
+       * sirada yer alir. Cift, sagindaki "}" bagiyla isaretlenir - dikey
+       * tabloda eleme agacinin okunur karsiligi budur.
+       *
+       * Son turda (final) tek mac vardir, baglanacak bir cift yoktur. */
+      const ciftli = si < v.rounds.length - 1;
+      if (!ciftli) {
+        ms.forEach((m, mi) => sec.appendChild(kart(m, mi)));
+      } else {
+        for (let k = 0; k < ms.length; k += 2) {
+          const bitti = ms[k].done && (!ms[k + 1] || ms[k + 1].done);
+          const pair = el('div', 'bpair' + (bitti ? ' resolved' : ''));
+          const cards = el('div', 'bpair-cards');
+          cards.appendChild(kart(ms[k], k));
+          if (ms[k + 1]) cards.appendChild(kart(ms[k + 1], k + 1));
+          pair.appendChild(cards);
+          const link = el('div', 'bpair-link');
+          link.appendChild(el('span', 'bpair-dot'));
+          pair.appendChild(link);
+          sec.appendChild(pair);
+        }
+      }
+
       box.appendChild(sec);
+
+      // turlar arasi inen ok: bir sonraki asamaya gecis
+      if (si < v.rounds.length - 1) {
+        const j = el('div', 'bstage-join' + (si < v.stage || v.done ? ' passed' : ''));
+        j.appendChild(el('span', 'bstage-arrow', '▼'));
+        box.appendChild(j);
+      }
     });
 
     if (v.done && v.champion >= 0) {
