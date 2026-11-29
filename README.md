@@ -325,9 +325,8 @@ Hizli eslesmede **30 saniye** (`CONFIG.MATCH_WAIT_MS`) icinde gercek bir rakip
 cikmazsa odaya bir yapay rakip alinir.
 
 - Seviye **EN ZOR**: tam guc arama, hata payi yok (`CONFIG.BOT_LEVEL = 'hard'`).
-- Rastgele bir kullanici adi alir; havuz agirlikli olarak Turkce isimlerden
-  olusur ve gercek kullanici adlarina benzesin diye farkli bicimler uretilir:
-  `Emre`, `Zeynep34`, `kaan_07`, `Deniz.efsane`, `ustaSelin`, `yigitreis` ...
+- Rastgele bir ad alir: **ad + soyadi bas harfi** bicimi, havuz agirlikli
+  olarak Turkce isimlerden olusur &mdash; `Berkan O.`, `Nehir A.`, `Zeynep K.`
 - Hamlesini hemen degil, **1.2 - 3.4 sn** arasinda rastgele bir gecikmeyle
   gonderir; arama suresi bu gecikmenin icinde sayilir.
 - Protokol acisindan normal bir oyuncudur: ayni `move` / `roundEnd` mesajlari,
@@ -387,13 +386,20 @@ Ana menu &rarr; **GECMIS**. Biten her mac cihazda saklanir (localStorage, son 60
 mac). Hukmen biten maclar da normal skorla yazilir.
 
 ```
- G   NEHIR.ACE              3 - 0
-     Online . 4'lu . bugun 00:08 . hukmen
+ G   Berkan O.              3 - 0      <- yesil rozet
+     Online . 4'lu . bugun 00:11 . hukmen
 
- 2   Oyuncu 2 kazandi       2 - 3
-     Iki kisi . 4'lu . bugun 00:09
+ M   Nehir A.               1 - 3      <- kirmizi rozet
+     Online . 6'lu . bugun 00:11
+
+ G   CPU ZOR                3 - 2
+     Tek kisi . 4'lu . bugun 00:11
+
+ 2   Oyuncu 2 kazandi       1 - 3      <- iki kisilik: kazanan koltuk
+     Iki kisi . 4'lu . bugun 00:12
 ```
 
+- Soldaki rozet: galibiyette **yesil G**, maglubiyette **kirmizi M**.
 - Skor **oyuncunun acisindan** gosterilir (kendi skoru solda); kayitta ise
   koltuk sirasiyla tutulur.
 - Ustteki ozet galibiyet / maglubiyet / kazanma oranini verir. **Iki kisilik**

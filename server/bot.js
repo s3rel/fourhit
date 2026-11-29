@@ -24,29 +24,20 @@ const FIRST = [
   'Ayse', 'Can', 'Ece', 'Baran', 'Nehir', 'Tolga', 'Ada', 'Kerem', 'Sude',
   'Efe', 'Derya', 'Ozan', 'Melis', 'Cagri', 'Irem', 'Serkan', 'Bade', 'Umut',
   'Defne', 'Onur', 'Ilayda', 'Arda', 'Pinar', 'Bora', 'Esra', 'Sinan', 'Nisan',
+  'Berkan', 'Cansu', 'Hakan', 'Merve', 'Tuna', 'Zehra', 'Furkan', 'Gizem',
+  'Alper', 'Buse', 'Koray', 'Sevgi', 'Taner', 'Yasemin', 'Volkan', 'Beril',
   // karisik
-  'Alex', 'Nova', 'Viktor', 'Mika', 'Luca', 'Rin', 'Dante', 'Kira'
+  'Alex', 'Nova', 'Viktor', 'Mika', 'Luca', 'Dante', 'Kira', 'Elena'
 ];
 
-const TAG = [
-  'pro', 'tr', 'xx', 'ace', 'king', 'kedi', 'kartal', 'bey', 'usta', 'hoca',
-  'efsane', 'reis', 'gg', 'owl', 'nova'
-];
+// soyadi bas harfi (Turkce alfabede bulunmayan Q, W, X yok)
+const INITIAL = 'ABCDEFGHIJKLMNOPRSTUVYZ'.split('');
 
 function pick(a) { return a[(Math.random() * a.length) | 0]; }
-function num(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
 
-/* Gercek kullanici adlarina benzesin diye birkac farkli bicim. */
+/* Gercek bir oyuncu adi gibi gorunsun: "Berkan O.", "Nehir A." */
 function randomName() {
-  const n = pick(FIRST);
-  switch (num(0, 5)) {
-    case 0: return n;
-    case 1: return n + num(2, 99);
-    case 2: return n.toLowerCase() + '_' + num(10, 99);
-    case 3: return n + '.' + pick(TAG);
-    case 4: return pick(TAG) + n;
-    default: return n.toLowerCase() + pick(TAG);
-  }
+  return pick(FIRST) + ' ' + pick(INITIAL) + '.';
 }
 
 /* ---------------------------------------------------------------- arama */
@@ -97,7 +88,7 @@ function think(board, moves, starter, need, cb) {
 
 function delayMs() {
   const [lo, hi] = CONFIG.BOT_DELAY_MS;
-  return num(lo, hi);
+  return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
 module.exports = { randomName, think, delayMs };

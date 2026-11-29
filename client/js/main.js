@@ -499,8 +499,10 @@
     app.over = false;
     app.oppGone = false;
     if (m.roundIndex === 0 && (!m.score || (!m.score[0] && !m.score[1]))) app.recorded = false;
-    app.names = (m.names || ['Oyuncu 1', 'Oyuncu 2']).map((n, i) =>
-      (i + 1 === m.you ? 'SEN' : (n || 'RAKIP')).toUpperCase());
+    // HUD buyuk harf kullanir; gecmiste ad oldugu gibi gorunsun diye ham hali saklanir
+    app.rawNames = (m.names || ['Oyuncu 1', 'Oyuncu 2']).slice();
+    app.names = app.rawNames.map((n, i) =>
+      (i + 1 === m.you ? 'SEN' : (n || 'Rakip')).toUpperCase());
     app.spec = root.Boards.decode(m.board);
     app.game = root.Engine.create(app.spec, app.spec.need);
     app.game.turn = m.starter;
@@ -647,7 +649,8 @@
       connect: app.game ? app.game.need : S.connect,
       you: app.youSeat,
       score: score.slice(),
-      opponent: seatName(app.youSeat === 1 ? 2 : 1),
+      opponent: (app.rawNames && app.rawNames[app.youSeat === 1 ? 1 : 0]) ||
+                seatName(app.youSeat === 1 ? 2 : 1),
       forfeit: !!forfeit
     });
   }
@@ -658,7 +661,7 @@
       const mine = e.score[e.you - 1];
       const theirs = e.score[e.you === 1 ? 1 : 0];
       const o = root.History.outcome(e);
-      const mod = e.mode === 'cpu' ? ('CPU ' + ((C.LEVELS[e.level] || {}).label || ''))
+      const mod = e.mode === 'cpu' ? 'Tek kisi'
                 : e.mode === 'local' ? 'Iki kisi' : 'Online';
       const parts = [mod, (e.connect || 4) + '’lu', tarih(e.at)];
       if (e.forfeit) parts.push('hukmen');
@@ -666,14 +669,19 @@
         const w = e.score[0] > e.score[1] ? 1 : (e.score[1] > e.score[0] ? 2 : 0);
         return {
           outcome: 'draw', badge: w ? String(w) : '=',
+          title: w ? ('Oyuncu ' + w + ' kazandi') : 'Berabere',
           who: w ? ('Oyuncu ' + w + ' kazandi') : 'Berabere',
           meta: parts.join(' · '),
           score: e.score[0] + ' - ' + e.score[1]
         };
       }
+      const who = e.mode === 'cpu'
+        ? ('CPU ' + ((C.LEVELS[e.level] || {}).label || '').toUpperCase())
+        : (e.opponent || 'Rakip');
       return {
         outcome: o,
-        who: e.opponent || 'Rakip',
+        title: o === 'win' ? 'Galibiyet' : (o === 'lose' ? 'Maglubiyet' : 'Berabere'),
+        who,
         meta: parts.join(' · '),
         score: mine + ' - ' + theirs
       };

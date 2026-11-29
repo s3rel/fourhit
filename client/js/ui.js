@@ -197,7 +197,7 @@
         const badge = document.createElement('span');
         badge.className = 'hist-badge';
         badge.textContent = it.badge || (it.outcome === 'win' ? 'G' : (it.outcome === 'lose' ? 'M' : '='));
-        badge.title = labels[it.outcome];
+        badge.title = it.title || labels[it.outcome] || '';
 
         const mid = document.createElement('div');
         const who = document.createElement('div');
