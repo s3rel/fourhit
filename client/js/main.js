@@ -150,6 +150,7 @@
     app.youSeat = 1;
     app.lastWinner = 0;
     app.lastShapeId = null;
+    app.recorded = false;
     app.names = mode === 'cpu'
       ? ['SEN', 'CPU ' + C.LEVELS[app.level].label]
       : ['OYUNCU 1', 'OYUNCU 2'];
@@ -319,6 +320,7 @@
 
   function showMatchEnd(winner) {
     app.over = true;
+    recordMatch(app.score, false);
     stopTimer();
     view.setEnabled(false);
     const w = winner || (app.score[0] > app.score[1] ? 1 : app.score[1] > app.score[0] ? 2 : 0);
@@ -395,6 +397,25 @@
 
   /* ---------------------------------------------------------------- online */
 
+  /* Bekleme ekraninda gecen sureyi sayar; eslesince durur. */
+  let queueT = null, queueFrom = 0;
+  function startQueueTicker() {
+    queueFrom = queueFrom || Date.now();
+    if (queueT) return;
+    const paint = () => {
+      const sn = Math.floor((Date.now() - queueFrom) / 1000);
+      const el = $('#waiting-text');
+      if (el) el.textContent = 'Rakip araniyor… ' + sn + ' sn';
+    };
+    paint();
+    queueT = setInterval(paint, 1000);
+  }
+  function stopQueueTicker() {
+    clearInterval(queueT);
+    queueT = null;
+    queueFrom = 0;
+  }
+
   function ensureNet() {
     if (app.net) return app.net;
     const net = root.Net.create();
@@ -417,20 +438,20 @@
       app.myName = m.name;
     });
 
-    net.on('queued', (m) => {
-      UI.onlineMode('waiting', { text: 'Rakip araniyor… (kuyruk: ' + m.size + ')' });
-    });
+    net.on('queued', () => startQueueTicker());
 
     net.on('room', (m) => {
       UI.onlineMode('waiting', { text: 'Arkadasini bekliyorsun', code: m.code });
     });
 
     net.on('matched', (m) => {
+      stopQueueTicker();
       Sfx.play('join');
       UI.onlineMode('waiting', { text: 'Rakip bulundu: ' + (m.names || []).join(' vs ') });
     });
 
     net.on('error', (m) => {
+      stopQueueTicker();
       UI.toast(m.message || 'Hata', 2600);
       UI.onlineMode('menu');
     });
@@ -458,16 +479,17 @@
       app.oppGone = true;
       UI.toast('Rakip ayrildi', 2600);
     });
-    net.on('left', () => { UI.onlineMode('menu'); });
+    net.on('left', () => { stopQueueTicker(); UI.onlineMode('menu'); });
 
     let token = null;
     try { token = sessionStorage.getItem('fourhit.token'); } catch (e) {}
     net.token = token;
-    net.connect('Oyuncu');
+    net.connect();            // ad verilmezse sunucu rastgele bir tane atar
     return net;
   }
 
   function onNetStart(m) {
+    stopQueueTicker();
     app.mode = 'online';
     app.youSeat = m.you;
     app.starter = m.starter;
@@ -476,6 +498,7 @@
     app.redraws = m.redraws || 0;
     app.over = false;
     app.oppGone = false;
+    if (m.roundIndex === 0 && (!m.score || (!m.score[0] && !m.score[1]))) app.recorded = false;
     app.names = (m.names || ['Oyuncu 1', 'Oyuncu 2']).map((n, i) =>
       (i + 1 === m.you ? 'SEN' : (n || 'RAKIP')).toUpperCase());
     app.spec = root.Boards.decode(m.board);
@@ -581,6 +604,8 @@
 
   function onNetMatchEnd(m) {
     app.over = true;
+    app.score = m.score || app.score;
+    recordMatch(app.score, m.forfeit);
     stopTimer();
     view.setEnabled(false);
     const youWon = m.winner === app.youSeat;
@@ -595,6 +620,67 @@
         { label: 'ANA MENU', ghost: true, onClick: goHome }
       ]
     });
+  }
+
+  /* ---------------------------------------------------------------- gecmis */
+
+  const AY = ['Oca','Sub','Mar','Nis','May','Haz','Tem','Agu','Eyl','Eki','Kas','Ara'];
+
+  function tarih(ts) {
+    const d = new Date(ts), now = new Date();
+    const hhmm = String(d.getHours()).padStart(2, '0') + ':' +
+                 String(d.getMinutes()).padStart(2, '0');
+    const gun = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const fark = Math.round((gun(now) - gun(d)) / 86400000);
+    if (fark === 0) return 'bugun ' + hhmm;
+    if (fark === 1) return 'dun ' + hhmm;
+    return d.getDate() + ' ' + AY[d.getMonth()] + ' ' + hhmm;
+  }
+
+  /* Biten maci gecmise yazar. Bir mac yalnizca bir kez kaydedilir. */
+  function recordMatch(score, forfeit) {
+    if (app.recorded || !app.mode) return;
+    app.recorded = true;
+    root.History.add({
+      mode: app.mode,
+      level: app.mode === 'cpu' ? app.level : null,
+      connect: app.game ? app.game.need : S.connect,
+      you: app.youSeat,
+      score: score.slice(),
+      opponent: seatName(app.youSeat === 1 ? 2 : 1),
+      forfeit: !!forfeit
+    });
+  }
+
+  function renderHistory() {
+    const list = root.History.load();
+    const items = list.map((e) => {
+      const mine = e.score[e.you - 1];
+      const theirs = e.score[e.you === 1 ? 1 : 0];
+      const o = root.History.outcome(e);
+      const mod = e.mode === 'cpu' ? ('CPU ' + ((C.LEVELS[e.level] || {}).label || ''))
+                : e.mode === 'local' ? 'Iki kisi' : 'Online';
+      const parts = [mod, (e.connect || 4) + '’lu', tarih(e.at)];
+      if (e.forfeit) parts.push('hukmen');
+      if (e.mode === 'local') {
+        const w = e.score[0] > e.score[1] ? 1 : (e.score[1] > e.score[0] ? 2 : 0);
+        return {
+          outcome: 'draw', badge: w ? String(w) : '=',
+          who: w ? ('Oyuncu ' + w + ' kazandi') : 'Berabere',
+          meta: parts.join(' · '),
+          score: e.score[0] + ' - ' + e.score[1]
+        };
+      }
+      return {
+        outcome: o,
+        who: e.opponent || 'Rakip',
+        meta: parts.join(' · '),
+        score: mine + ' - ' + theirs
+      };
+    });
+    UI.renderHistory(items, root.History.stats(list),
+      { win: 'Galibiyet', lose: 'Maglubiyet', draw: 'Berabere' });
+    $('#hist-clear').hidden = list.length === 0;
   }
 
   /* ---------------------------------------------------------------- kalip demosu */
@@ -762,6 +848,7 @@
     if (el.dataset.go) {
       if (el.dataset.go === 'online') { ensureNet(); UI.onlineMode('menu'); }
       if (el.dataset.go === 'settings' || el.dataset.go === 'menu') renderSettings();
+      if (el.dataset.go === 'history') renderHistory();
       // demo yalnizca ayarlar ekranindayken donsun
       if (el.dataset.go === 'settings') settingsDemo().start();
       else if (demoSet) demoSet.stop();
@@ -781,11 +868,18 @@
         return;
       case 'sound': return applySetting('muted', S.muted ? '0' : '1');
       case 'demoNext': return settingsDemo().next();
+      case 'clearHistory':
+        root.History.clear();
+        renderHistory();
+        UI.toast('Gecmis silindi', 1800);
+        return;
       case 'howtoOpen': return openHowto(app.game ? app.game.need : S.connect);
       case 'howtoClose': return closeHowto();
       case 'quickmatch':
         ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock, color: S.color });
-        return UI.onlineMode('waiting', { text: 'Rakip araniyor… (' + connLabel(S.connect) + ')' });
+        UI.onlineMode('waiting', { text: 'Rakip araniyor…' });
+        startQueueTicker();
+        return;
       case 'createRoom':
         ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock, color: S.color });
         return UI.onlineMode('waiting', { text: 'Oda kuruluyor…' });
@@ -795,7 +889,10 @@
         ensureNet().send({ t: 'joinRoom', code, color: S.color });
         return UI.onlineMode('waiting', { text: 'Odaya katiliniyor…' });
       }
-      case 'cancelQueue': if (app.net) app.net.send({ t: 'leave' }); return UI.onlineMode('menu');
+      case 'cancelQueue':
+        stopQueueTicker();
+        if (app.net) app.net.send({ t: 'leave' });
+        return UI.onlineMode('menu');
       case 'copyCode': {
         const code = $('#code-value').textContent;
         if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => UI.toast('Kod kopyalandi', 1500));

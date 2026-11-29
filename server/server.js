@@ -17,6 +17,7 @@ const { WebSocketServer } = require('ws');
 const CONFIG = require('../client/js/config.js');
 const Boards = require('../client/js/boards.js');
 const Engine = require('../client/js/engine.js');
+const Bot = require('./bot.js');
 
 const PORT = Number(process.env.PORT || 8080);
 const CLIENT_DIR = path.resolve(__dirname, '..', 'client');
@@ -174,6 +175,7 @@ function startRound(room, keepStarter) {
     });
   }
   armTurn(room);
+  maybeBotMove(room);
   log('oyun basladi', room.code, 'oyun', room.roundIndex + 1, room.spec.id,
       r.rows + 'x' + r.cols, room.connect + 'lu',
       room.gold ? 'GOLD' : '', 'baslayan', room.starter);
@@ -222,7 +224,7 @@ function applyMove(room, seat, col, byTimeout) {
   broadcast(room, { t: 'move', col, row: res.row, by: seat, timeout: !!byTimeout, turnMs: TURN_MS });
 
   const st = Engine.status(g);
-  if (st === 'playing') { armTurn(room); return; }
+  if (st === 'playing') { armTurn(room); maybeBotMove(room); return; }
 
   clearTimeout(room.turnTimer);
 
@@ -266,6 +268,14 @@ function endMatch(room, forfeitWinner) {
   clearTimeout(room.breakTimer);
   room.over = true;
   const winner = forfeitWinner || (room.score[0] > room.score[1] ? 1 : room.score[1] > room.score[0] ? 2 : 0);
+
+  // HUKMEN: oyundan ayrilan tarafin skoru ne olursa olsun mac 3-0 yazilir.
+  // Aksi halde "maci kazandin / 0-0" gibi anlamsiz bir sonuc cikiyordu.
+  if (forfeitWinner) {
+    const w = CONFIG.WINS_TO_WIN;
+    room.score = forfeitWinner === 1 ? [w, 0] : [0, w];
+  }
+
   broadcast(room, { t: 'matchEnd', winner, score: room.score,
                     forfeit: !!forfeitWinner, winsToWin: CONFIG.WINS_TO_WIN });
   log('mac bitti', room.code, 'kazanan', winner, room.score.join('-'), forfeitWinner ? '(hukmen)' : '');
@@ -301,6 +311,17 @@ function syncTo(p, room) {
 
 /* ---------------------------------------------------------------- eslestirme */
 
+function clearWait(p) {
+  if (p && p.waitTimer) { clearTimeout(p.waitTimer); p.waitTimer = null; }
+}
+
+/* Bekleyenler RASTGELE eslestirilir: siraya gore degil, o an arayanlar
+ * arasindan rastgele iki kisi. */
+function takeRandom(arr) {
+  const i = (Math.random() * arr.length) | 0;
+  return arr.splice(i, 1)[0];
+}
+
 function tryQuickMatch() {
   queue = queue.filter(tok => {
     const p = players.get(tok);
@@ -316,11 +337,12 @@ function tryQuickMatch() {
   }
   for (const [mode, toks] of byMode) {
     while (toks.length >= 2) {
-      const ta = toks.shift(), tb = toks.shift();
+      const ta = takeRandom(toks), tb = takeRandom(toks);
       queue = queue.filter(t => t !== ta && t !== tb);
       const a = players.get(ta), b = players.get(tb);
       if (!a || !b) continue;
       const room = createRoom(a, true, a.pref || { connect: mode });
+      clearWait(a); clearWait(b);
       b.seat = 2;
       b.room = room.code;
       room.players.push(b);
@@ -330,6 +352,64 @@ function tryQuickMatch() {
     }
   }
   for (const tok of queue) send(players.get(tok), { t: 'queued', size: queue.length });
+}
+
+/* ------------------------------------------------------------ yapay rakip */
+
+/* Bekleme suresi doldu: gercek rakip yok, yapay rakip ata.
+ * Oyuncuya gonderilen mesajlar normal bir eslesmeden ayirt edilemez. */
+function startBotMatch(player) {
+  clearWait(player);
+  if (player.room || !players.has(player.token)) return;
+  if (!player.ws || player.ws.readyState !== 1) return;
+
+  queue = queue.filter(t => t !== player.token);
+  const pref = player.pref || { connect: 4, lock: 'replay' };
+  const room = createRoom(player, true, pref);
+
+  const bot = {
+    id: uid(6), token: 'bot-' + uid(10), name: Bot.randomName(),
+    ws: null, room: room.code, seat: 2, graceTimer: null,
+    color: CONFIG.opponentOf(player.color).id,
+    isBot: true
+  };
+  room.players.push(bot);
+  room.hasBot = true;
+  room.botSeq = 0;
+
+  broadcast(room, { t: 'matched', code: room.code, names: [player.name, bot.name] });
+  log('eslesme', player.name, 'vs', bot.name, '[bot]', room.code, room.connect + 'lu');
+  setTimeout(() => startRound(room), 900);
+}
+
+/* Sira yapay rakipteyse hamlesini hazirlar. */
+function maybeBotMove(room) {
+  if (!room || !room.hasBot || !room.game || room.game.winner) return;
+  const bot = room.players.find(p => p.isBot);
+  if (!bot || room.game.turn !== bot.seat) return;
+
+  const stamp = ++room.botSeq;
+  const target = Bot.delayMs();
+  const t0 = Date.now();
+  const stale = () => !rooms.has(room.code) || room.botSeq !== stamp ||
+                      !room.game || room.game.winner || room.game.turn !== bot.seat;
+
+  Bot.think(Boards.encode(room.spec), room.game.moves.map(m => m.col),
+            room.starter, room.connect, (res) => {
+    if (stale()) return;
+    let col = res.col;
+    if (col < 0 || Engine.landingRow(room.game, col) < 0) {
+      const legal = Engine.legal(room.game);
+      if (!legal.length) return;
+      col = legal[(Math.random() * legal.length) | 0];
+    }
+    // dusunme suresi gecikmenin ICINDE sayilir, ustune eklenmez
+    const wait = Math.max(150, target - (Date.now() - t0));
+    setTimeout(() => {
+      if (stale()) return;
+      applyMove(room, bot.seat, col, false);
+    }, wait);
+  });
 }
 
 /* ---------------------------------------------------------------- baglanti */
@@ -362,13 +442,17 @@ wss.on('connection', (ws, req) => {
           if (opp) send(opp, { t: 'opponentBack' });
           resumeTurn(room);
           syncTo(player, room);
+          maybeBotMove(room);
           log('geri dondu', player.name, room.code);
         }
         return;
       }
       const token = newToken();
       player = {
-        id: uid(6), token, name: (m.name || '').toString().slice(0, 16) || ('Oyuncu ' + uid(3)),
+        id: uid(6), token,
+        // adsiz gelen gercek oyunculara da ayni havuzdan rastgele bir ad verilir,
+        // boylece oyuncu listesinde herkes ayni bicimde gorunur
+        name: (m.name || '').toString().slice(0, 16) || Bot.randomName(),
         ws, room: null, seat: 0, graceTimer: null,
         color: CONFIG.colorById(m.color).id
       };
@@ -386,13 +470,19 @@ wss.on('connection', (ws, req) => {
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         player.pref = { connect: m.connect === 6 ? 6 : 4, lock: m.lock === 'longest' ? 'longest' : 'replay' };
         if (!queue.includes(player.token)) queue.push(player.token);
-        send(player, { t: 'queued', size: queue.length });
+        send(player, { t: 'queued', size: queue.length, waitMs: CONFIG.MATCH_WAIT_MS });
         tryQuickMatch();
+        // bu sure icinde gercek rakip cikmazsa yapay rakip atanir
+        if (!player.room && CONFIG.BOT_ENABLED) {
+          clearWait(player);
+          player.waitTimer = setTimeout(() => startBotMatch(player), CONFIG.MATCH_WAIT_MS);
+        }
         break;
       }
       case 'createRoom': {
         if (player.room) return;
         queue = queue.filter(t => t !== player.token);
+        clearWait(player);
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         const r = createRoom(player, false, { connect: m.connect, lock: m.lock });
         send(player, { t: 'room', code: r.code, you: 1, waiting: true, connect: r.connect });
@@ -406,6 +496,7 @@ wss.on('connection', (ws, req) => {
         if (!r) return send(player, { t: 'error', code: 'yok', message: 'Boyle bir oda yok.' });
         if (r.players.length >= 2) return send(player, { t: 'error', code: 'dolu', message: 'Oda dolu.' });
         queue = queue.filter(t => t !== player.token);
+        clearWait(player);
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         player.seat = 2;
         player.room = r.code;
@@ -424,7 +515,8 @@ wss.on('connection', (ws, req) => {
         if (!room || !room.over) return;
         player.wantsRematch = true;
         const opp = opponentOf(room, player);
-        if (opp) send(opp, { t: 'rematchOffer' });
+        if (opp && opp.isBot) opp.wantsRematch = true;    // yapay rakip her zaman kabul eder
+        else if (opp) send(opp, { t: 'rematchOffer' });
         if (opp && opp.wantsRematch) {
           room.players.forEach(x => { x.wantsRematch = false; });
           room.roundIndex = 0; room.score = [0, 0]; room.redraws = 0;
@@ -436,6 +528,7 @@ wss.on('connection', (ws, req) => {
       }
       case 'leave': {
         queue = queue.filter(t => t !== player.token);
+        clearWait(player);
         if (room) {
           const opp = opponentOf(room, player);
           if (opp && !room.over) endMatch(room, opp.seat);
@@ -453,6 +546,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', () => {
     if (!player) return;
     queue = queue.filter(t => t !== player.token);
+    clearWait(player);
     const room = player.room && rooms.get(player.room);
     if (!room) {
       // odada degil: kisa sure sakla, sonra sil

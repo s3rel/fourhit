@@ -114,6 +114,14 @@
     MAX_REDRAWS: 5,           // bu kadar kilitlenmeden sonra siradaki tablaya gecilir
     WS_PATH: '/ws',
 
+    /* Hizli eslesme: bu sure icinde gercek rakip bulunamazsa sunucu en zor
+     * seviyede bir yapay rakip atar (bkz. server/bot.js). */
+    MATCH_WAIT_MS: 30000,
+    BOT_ENABLED: true,
+    BOT_LEVEL: 'hard',
+    BOT_THINK_MS: 800,        // sunucudaki arama butcesi
+    BOT_DELAY_MS: [1200, 3400],   // hamleyi gonderme gecikmesi (insan hissi)
+
     /* Oyuncunun secebilecegi tas renkleri. Alti renk ton cemberine esit
      * dagitildi, boylece ikisi birbirine benzemez. Secilen renk mac boyunca
      * sabit kalir: oyuncunun kimligidir. */

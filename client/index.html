@@ -23,10 +23,24 @@
         <button class="btn btn-primary" data-go="levels">TEK KISI</button>
         <button class="btn" data-action="local2p">IKI KISI</button>
         <button class="btn" data-go="online">ONLINE</button>
+        <button class="btn btn-ghost" data-go="history">GECMIS</button>
         <button class="btn btn-ghost" data-go="settings">AYARLAR</button>
       </div>
       <p class="hint">Uc arena, uc ayri tabla. Ikisini alan maci alir.</p>
       <p class="hint" id="menu-mode"></p>
+    </div>
+  </section>
+
+  <!-- ====================== MAC GECMISI ====================== -->
+  <section class="screen" id="screen-history">
+    <div class="stack">
+      <h2 class="title">MAC GECMISI</h2>
+      <div class="hist-sum" id="hist-sum"></div>
+      <div class="hist-list" id="hist-list"></div>
+      <div class="menu">
+        <button class="btn btn-ghost" data-action="clearHistory" id="hist-clear">GECMISI SIL</button>
+        <button class="btn btn-ghost" data-go="menu">GERI</button>
+      </div>
     </div>
   </section>
 
@@ -245,6 +259,7 @@
 <script src="js/ai.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/render.js"></script>
+<script src="js/history.js"></script>
 <script src="js/background.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/net.js"></script>

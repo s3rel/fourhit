@@ -162,6 +162,61 @@
       v.appendChild(document.createTextNode(theirs.name + ' ' + (rightLabel || 'rakip')));
     },
 
+    /* Mac gecmisi listesi. */
+    renderHistory(list, stats, labels) {
+      const sum = $('#hist-sum'), box = $('#hist-list');
+      if (!sum || !box) return;
+
+      sum.textContent = '';
+      const col = (big, small) => {
+        const d = document.createElement('div');
+        d.className = 'col';
+        const b = document.createElement('b');
+        b.textContent = big;
+        const s = document.createElement('span');
+        s.textContent = small;
+        d.appendChild(b); d.appendChild(s);
+        return d;
+      };
+      sum.appendChild(col(stats.wins, 'galibiyet'));
+      sum.appendChild(col(stats.losses, 'maglubiyet'));
+      sum.appendChild(col('%' + stats.rate, 'kazanma'));
+
+      box.textContent = '';
+      if (!list.length) {
+        const e = document.createElement('p');
+        e.className = 'hist-empty';
+        e.textContent = 'Henuz bitmis bir mac yok. Bir mac oyna, buraya dussun.';
+        box.appendChild(e);
+        return;
+      }
+      for (const it of list) {
+        const row = document.createElement('div');
+        row.className = 'hist-row ' + it.outcome;
+
+        const badge = document.createElement('span');
+        badge.className = 'hist-badge';
+        badge.textContent = it.badge || (it.outcome === 'win' ? 'G' : (it.outcome === 'lose' ? 'M' : '='));
+        badge.title = labels[it.outcome];
+
+        const mid = document.createElement('div');
+        const who = document.createElement('div');
+        who.className = 'hist-who';
+        who.textContent = it.who;
+        const meta = document.createElement('div');
+        meta.className = 'hist-meta';
+        meta.textContent = it.meta;
+        mid.appendChild(who); mid.appendChild(meta);
+
+        const sc = document.createElement('span');
+        sc.className = 'hist-score';
+        sc.textContent = it.score;
+
+        row.appendChild(badge); row.appendChild(mid); row.appendChild(sc);
+        box.appendChild(row);
+      }
+    },
+
     netState(text, cls) {
       const el = $('#net-state');
       if (!el) return;

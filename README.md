@@ -311,12 +311,43 @@ olmayan ya da gecersiz hamleler sessizce yok sayilir (test edildi).
 
 **Eslesme akisi**
 
-- **HIZLI ESLESME** &mdash; kuyruga girilir, iki kisi olunca oda acilir ve mac baslar.
-  Kuyruk **kural bazlidir**: 4'lu oynayan yalnizca 4'lu oynayanla, 6'li oynayan
-  yalnizca 6'li oynayanla eslesir.
+- **HIZLI ESLESME** &mdash; kuyruga girilir. O an arayanlar **rastgele**
+  eslestirilir (siraya gore degil). Kuyruk **kural bazlidir**: 4'lu oynayan
+  yalnizca 4'lu oynayanla, 6'li oynayan yalnizca 6'li oynayanla eslesir.
+  Bekleme suresi ekranda saniye saniye gosterilir.
 - **ODA KUR** &mdash; 6 haneli bir kod uretilir, arkadasiniz bu kodla katilir.
   Odanin kurallari odayi kuranin ayarlarindan gelir.
 - **ODA KODU ILE KATIL** &mdash; kod girilir. Oda yoksa/doluysa anlasilir bir hata doner.
+
+### Rakip bulunamazsa: yapay rakip
+
+Hizli eslesmede **30 saniye** (`CONFIG.MATCH_WAIT_MS`) icinde gercek bir rakip
+cikmazsa odaya bir yapay rakip alinir.
+
+- Seviye **EN ZOR**: tam guc arama, hata payi yok (`CONFIG.BOT_LEVEL = 'hard'`).
+- Rastgele bir kullanici adi alir; havuz agirlikli olarak Turkce isimlerden
+  olusur ve gercek kullanici adlarina benzesin diye farkli bicimler uretilir:
+  `Emre`, `Zeynep34`, `kaan_07`, `Deniz.efsane`, `ustaSelin`, `yigitreis` ...
+- Hamlesini hemen degil, **1.2 - 3.4 sn** arasinda rastgele bir gecikmeyle
+  gonderir; arama suresi bu gecikmenin icinde sayilir.
+- Protokol acisindan normal bir oyuncudur: ayni `move` / `roundEnd` mesajlari,
+  ayni sure sinirlari, ayni GOLD TUR kurgusu. Rovansi her zaman kabul eder.
+
+Gercek oyuncular her zaman onceliklidir: 30 sn dolmadan baska biri kuyruga
+girerse onunla eslesilir, yapay rakip devreye girmez. Adsiz baglanan **gercek**
+oyunculara da ayni havuzdan rastgele bir ad verilir, boylece oyuncu listesi
+tek tip gorunur.
+
+> **Sunucuyu isleten icin:** bu oyuncular sunucu gunlugunde `[bot]` olarak
+> isaretlenir (`eslesme Burak vs Sinan.owl [bot] 5HKRLL 4lu`). Ozellik
+> `CONFIG.BOT_ENABLED = false` ile tamamen kapatilabilir; o zaman oyuncu
+> gercek bir rakip cikana kadar kuyrukta bekler.
+
+**Arama nerede calisir:** arama senkron ve agirdir (~1-3 M dugum). Ana is
+parcaciginda calistirilsa o sure boyunca tum odalarin hamleleri ve
+zamanlayicilari beklerdi; bu yuzden `server/ai-worker.js` ayri bir **worker
+thread**'de calisir ve istekler sirayla islenir. Isci cokerse ya da yanit
+vermezse oyun asili kalmaz: sure dolumu zaten gecerli bir hamle oynatir.
 
 **Baglanti kopmasi**
 
@@ -326,7 +357,9 @@ olmayan ya da gecersiz hamleler sessizce yok sayilir (test edildi).
   anahtariyla taninir, tahtanin tam durumu (`sync`) gonderilir ve **sure kaldigi
   yerden** devam eder. Sayfa acilirken anahtar varsa istemci kendiliginden
   baglanir.
-- Donmezse mac **hukmen** rakibe verilir.
+- Donmezse mac **hukmen** rakibe verilir ve skor **3-0** yazilir: ayrilan taraf
+  0, kalan taraf `WINS_TO_WIN`. (Onceden skor oldugu gibi birakiliyordu, bu
+  yuzden "maci kazandin / 0-0" gibi anlamsiz bir sonuc cikabiliyordu.)
 - Istemci tarafinda WebSocket ustel geri cekilmeli olarak yeniden baglanmayi dener.
 
 Mac bitince **ROVANS** teklif edilebilir; iki taraf da kabul ederse mac sifirlanir.
@@ -336,7 +369,7 @@ Mac bitince **ROVANS** teklif edilebilir; iki taraf da kabul ederse mac sifirlan
 | Istemci -> Sunucu | Sunucu -> Istemci |
 |---|---|
 | `hello{name,token}` | `welcome{id,token}` |
-| `quickmatch{connect,lock}` | `queued{size}` / `room{code}` / `matched{names}` |
+| `quickmatch{connect,lock,color}` | `queued{size,waitMs}` / `room{code}` / `matched{names}` |
 | `createRoom{connect,lock}` / `joinRoom{code}` | `start{board,you,starter,turnMs,score,connect,lock}` |
 | `move{col}` | `move{col,row,by,timeout}` |
 | `rematch` | `roundEnd{result,winner,line,runs,counts,score}` |
@@ -348,7 +381,29 @@ en uzun dizi karari), `dead` (kilitlendi, tur bastan).
 
 ---
 
-## 6. Dosya duzeni
+## 6. Mac gecmisi
+
+Ana menu &rarr; **GECMIS**. Biten her mac cihazda saklanir (localStorage, son 60
+mac). Hukmen biten maclar da normal skorla yazilir.
+
+```
+ G   NEHIR.ACE              3 - 0
+     Online . 4'lu . bugun 00:08 . hukmen
+
+ 2   Oyuncu 2 kazandi       2 - 3
+     Iki kisi . 4'lu . bugun 00:09
+```
+
+- Skor **oyuncunun acisindan** gosterilir (kendi skoru solda); kayitta ise
+  koltuk sirasiyla tutulur.
+- Ustteki ozet galibiyet / maglubiyet / kazanma oranini verir. **Iki kisilik**
+  maclar bu orana katilmaz (orada "sen" yoktur); listede kazanan koltuk rozet
+  olarak gosterilir.
+- **GECMISI SIL** ile temizlenir.
+
+---
+
+## 7. Dosya duzeni
 
 ```
 fourhit/
@@ -364,12 +419,15 @@ fourhit/
       render.js       canvas cizimi ve animasyon
       background.js   canli arena zemini
       demo.js         kazanma kaliplari animasyonu
+      history.js      mac gecmisi (localStorage)
       audio.js        ses (dosyasiz, WebAudio ile uretilir)
       net.js          WebSocket istemcisi
       ui.js           ekran / HUD yardimcilari
       main.js         oyun akisi
   server/
     server.js         WebSocket hakem + statik servis
+    bot.js            yapay rakip: isim uretimi + arama istegi
+    ai-worker.js      aramayi ayri is parcaciginda calistirir
     package.json
   deploy/
     nginx.conf
@@ -381,7 +439,7 @@ kurallar tek yerde tanimlidir, istemci ile sunucu ayrisamaz.
 
 ---
 
-## 7. Calistirma
+## 8. Calistirma
 
 **Yerel**
 
@@ -423,7 +481,7 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 
 ---
 
-## 8. Kontroller
+## 9. Kontroller
 
 | | |
 |---|---|
@@ -433,3 +491,5 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 | &#8635; | Maci bastan baslat (online disinda) |
 | ? | Kazanma kaliplari animasyonunu ac |
 | &#128266; | Ses ac/kapa |
+
+Ana menu: **TEK KISI**, **IKI KISI**, **ONLINE**, **GECMIS**, **AYARLAR**.
