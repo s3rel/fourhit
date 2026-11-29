@@ -128,9 +128,12 @@ function seatColors(room) {
 
 function roundsOf(room) { return CONFIG.modeFor(room.connect).rounds; }
 
+/* Mac "ilk 3 galibiyet" ile biter; sabit tur sayisi yoktur. Tabla olcusu
+ * ve arena her oyunda sirayla ilerler, liste bitince basa doner. */
+function boardOf(room) { return CONFIG.boardFor(room.connect, room.roundIndex); }
+
 function roundSpecFor(room) {
-  const R = roundsOf(room);
-  const r = R[Math.min(room.roundIndex, R.length - 1)];
+  const r = boardOf(room);
   const spec = Boards.pick(r.rows, r.cols, Math.random, room.lastShapeId, room.connect);
   room.lastShapeId = spec.id;
   return spec;
@@ -148,13 +151,13 @@ function startRound(room, keepStarter) {
   }
   room.game.turn = room.starter;
 
-  const R = roundsOf(room);
-  const r = R[Math.min(room.roundIndex, R.length - 1)];
+  const r = boardOf(room);
+  room.gold = CONFIG.isDecider(room.score);
   for (const p of room.players) {
     send(p, {
       t: 'start',
       roundIndex: room.roundIndex,
-      roundLabel: r.label,
+      // etiket istemcide uretilir (OYUN n / GOLD TUR)
       board: Boards.encode(room.spec),
       boardName: room.spec.name,
       you: p.seat,
@@ -165,13 +168,15 @@ function startRound(room, keepStarter) {
       connect: room.connect,
       lock: room.lock,
       colors: seatColors(room),
-      totalRounds: R.length,
+      gold: room.gold,
+      winsToWin: CONFIG.WINS_TO_WIN,
       names: room.players.map(x => x.name)
     });
   }
   armTurn(room);
-  log('tur basladi', room.code, 'tur', room.roundIndex + 1, room.spec.id,
-      r.rows + 'x' + r.cols, room.connect + 'lu', 'baslayan', room.starter);
+  log('oyun basladi', room.code, 'oyun', room.roundIndex + 1, room.spec.id,
+      r.rows + 'x' + r.cols, room.connect + 'lu',
+      room.gold ? 'GOLD' : '', 'baslayan', room.starter);
 }
 
 function armTurn(room, ms) {
@@ -226,9 +231,7 @@ function applyMove(room, seat, col, byTimeout) {
     room.lastWinner = w;
     room.score[w - 1]++;
     broadcast(room, { t: 'roundEnd', result: 'win', winner: w, line: g.winLine, score: room.score });
-    if (room.score[w - 1] >= CONFIG.ROUNDS_TO_WIN || room.roundIndex + 1 >= roundsOf(room).length) {
-      return endMatch(room);
-    }
+    if (room.score[w - 1] >= CONFIG.WINS_TO_WIN) return endMatch(room);
     room.roundIndex++;
     room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
   } else {
@@ -242,8 +245,7 @@ function applyMove(room, seat, col, byTimeout) {
         broadcast(room, { t: 'roundEnd', result: 'longest', winner: d.winner,
                           runs: [d.p1.max, d.p2.max],
                           counts: [d.p1.count, d.p2.count], score: room.score });
-        if (room.score[d.winner - 1] >= CONFIG.ROUNDS_TO_WIN ||
-            room.roundIndex + 1 >= roundsOf(room).length) return endMatch(room);
+        if (room.score[d.winner - 1] >= CONFIG.WINS_TO_WIN) return endMatch(room);
         room.roundIndex++;
         room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
         return;
@@ -254,8 +256,7 @@ function applyMove(room, seat, col, byTimeout) {
     const giveUp = room.redraws > CONFIG.MAX_REDRAWS;
     room.breakTimer = setTimeout(() => {
       if (giveUp) { room.roundIndex++; room.redraws = 0; }
-      if (room.roundIndex >= roundsOf(room).length) return endMatch(room);
-      startRound(room, true);
+      startRound(room, !giveUp);
     }, ROUND_BREAK_MS);
   }
 }
@@ -266,19 +267,18 @@ function endMatch(room, forfeitWinner) {
   room.over = true;
   const winner = forfeitWinner || (room.score[0] > room.score[1] ? 1 : room.score[1] > room.score[0] ? 2 : 0);
   broadcast(room, { t: 'matchEnd', winner, score: room.score,
-                    forfeit: !!forfeitWinner, totalRounds: roundsOf(room).length });
+                    forfeit: !!forfeitWinner, winsToWin: CONFIG.WINS_TO_WIN });
   log('mac bitti', room.code, 'kazanan', winner, room.score.join('-'), forfeitWinner ? '(hukmen)' : '');
 }
 
 function syncTo(p, room) {
   const g = room.game;
   if (!g) return;
-  const R = roundsOf(room);
-  const r = R[Math.min(room.roundIndex, R.length - 1)];
+  const r = boardOf(room);
   send(p, {
     t: 'sync',
     roundIndex: room.roundIndex,
-    roundLabel: r.label,
+    // etiket istemcide uretilir
     board: Boards.encode(room.spec),
     boardName: room.spec.name,
     you: p.seat,
@@ -293,7 +293,8 @@ function syncTo(p, room) {
     connect: room.connect,
     lock: room.lock,
     colors: seatColors(room),
-    totalRounds: R.length,
+    gold: !!room.gold,
+    winsToWin: CONFIG.WINS_TO_WIN,
     names: room.players.map(x => x.name)
   });
 }

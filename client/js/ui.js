@@ -119,29 +119,33 @@
       UI._arenaT = setTimeout(() => { el.hidden = true; }, 1900);
     },
 
-    /* Tas rengi secici: alti kabarcik + "rakip su rengi alir" satiri. */
-    renderSwatches(colors, selectedId, opponent) {
-      const box = $('#swatches');
+    /* Tas rengi secici. disabledId verilirse o renk pasiftir (baskasi almistir). */
+    renderSwatches(boxSel, colors, selectedId, setKey, disabledId) {
+      const box = typeof boxSel === 'string' ? $(boxSel) : boxSel;
       if (!box) return;
       box.textContent = '';
       for (const c of colors) {
+        const taken = c.id === disabledId;
         const b = document.createElement('button');
-        b.className = 'swatch' + (c.id === selectedId ? ' on' : '');
+        b.className = 'swatch' + (c.id === selectedId ? ' on' : '') + (taken ? ' taken' : '');
         b.type = 'button';
-        b.dataset.set = 'color';
-        b.dataset.value = c.id;
-        b.title = c.name;
-        b.setAttribute('aria-label', c.name);
+        if (!taken) { b.dataset.set = setKey; b.dataset.value = c.id; }
+        b.disabled = taken;
+        b.title = taken ? c.name + ' (alindi)' : c.name;
+        b.setAttribute('aria-label', b.title);
         b.setAttribute('aria-pressed', c.id === selectedId ? 'true' : 'false');
         b.style.setProperty('--sw-main', c.main);
         b.style.setProperty('--sw-light', c.light);
         b.style.setProperty('--sw-dark', c.dark);
         box.appendChild(b);
       }
-      const v = $('#versus');
-      if (!v || !opponent) return;
+    },
+
+    /* "X sen - Y rakip" satiri. */
+    renderVersus(sel, mine, theirs, leftLabel, rightLabel) {
+      const v = typeof sel === 'string' ? $(sel) : sel;
+      if (!v || !mine || !theirs) return;
       v.textContent = '';
-      const mine = colors.find(c => c.id === selectedId) || colors[0];
       const chip = (col) => {
         const d = document.createElement('span');
         d.className = 'chip';
@@ -149,13 +153,13 @@
         return d;
       };
       v.appendChild(chip(mine));
-      v.appendChild(document.createTextNode(mine.name + ' sen'));
+      v.appendChild(document.createTextNode(mine.name + ' ' + (leftLabel || 'sen')));
       const sep = document.createElement('span');
       sep.textContent = '—';
       sep.style.opacity = '.5';
       v.appendChild(sep);
-      v.appendChild(chip(opponent));
-      v.appendChild(document.createTextNode(opponent.name + ' rakip'));
+      v.appendChild(chip(theirs));
+      v.appendChild(document.createTextNode(theirs.name + ' ' + (rightLabel || 'rakip')));
     },
 
     netState(text, cls) {

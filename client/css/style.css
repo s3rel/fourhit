@@ -225,7 +225,20 @@ body { background: transparent; }
   box-shadow: inset 0 0 0 2px var(--sw-dark), 0 3px 8px rgba(0, 0, 0, .5);
   transition: transform .12s ease;
 }
-.swatch:hover { transform: translateY(-2px) scale(1.06); }
+.swatch:hover:not(:disabled) { transform: translateY(-2px) scale(1.06); }
+.swatch.taken {
+  cursor: not-allowed;
+  filter: grayscale(.85) brightness(.45);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .6);
+}
+.swatch.taken::before {
+  content: '';
+  position: absolute;
+  left: 18%; right: 18%; top: 48%;
+  height: 2px;
+  background: rgba(255, 255, 255, .55);
+  transform: rotate(-45deg);
+}
 .swatch.on {
   transform: scale(1.12);
   box-shadow: inset 0 0 0 2px var(--sw-dark), 0 0 0 3px #fff, 0 4px 12px rgba(0, 0, 0, .6);
@@ -483,6 +496,26 @@ body { background: transparent; }
   .spinner { animation: none; }
   .timer.low { animation: none; }
   .btn, .seg-btn, .swatch { transition: none; }
+}
+
+/* GOLD TUR: kazanani belirleyen oyun. Arena zaten siyah-altin;
+ * arayuz de bu sirada altin cerceveye gecer. */
+body.is-gold .arena-card {
+  background: radial-gradient(60% 70% at 50% 50%,
+    rgba(255, 215, 102, .22) 0%, transparent 70%), rgba(2, 2, 0, .82);
+}
+body.is-gold .arena-name {
+  color: #ffd766;
+  text-shadow: 0 3px 0 #6a4e08, 0 0 46px rgba(255, 215, 102, .55);
+}
+body.is-gold .arena-round { color: #fff0c2; }
+body.is-gold .hud,
+body.is-gold .gamebar { border-color: rgba(255, 215, 102, .34); }
+body.is-gold .round-label { color: #ffd766; }
+body.is-gold .board-name {
+  color: #ffeab0;
+  background: rgba(255, 215, 102, .16);
+  border-color: rgba(255, 215, 102, .4);
 }
 
 /* ---------------- katmanlar ---------------- */

@@ -14,7 +14,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  /* Birlestirme uzunluguna gore tur duzeni.
+  /* Birlestirme uzunluguna gore TABLA DONGUSU.
+   *
+   * Mac "ilk 3 galibiyet" ile biter; sabit sayida tur yoktur. Her oyunda
+   * sirada bir sonraki olcu gelir, liste bitince basa doner. Boylece 3-5
+   * oyunluk bir macta her olcu en az bir kez gorulur.
+   *
    * Olculer, 10 seklin hepsinin dogrulamayi gectigi ve beraberligin en dusuk
    * oldugu degerlerdir (rastgele oyun simulasyonlariyla secildi). */
   const MODES = {
@@ -22,9 +27,9 @@
       connect: 4,
       label: '4\'LU',
       rounds: [
-        { rows: 8, cols: 5, label: 'TUR 1' },   // dar ve derin
-        { rows: 7, cols: 7, label: 'TUR 2' },   // klasik
-        { rows: 7, cols: 9, label: 'TUR 3' }    // genis
+        { rows: 8, cols: 5 },   // dar ve derin
+        { rows: 7, cols: 7 },   // klasik
+        { rows: 7, cols: 9 }    // genis
       ]
     },
     6: {
@@ -33,9 +38,9 @@
       // 6'li dizilim cok daha zordur: tabla turdan ture buyur.
       // En kucuk 7x7, en buyuk 11x11; hepsi tam ekrana oturur.
       rounds: [
-        { rows: 7, cols: 7, label: 'TUR 1' },     // sikisik: cogu tur en uzun dizi ile biter
-        { rows: 7, cols: 9, label: 'TUR 2' },     // orta
-        { rows: 11, cols: 11, label: 'TUR 3' }    // genis: gercek 6'li dizilim rahat kurulur
+        { rows: 7, cols: 7 },     // sikisik: cogu oyun en uzun dizi ile biter
+        { rows: 7, cols: 9 },     // orta
+        { rows: 11, cols: 11 }    // genis: gercek 6'li dizilim rahat kurulur
       ]
     }
   };
@@ -49,7 +54,8 @@
   /* Degistirilebilir ayarlar (menudeki AYARLAR ekrani). */
   const DEFAULTS = {
     connect: 4,          // 4 (varsayilan) veya 6
-    color: 'altin',      // oyuncunun tas rengi (PIECE_COLORS id'si)
+    color: 'altin',      // 1. oyuncunun tas rengi (PIECE_COLORS id'si)
+    color2: 'mor',       // 2. oyuncunun rengi (yalnizca iki kisilik modda)
     // Kilitlenince (kimse hedef dizilimi yapamaz hale gelince) ne olsun:
     //   'replay'  -> tur yeni bir tabla ile bastan baslar, skor degismez
     //   'longest' -> en uzun diziyi kuran turu alir (beraberlik birakmaz)
@@ -86,6 +92,7 @@
     if (s.connect !== 6) s.connect = 4;
     if (s.lock !== 'longest') s.lock = 'replay';
     if (!PIECE_COLORS.some(c => c.id === s.color)) s.color = DEFAULTS.color;
+    if (!PIECE_COLORS.some(c => c.id === s.color2)) s.color2 = DEFAULTS.color2;
     return s;
   }
 
@@ -100,11 +107,11 @@
     DEFAULTS,
     load, save,
     modeFor(connect) { return MODES[connect === 6 ? 6 : 4]; },
-    ROUNDS_TO_WIN: 2,         // 3 turun 2'sini alan maci kazanir
+    WINS_TO_WIN: 3,           // ilk 3 galibiyete ulasan maci kazanir (3-5 oyun)
     TURN_SECONDS: 10,         // hamle basina sure
     DROP_MS: 420,             // tas dusme animasyonu suresi
     RECONNECT_GRACE_MS: 15000,
-    MAX_REDRAWS: 5,           // bu kadar kilitlenmeden sonra tur zorla ilerler
+    MAX_REDRAWS: 5,           // bu kadar kilitlenmeden sonra siradaki tablaya gecilir
     WS_PATH: '/ws',
 
     /* Oyuncunun secebilecegi tas renkleri. Alti renk ton cemberine esit
@@ -155,6 +162,22 @@
       }
     ],
 
+    /* 2-2 berabere kalindiginda acilan karar oyunu arenasi.
+     * Siyah-altin: plaka neredeyse siyah oldugu icin alti tas renginin
+     * hicbiriyle karismaz, altin yalnizca isik ve kenar olarak girer. */
+    GOLD: {
+      id: 'gold', name: 'GOLD TUR',
+      bgDeep: '#0a0702', bgMid: '#241a06', glowA: '#7a5c10', glowB: '#3a2a06',
+      face: '#3d2f0c', dark: '#1b1304', light: '#705516', rim: '#0a0701',
+      hole: '#070500', accent: '#ffd766'
+    },
+
+    /* Skor 2-2 ise siradaki oyun GOLD TUR'dur. */
+    isDecider(score) {
+      const n = this.WINS_TO_WIN - 1;
+      return !!score && score[0] === n && score[1] === n;
+    },
+
     /* Menu ve ara ekranlar icin notr arena */
     LOBBY: {
       id: 'lobi', name: 'LOBI',
@@ -163,9 +186,15 @@
       hole: '#090d22', accent: '#7aa2ff'
     },
 
-    arenaFor(roundIndex) {
+    arenaFor(gameIndex) {
       const a = this.ARENAS;
-      return a[((roundIndex % a.length) + a.length) % a.length];
+      return a[((gameIndex % a.length) + a.length) % a.length];
+    },
+
+    /* Kacinci oyunda hangi olcu oynanir (liste bitince basa doner). */
+    boardFor(connect, gameIndex) {
+      const r = this.modeFor(connect).rounds;
+      return r[((gameIndex % r.length) + r.length) % r.length];
     }
   };
 });

@@ -9,9 +9,30 @@ Build adimi yoktur: `client/` klasoru oldugu gibi calisir.
 
 ## 1. Oyun kurgusu
 
-Bir **mac 3 turdur**, **2 turu alan maci kazanir**. Her turda tabla degisir ve
-**sutun sayisi daima tektir** (4'lu modda 5 / 7 / 9, 6'li modda 7 / 9 / 11)
+Maci **ilk 3 galibiyete** ulasan kazanir &mdash; yani en az 3, en fazla 5 oyun.
+Sabit sayida tur yoktur. Her oyunda hem **tabla** hem **arena** degisir; olculer
+ve arenalar sirayla doner, liste bitince basa sarar.
+
+**Sutun sayisi daima tektir** (4'lu modda 5 / 7 / 9, 6'li modda 7 / 9 / 11)
 &mdash; yani her tablanin gercek bir merkez sutunu vardir.
+
+```
+oyun 1   DERIN  8x5    -> P1   1-0
+oyun 2   OCAK   7x7    -> P2   1-1
+oyun 3   ZIRVE  7x9    -> P1   2-1
+oyun 4   DERIN  8x5    -> P2   2-2   <- berabere
+oyun 5   GOLD TUR      -> P1   3-2   MACI P1 ALDI
+```
+
+### GOLD TUR
+
+Skor **2-2** olursa siradaki oyun GOLD TUR'dur: kazanani belirleyen son oyun.
+Kendi arenasi vardir &mdash; siyah-altin. Plaka neredeyse siyah oldugu icin alti
+tas renginin hicbiriyle karismaz; altin yalnizca isik, kenar ve arayuz vurgusu
+olarak girer. Tabla ve HUD da bu sirada altin cerceveye gecer.
+
+Ayni kurgu uc modda da gecerlidir (CPU, iki kisi, online); online'da GOLD
+durumunu sunucu belirler ve `start` / `sync` mesajlariyla bildirir.
 
 Varsayilan olarak **4 tas** yan yana gelince tur kazanilir. Ayarlardan **6'li**
 secilebilir; 6'li modda tabla olculeri ve kazanma kaliplari degisir (bkz. bolum 2).
@@ -106,6 +127,7 @@ Ana menu &rarr; **AYARLAR**. Secimler tarayicida saklanir.
 |------|-----------|
 | Kac tas yan yana gelsin | **4'LU** (varsayilan) / 6'LI |
 | Tas rengin | ALTIN / OKYANUS / MERCAN / YOSUN / MOR / GUMUS |
+| (iki kisilik) her oyuncu kendi rengini secer | maç oncesi renk ekrani |
 | Tabla kilitlenirse | **TUR BASTAN** / EN UZUN DIZI |
 | Ses | ACIK / KAPALI |
 
@@ -134,9 +156,15 @@ LAVANTA) 45 derece arayla duruyordu ama ayirt edilemiyordu. Yeni kurallar:
 Tabla plakalari her zaman taslardan koyu tutulur, boylece tas hangi arenada
 olursa olsun zeminden ayrilir.
 
-Online'da iki oyuncu ayni rengi secerse sunucu cozer: 1. koltuk secimini
-korur, 2. koltuk karsita gecer. Renk esleme `start` ve `sync` mesajlariyla
-gonderildigi icin iki istemci her zaman ayni tabloyu gorur.
+**Iki kisilik modda** mac oncesi bir renk ekrani acilir ve her oyuncu kendi
+rengini secer. Bir rengi secen oyuncu onu **alir**: obur oyuncunun izgarasinda
+o renk pasiflesir ve secilemez. Yani ayni renge iki kisi sahip olamaz.
+
+**Tek kisilik ve online** modlarda yalnizca oyuncu secer, rakip otomatik olarak
+yukaridaki tabloya gore belirlenir. Online'da iki oyuncu ayni rengi secerse
+sunucu cozer: 1. koltuk secimini korur, 2. koltuk karsita gecer. Renk esleme
+`start` ve `sync` mesajlariyla gonderildigi icin iki istemci her zaman ayni
+tabloyu gorur.
 
 Secilen renk yalnizca taslari degil; menudeki vurgu rengini, butonlari, HUD
 isaretlerini ve kalip demosunu da belirler.
@@ -197,15 +225,16 @@ Demo 4'lu modda 4 duz yonu, 6'li modda 10 temsilci kalibi gosterir.
 
 ## 3. Gorsel: uc arena
 
-Mac uc turdur ve her tur **kendi mekaninda** gecer. Tabla sekli zaten her tur
-degisiyordu; artik zemin, tabla malzemesi ve ortam isigi da degisir, boylece
-hicbir tur oncekine benzemez.
+Her oyun **kendi mekaninda** gecer. Tabla sekli zaten her oyunda degisiyordu;
+artik zemin, tabla malzemesi ve ortam isigi da degisir, boylece hicbir oyun
+oncekine benzemez. Arenalar sirayla doner; 2-2'de ise GOLD TUR acilir.
 
-| Tur | Arena | Karakter |
-|-----|-------|----------|
-| 1 | **DERIN** | soguk turkuaz, kuyu dibi |
-| 2 | **OCAK** | bakir / koz, sicak |
+| Oyun | Arena | Karakter |
+|------|-------|----------|
+| 1, 4 | **DERIN** | soguk turkuaz, kuyu dibi |
+| 2, 5 | **OCAK** | bakir / koz, sicak |
 | 3 | **ZIRVE** | mor / indigo, sahne |
+| 2-2'de | **GOLD TUR** | siyah-altin, karar oyunu |
 
 - `background.js` tam ekran canli bir zemin cizer: arenanin dikey gecisi,
   agir agir suruklenen iki isik lekesi, yukari suzulen sonuk tas siluetleri ve
@@ -214,7 +243,8 @@ hicbir tur oncekine benzemez.
   ince isik alarak oyulmus durur.
 - Tas yere oturdugunda kivilcim, kazanildiginda dizilimin her hucresinden
   patlama cikar.
-- Tur basinda bir kez **arena karti** gecer: tur numarasi, arena adi, tabla ve olcu.
+- Oyun basinda bir kez **arena karti** gecer: oyun numarasi, arena adi, tabla ve olcu.
+  GOLD TUR'da kart "KAZANANI BELIRLER" yazar ve altin renge doner.
 - `prefers-reduced-motion` aciksa zemin hareketi ve dongulu animasyonlar durur;
   oyun tamamen oynanabilir kalir.
 

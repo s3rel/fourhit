@@ -43,8 +43,9 @@
   bg.start();
 
   /* Arena: zemin, tabla malzemesi ve vurgu rengi birlikte degisir. */
-  function applyArena(theme) {
+  function applyArena(theme, gold) {
     app.arena = theme;
+    document.body.classList.toggle('is-gold', !!gold);
     bg.setTheme(theme);
     view.setTheme(theme);
     document.documentElement.style.setProperty('--accent', theme.accent);
@@ -85,7 +86,7 @@
 
   function refreshHud() {
     const g = app.game;
-    UI.setScore(app.score, C.ROUNDS_TO_WIN);
+    UI.setScore(app.score, C.WINS_TO_WIN);
     UI.setNames(seatName(1), seatName(2));
     UI.setActive(g && !g.winner ? g.turn : 0);
     if (!g || g.winner || app.over) { UI.banner(''); return; }
@@ -152,6 +153,8 @@
     app.names = mode === 'cpu'
       ? ['SEN', 'CPU ' + C.LEVELS[app.level].label]
       : ['OYUNCU 1', 'OYUNCU 2'];
+    if (mode === 'local') applySeatColors(S.color, S.color2);
+    else applyColors(S.color);
     $('#restart-btn').hidden = false;
     bg.setMode('game');
     UI.show('game');
@@ -162,8 +165,8 @@
   }
 
   function startRound(keepStarter) {
-    const R = rounds();
-    const r = R[Math.min(app.roundIndex, R.length - 1)];
+    const r = C.boardFor(S.connect, app.roundIndex);
+    app.gold = C.isDecider(app.score);
     app.spec = root.Boards.pick(r.rows, r.cols, Math.random, app.lastShapeId, S.connect);
     app.lastShapeId = app.spec.id;
     app.game = root.Engine.create(app.spec, S.connect);
@@ -176,14 +179,18 @@
     app.busy = false;
     app.over = false;
 
-    const arena = C.arenaFor(app.roundIndex);
-    applyArena(arena);
+    const arena = app.gold ? C.GOLD : C.arenaFor(app.roundIndex);
+    applyArena(arena, app.gold);
     view.setGame(app.game);
     view.setEnabled(true);
     UI.overlay(null);
-    UI.setRound(r.label + '  ' + r.rows + 'x' + r.cols + '  ' + connLabel(S.connect), app.spec.name);
-    UI.arenaCard(r.label, arena.name, app.spec.name + '  ' + r.rows + 'x' + r.cols);
-    UI.status(app.redraws ? 'Tur yeniden basladi (' + app.redraws + ')' : '');
+    const label = app.gold ? 'GOLD TUR' : ('OYUN ' + (app.roundIndex + 1));
+    UI.setRound(label + '  ' + r.rows + 'x' + r.cols + '  ' + connLabel(S.connect), app.spec.name);
+    UI.arenaCard(
+      app.gold ? 'KAZANANI BELIRLER' : label,
+      arena.name,
+      (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' + r.rows + 'x' + r.cols);
+    UI.status(app.redraws ? 'Oyun yeniden basladi (' + app.redraws + ')' : '');
     refreshHud();
     beginTurn();
   }
@@ -249,20 +256,21 @@
     app.lastWinner = winner;
     app.score[winner - 1]++;
     refreshHud();
-    UI.setScore(app.score, C.ROUNDS_TO_WIN);
+    UI.setScore(app.score, C.WINS_TO_WIN);
     UI.banner('');
 
     const youWon = (app.mode === 'local') ? false : winner === app.youSeat;
     Sfx.play(app.mode === 'local' ? 'win' : (youWon ? 'win' : 'lose'));
 
-    const matchOver = app.score[winner - 1] >= C.ROUNDS_TO_WIN ||
-                      app.roundIndex + 1 >= rounds().length;
+    const matchOver = app.score[winner - 1] >= C.WINS_TO_WIN;
     setTimeout(() => {
       if (matchOver) return showMatchEnd(winner);
       UI.overlay({
-        title: 'TURU ' + (app.mode === 'local' ? seatName(winner).toUpperCase() + ' ALDI' : (youWon ? 'SEN ALDIN' : 'CPU ALDI')),
+        title: 'OYUNU ' + (app.mode === 'local' ? seatName(winner).toUpperCase() + ' ALDI' : (youWon ? 'SEN ALDIN' : 'CPU ALDI')),
         tone: app.mode === 'local' ? '' : (youWon ? 'win' : 'lose'),
-        sub: reason || 'Siradaki tur icin yeni bir tabla geliyor.',
+        sub: reason || (C.isDecider(app.score)
+          ? '2-2. Siradaki oyun GOLD TUR — kazanani belirler.'
+          : 'Siradaki oyun: yeni tabla, yeni arena.'),
         score: app.score,
         actions: [{
           label: 'DEVAM', primary: true, onClick: () => {
@@ -296,13 +304,13 @@
       UI.overlay({
         title: 'KILITLENDI',
         sub: 'Iki taraf da artik ' + connLabel(S.connect) + ' yapamiyor. ' +
-             'Bu tur yeni bir tabla ile bastan oynanir.',
+             'Bu oyun yeni bir tabla ile bastan oynanir.',
         score: app.score,
         actions: [{
           label: 'YENIDEN BASLA', primary: true, onClick: () => {
+            // cok kez kilitlendiyse ayni olcude inat etme, siradakine gec
             if (giveUp) { app.roundIndex++; app.redraws = 0; }
-            if (app.roundIndex >= rounds().length) return showMatchEnd(0);
-            startRound(true);
+            startRound(!giveUp);
           }
         }]
       });
@@ -322,7 +330,7 @@
     Sfx.play(w && (youWon || app.mode === 'local') ? 'match' : 'lose');
     UI.overlay({
       title, tone,
-      sub: rounds().length + ' turluk mac bitti.',
+      sub: 'Ilk ' + C.WINS_TO_WIN + ' galibiyete ulasan kazandi.',
       score: app.score,
       actions: [
         { label: 'TEKRAR OYNA', primary: true, onClick: () => startMatch(app.mode, app.level) },
@@ -475,26 +483,29 @@
     app.game.turn = m.starter;
     app.busy = false;
     app.netConnect = app.spec.need;
-    app.totalRounds = m.totalRounds || rounds().length;
+    app.gold = !!m.gold;
 
     $('#restart-btn').hidden = true;
     UI.show('game');
     UI.overlay(null);
     UI.setGone(1, false); UI.setGone(2, false);
-    UI.setRound((m.roundLabel || ('TUR ' + (m.roundIndex + 1))) + '  ' +
+    UI.setRound((app.gold ? 'GOLD TUR' : ('OYUN ' + (m.roundIndex + 1))) + '  ' +
       app.spec.rows + 'x' + app.spec.cols + '  ' + connLabel(app.spec.need),
       m.boardName || app.spec.name);
     UI.status('');
-    const arena = C.arenaFor(m.roundIndex);
-    applyArena(arena);
+    const arena = app.gold ? C.GOLD : C.arenaFor(m.roundIndex);
+    applyArena(arena, app.gold);
     if (m.colors) applySeatColors(m.colors[0], m.colors[1]);
     else applyColors(S.color);
     view.setGame(app.game);
     view.setEnabled(true);
     refreshHud();
     startTimer(m.turnMs);
-    UI.arenaCard(m.roundLabel || ('TUR ' + (m.roundIndex + 1)), arena.name,
-                 app.spec.name + '  ' + app.spec.rows + 'x' + app.spec.cols);
+    UI.arenaCard(
+      app.gold ? 'KAZANANI BELIRLER' : ('OYUN ' + (m.roundIndex + 1)),
+      arena.name,
+      (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' +
+        app.spec.rows + 'x' + app.spec.cols);
     maybeShowHowto(app.spec.need);
   }
 
@@ -538,7 +549,7 @@
     stopTimer();
     view.setEnabled(false);
     app.score = m.score || app.score;
-    UI.setScore(app.score, C.ROUNDS_TO_WIN);
+    UI.setScore(app.score, C.WINS_TO_WIN);
     if (m.result === 'win' || m.result === 'longest') {
       if (m.line) view.setWinLine(m.line);
       const youWon = m.winner === app.youSeat;
@@ -546,9 +557,11 @@
       const sub = m.result === 'longest'
         ? lockReason(m.runs[0], m.runs[1],
                      (m.counts || [0, 0])[0], (m.counts || [0, 0])[1])
-        : 'Siradaki tur hazirlaniyor…';
+        : (C.isDecider(app.score)
+            ? '2-2. Siradaki oyun GOLD TUR — kazanani belirler.'
+            : 'Siradaki oyun hazirlaniyor…');
       setTimeout(() => UI.overlay({
-        title: youWon ? 'TURU SEN ALDIN' : 'TURU RAKIP ALDI',
+        title: youWon ? 'OYUNU SEN ALDIN' : 'OYUNU RAKIP ALDI',
         tone: youWon ? 'win' : 'lose',
         sub,
         score: app.score,
@@ -559,7 +572,7 @@
       Sfx.play('draw');
       UI.overlay({
         title: 'KILITLENDI',
-        sub: 'Kimse ' + connLabel(app.netConnect || 4) + ' yapamiyor. Tur yeni bir tabla ile bastan basliyor…',
+        sub: 'Kimse ' + connLabel(app.netConnect || 4) + ' yapamiyor. Oyun yeni bir tabla ile bastan basliyor…',
         score: app.score,
         actions: []
       });
@@ -575,7 +588,7 @@
     UI.overlay({
       title: !m.winner ? 'BERABERE' : (youWon ? 'MACI KAZANDIN' : 'MACI KAYBETTIN'),
       tone: !m.winner ? '' : (youWon ? 'win' : 'lose'),
-      sub: m.forfeit ? 'Rakip oyundan ayrildi.' : (m.totalRounds || rounds().length) + ' turluk mac bitti.',
+      sub: m.forfeit ? 'Rakip oyundan ayrildi.' : 'Ilk ' + C.WINS_TO_WIN + ' galibiyete ulasan kazandi.',
       score: m.score || app.score,
       actions: [
         { label: 'ROVANS', primary: true, onClick: () => { app.net.send({ t: 'rematch' }); UI.toast('Rovans teklifi gonderildi', 2200); } },
@@ -639,6 +652,17 @@
     openHowto(6);
   }
 
+  /* ----------------------------------------------- iki kisilik renk secimi */
+
+  /* Bir rengi secen oyuncu onu alir: obur oyuncunun izgarasinda o renk pasiftir.
+   * Boylece iki oyuncu ayni renge sahip olamaz, otomatik kaydirma da gerekmez. */
+  function renderColorPick() {
+    UI.renderSwatches('#sw-p1', C.PIECE_COLORS, S.color, 'color', S.color2);
+    UI.renderSwatches('#sw-p2', C.PIECE_COLORS, S.color2, 'color2', S.color);
+    UI.renderVersus('#versus-2p', C.colorById(S.color), C.colorById(S.color2),
+                    'oyuncu 1', 'oyuncu 2');
+  }
+
   /* ---------------------------------------------------------------- ayarlar */
 
   function renderSettings() {
@@ -651,13 +675,14 @@
     if (warn) warn.hidden = S.connect !== 6;
     const R = rounds();
     $('#menu-mode').textContent =
-      connLabel(S.connect) + ' dizilim · tablalar ' +
-      R.map(r => r.rows + 'x' + r.cols).join(', ') +
-      ' · kilitlenince ' + (S.lock === 'longest' ? 'en uzun dizi kazanir' : 'tur bastan baslar');
+      'Ilk ' + C.WINS_TO_WIN + ' galibiyet kazanir. ' + connLabel(S.connect) +
+      ' dizilim, tablalar ' + R.map(r => r.rows + 'x' + r.cols).join(' / ') +
+      '. Kilitlenirse ' + (S.lock === 'longest' ? 'en uzun dizi kazanir.' : 'oyun bastan baslar.');
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
     settingsDemo().setNeed(S.connect);
     settingsDemo().setColor(C.colorById(S.color));
-    UI.renderSwatches(C.PIECE_COLORS, S.color, C.opponentOf(S.color));
+    UI.renderSwatches('#swatches', C.PIECE_COLORS, S.color, 'color');
+    UI.renderVersus('#versus', C.colorById(S.color), C.opponentOf(S.color));
   }
 
   function applySetting(key, value) {
@@ -668,8 +693,14 @@
     } else if (key === 'lock') {
       S.lock = value === 'longest' ? 'longest' : 'replay';
     } else if (key === 'color') {
+      if (value === S.color2) return;          // obur oyuncu almis
       S.color = C.colorById(value).id;
       applyColors(S.color);
+      renderColorPick();
+    } else if (key === 'color2') {
+      if (value === S.color) return;           // obur oyuncu almis
+      S.color2 = C.colorById(value).id;
+      renderColorPick();
     } else if (key === 'muted') {
       S.muted = value === '1';
       Sfx.setMuted(S.muted);
@@ -739,7 +770,11 @@
     if (el.dataset.level) return startMatch('cpu', el.dataset.level);
 
     switch (el.dataset.action) {
-      case 'local2p': return startMatch('local');
+      case 'local2p':
+        renderColorPick();
+        if (demoSet) demoSet.stop();
+        return UI.show('colors');
+      case 'startLocal': return startMatch('local');
       case 'home': return goHome();
       case 'restart':
         if (app.mode && app.mode !== 'online') return startMatch(app.mode, app.level);
