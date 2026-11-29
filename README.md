@@ -83,7 +83,9 @@ Beraberlik istenmiyor, bu yuzden uc katmanli bir onlem var:
    - `EN UZUN DIZI`: turu, tabladaki **en uzun kesintisiz diziyi** kuran alir;
      esitse ayni uzunluktan kac tane oldugune bakilir. Olculen 4000 rastgele
      macta kilitlenen 20 turun **18'i** boylece karara baglandi, yalnizca 2'si
-     gercek esitlikti.
+     gercek esitlikti (bu durumda tur yine bastan oynanir).
+     Karar gerekcesi oyuncuya yazili gosterilir, orn:
+     *"Kilitlendi &mdash; ikisinde de en uzun dizi 3; 3'lu sayisi: OYUNCU 1 5 / OYUNCU 2 2"*.
 
 Yani oyun hicbir zaman kazanilamayacak bir konumda asili kalmaz.
 
@@ -199,7 +201,7 @@ Mac bitince **ROVANS** teklif edilebilir; iki taraf da kabul ederse mac sifirlan
 | `quickmatch{connect,lock}` | `queued{size}` / `room{code}` / `matched{names}` |
 | `createRoom{connect,lock}` / `joinRoom{code}` | `start{board,you,starter,turnMs,score,connect,lock}` |
 | `move{col}` | `move{col,row,by,timeout}` |
-| `rematch` | `roundEnd{result,winner,line,runs,score}` |
+| `rematch` | `roundEnd{result,winner,line,runs,counts,score}` |
 | `leave` | `matchEnd{winner,score,forfeit}` |
 | `ping` | `sync{...}` / `opponentGone` / `opponentBack` / `opponentLeft` |
 

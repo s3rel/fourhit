@@ -228,7 +228,8 @@ function applyMove(room, seat, col, byTimeout) {
         room.lastWinner = d.winner;
         room.score[d.winner - 1]++;
         broadcast(room, { t: 'roundEnd', result: 'longest', winner: d.winner,
-                          runs: [d.p1.max, d.p2.max], score: room.score });
+                          runs: [d.p1.max, d.p2.max],
+                          counts: [d.p1.count, d.p2.count], score: room.score });
         if (room.score[d.winner - 1] >= CONFIG.ROUNDS_TO_WIN ||
             room.roundIndex + 1 >= roundsOf(room).length) return endMatch(room);
         room.roundIndex++;

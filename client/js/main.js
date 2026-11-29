@@ -192,7 +192,18 @@
     return onRoundDead();
   }
 
-  function onRoundWin(winner, line) {
+  /* Kilitlenen turun neden o oyuncuya gittigini insanca anlatir.
+   * Esit uzunlukta ise karar ADET farkindan gelir; bunu gizlemek yaniltici olur. */
+  function lockReason(m1, m2, c1, c2) {
+    if (m1 !== m2) {
+      return 'Kilitlendi — en uzun dizi: ' + seatName(1) + ' ' + m1 +
+             ' / ' + seatName(2) + ' ' + m2;
+    }
+    return 'Kilitlendi — ikisinde de en uzun dizi ' + m1 + '; ' + m1 +
+           '’lu sayisi: ' + seatName(1) + ' ' + c1 + ' / ' + seatName(2) + ' ' + c2;
+  }
+
+  function onRoundWin(winner, line, reason) {
     stopTimer();
     view.setEnabled(false);
     view.setWinLine(line);
@@ -212,7 +223,7 @@
       UI.overlay({
         title: 'TURU ' + (app.mode === 'local' ? seatName(winner).toUpperCase() + ' ALDI' : (youWon ? 'SEN ALDIN' : 'CPU ALDI')),
         tone: app.mode === 'local' ? '' : (youWon ? 'win' : 'lose'),
-        sub: 'Siradaki tur icin yeni bir tabla geliyor.',
+        sub: reason || 'Siradaki tur icin yeni bir tabla geliyor.',
         score: app.score,
         actions: [{
           label: 'DEVAM', primary: true, onClick: () => {
@@ -234,9 +245,8 @@
     if (S.lock === 'longest') {
       const d = root.Engine.decideLocked(app.game);
       if (d.winner) {
-        UI.status('Kilitlendi — en uzun dizi: ' +
-          seatName(1) + ' ' + d.p1.max + ' / ' + seatName(2) + ' ' + d.p2.max);
-        return onRoundWin(d.winner, null);
+        UI.status(lockReason(d.p1.max, d.p2.max, d.p1.count, d.p2.count));
+        return onRoundWin(d.winner, null, lockReason(d.p1.max, d.p2.max, d.p1.count, d.p2.count));
       }
     }
 
@@ -488,8 +498,8 @@
       const youWon = m.winner === app.youSeat;
       Sfx.play(youWon ? 'win' : 'lose');
       const sub = m.result === 'longest'
-        ? 'Kilitlendi — en uzun dizi: ' + seatName(1) + ' ' + m.runs[0] +
-          ' / ' + seatName(2) + ' ' + m.runs[1]
+        ? lockReason(m.runs[0], m.runs[1],
+                     (m.counts || [0, 0])[0], (m.counts || [0, 0])[1])
         : 'Siradaki tur hazirlaniyor…';
       setTimeout(() => UI.overlay({
         title: youWon ? 'TURU SEN ALDIN' : 'TURU RAKIP ALDI',
