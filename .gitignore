@@ -1,0 +1,20 @@
+# bagimliliklar
+node_modules/
+
+# calisma ciktilari
+*.log
+npm-debug.log*
+/var/log/
+
+# arac ciktilari
+.playwright-mcp/
+
+# isletim sistemi
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# editor
+.vscode/
+.idea/
+*.swp
