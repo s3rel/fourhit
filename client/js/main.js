@@ -176,7 +176,9 @@
 
   function startRound(keepStarter) {
     const r = C.boardFor(S.connect, app.roundIndex);
-    app.gold = C.isDecider(app.score);
+    // GOLD TUR yalnizca MAC yapisi olan modlarda anlamlidir. Tek kisilik mod
+    // bir seridir: skor 2-2 olsa bile belirlenecek bir sey yoktur.
+    app.gold = app.mode !== 'cpu' && C.isDecider(app.score);
     app.spec = root.Boards.pick(r.rows, r.cols, Math.random, app.lastShapeId, S.connect);
     app.lastShapeId = app.spec.id;
     app.game = root.Engine.create(app.spec, S.connect);
@@ -195,11 +197,11 @@
     view.setEnabled(true);
     UI.overlay(null);
     const label = app.gold ? 'GOLD TUR' : ('OYUN ' + (app.roundIndex + 1));
-    UI.setRound(label + '  ' + r.rows + 'x' + r.cols + '  ' + connLabel(S.connect), app.spec.name);
+    UI.setRound(label + '  ' + r.cols + 'x' + r.rows + '  ' + connLabel(S.connect), app.spec.name);
     UI.arenaCard(
       app.gold ? 'KAZANANI BELIRLER' : label,
       arena.name,
-      (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' + r.rows + 'x' + r.cols);
+      (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' + r.cols + 'x' + r.rows);
     UI.status(app.lastDraw ? 'Onceki oyun berabere bitti' : '');
     refreshHud();
     beginTurn();
@@ -560,7 +562,7 @@
     UI.overlay(null);
     UI.setGone(1, false); UI.setGone(2, false);
     UI.setRound((app.gold ? 'GOLD TUR' : ('OYUN ' + (m.roundIndex + 1))) + '  ' +
-      app.spec.rows + 'x' + app.spec.cols + '  ' + connLabel(app.spec.need),
+      app.spec.cols + 'x' + app.spec.rows + '  ' + connLabel(app.spec.need),
       m.boardName || app.spec.name);
     UI.status('');
     const arena = app.gold ? C.GOLD : C.arenaFor(m.roundIndex);
@@ -575,7 +577,7 @@
       app.gold ? 'KAZANANI BELIRLER' : ('OYUN ' + (m.roundIndex + 1)),
       arena.name,
       (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' +
-        app.spec.rows + 'x' + app.spec.cols);
+        app.spec.cols + 'x' + app.spec.rows);
     maybeShowHowto(app.spec.need);
   }
 
@@ -841,8 +843,9 @@
     if (warn) warn.hidden = S.connect !== 6;
     const R = rounds();
     $('#menu-mode').textContent =
-      'Ilk ' + C.WINS_TO_WIN + ' galibiyet kazanir. ' + connLabel(S.connect) +
-      ' dizilim, tablalar ' + R.map(r => r.rows + 'x' + r.cols).join(' / ') +
+      'Online ve iki kisilikte ilk ' + C.WINS_TO_WIN + ' galibiyet kazanir, ' +
+      'tek kisilikte seri surer. ' + connLabel(S.connect) +
+      ' dizilim, tablalar ' + R.map(r => r.cols + 'x' + r.rows).join(' / ') +
       '. Kilitlenirse ' + (S.lock === 'longest'
         ? 'en uzun dizi kazanir.' : 'beraberlik yazilir, bir oyun daha oynanir.');
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
