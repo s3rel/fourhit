@@ -183,9 +183,63 @@
 
   /* Eleme tablosu.
    *
+   * Her mac bir KART: iki oyuncu yan yana, aralarinda VS, kazananin ustunde
+   * adi ve "GALIP" kurdelesi. Rakibin seviyesi karesinin sag ust kosesinde
+   * duran altin rozette yazar - kiminle oynadigin tek bakista belli olsun.
+   *
    * Telefonda uc sutunlu klasik agac okunmuyor (sekiz ad yan yana sigmiyor),
-   * bu yuzden turlar ALT ALTA dizilir. Her mac iki satirdir; kazanan
-   * isaretlenir, oyuncunun kendi satiri vurgulanir. */
+   * bu yuzden turlar ALT ALTA dizilir; kartlar yine de agac hissini verir.
+   *
+   * Finalin ustunde ODUL paneli durur: gunun kupasi ve sampiyonluk puani.
+   * Oyuncu neyin icin oynadigini tablodan gormeli.
+   */
+
+  /* Avatar rengi addan turetilir: ayni oyuncu her tabloda ayni renkte cikar. */
+  function avatarColor(name, isYou) {
+    const pal = (root.CONFIG && root.CONFIG.PIECE_COLORS) || [];
+    if (!pal.length) return { main: '#7aa2ff', dark: '#24365f', light: '#cfe0ff' };
+    let h = 0;
+    for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
+    return pal[(isYou ? 0 : h) % pal.length];
+  }
+
+  function initial(name) {
+    const t = (name || '?').trim();
+    return (t[0] || '?').toLocaleUpperCase('tr');
+  }
+
+  /* Tek oyuncu karesi. */
+  function slot(e, opts) {
+    const o = opts || {};
+    const d = el('div', 'bslot' +
+      (o.win ? ' win' : '') + (o.lose ? ' lose' : '') + (e && e.you ? ' me' : ''));
+    if (!e) {
+      d.classList.add('empty');
+      d.appendChild(el('span', 'bav empty', '?'));
+      d.appendChild(el('span', 'bname', '—'));
+      return d;
+    }
+
+    // seviye rozeti: sag ust kose
+    const lv = el('span', 'blvl');
+    lv.appendChild(el('i', null, '★'));
+    lv.appendChild(document.createTextNode(String(e.level || 1)));
+    d.appendChild(lv);
+
+    const col = avatarColor(e.name, e.you);
+    const av = el('span', 'bav', initial(e.name));
+    av.style.setProperty('--av', col.main);
+    av.style.setProperty('--av-dark', col.dark);
+    av.style.setProperty('--av-light', col.light);
+    d.appendChild(av);
+
+    if (o.win) d.appendChild(el('span', 'bribbon', 'GALIP'));
+
+    d.appendChild(el('span', 'bname', e.name));
+    if (!e.bot && !e.you) d.appendChild(el('span', 'btag', 'oyuncu'));
+    return d;
+  }
+
   function bracket(v, target, opts) {
     const box = target || $('#bracket');
     if (!box) return;
@@ -206,35 +260,44 @@
       t.appendChild(el('span', 'bs-wins', 'ilk ' + st.wins + ' galibiyet'));
       sec.appendChild(t);
 
-      ms.forEach((m, mi) => {
-        const pair = el('div', 'bracket-match' + (m.live ? ' live' : '') + (m.done ? ' done' : ''));
-        for (const side of ['a', 'b']) {
-          const idx = m[side];
-          const e = idx >= 0 ? v.entrants[idx] : null;
-          const row = el('div', 'bracket-slot');
-          if (e && e.you) row.classList.add('me');
-          if (m.done && m.winner === idx) row.classList.add('win');
-          else if (m.done) row.classList.add('lose');
+      // FINALIN USTU: ne icin oynaniyor
+      if (si === v.rounds.length - 1) sec.appendChild(prize(v));
 
-          row.appendChild(el('span', 'bs-who', e ? e.name : '—'));
-          if (e && !e.bot && !e.you) row.appendChild(el('span', 'bs-tag', 'oyuncu'));
-          const sc = el('span', 'bs-score',
-            m.done ? String(m.score[side === 'a' ? 0 : 1]) : (m.live ? '•' : ''));
-          row.appendChild(sc);
-          pair.appendChild(row);
+      ms.forEach((m, mi) => {
+        const ea = m.a >= 0 ? v.entrants[m.a] : null;
+        const eb = m.b >= 0 ? v.entrants[m.b] : null;
+        const card = el('div', 'bmatch' + (m.live ? ' live' : '') + (m.done ? ' done' : ''));
+
+        // ust serit: kazanan / canli / bekliyor
+        const bar = el('div', 'bmatch-head');
+        if (m.done && m.winner >= 0) {
+          bar.classList.add('won');
+          bar.appendChild(el('span', null, v.entrants[m.winner].name + ' KAZANDI'));
+          bar.appendChild(el('span', 'bmatch-score', m.score[0] + ' - ' + m.score[1]));
+        } else if (m.live) {
+          bar.classList.add('onair');
+          bar.appendChild(el('span', null, 'CANLI'));
+          bar.appendChild(el('span', 'bmatch-score', m.score[0] + ' - ' + m.score[1]));
+        } else {
+          bar.appendChild(el('span', null, ea && eb ? 'BASLAMADI' : 'RAKIP BEKLENIYOR'));
         }
-        // Oyuncu turunu gectiyse siradaki rakibini belirleyecek mac hala
-        // oynaniyor olabilir. O maci CANLI izleyebilsin: beklemek zorunda
-        // kalmak yerine izlemek, bekleme suresini oyunun parcasi yapar.
+        card.appendChild(bar);
+
+        const body = el('div', 'bmatch-body');
+        body.appendChild(slot(ea, { win: m.done && m.winner === m.a, lose: m.done && m.winner !== m.a }));
+        body.appendChild(el('span', 'bvs', 'VS'));
+        body.appendChild(slot(eb, { win: m.done && m.winner === m.b, lose: m.done && m.winner !== m.b }));
+        card.appendChild(body);
+
         // Kendi macin icin izleme dugmesi gosterilmez: zaten oynuyorsun.
         const benimMacim = m.a === v.you || m.b === v.you;
         if (m.live && o.onWatch && !benimMacim) {
           const w = el('button', 'bs-watch', 'CANLI IZLE');
           w.type = 'button';
           w.addEventListener('click', () => o.onWatch(si, mi));
-          pair.appendChild(w);
+          card.appendChild(w);
         }
-        sec.appendChild(pair);
+        sec.appendChild(card);
       });
       box.appendChild(sec);
     });
@@ -252,6 +315,30 @@
       c.appendChild(txt);
       box.appendChild(c);
     }
+  }
+
+  /* Finalin odulu: gunun kupasi + sampiyonluk puani.
+   * Puan sabit degil, oyuncunun seviyesine gore hesaplanir ve her zaman
+   * TAM IKI SEVIYE atlatir (bkz. profile.js/championXp). */
+  function prize(v) {
+    const box = el('div', 'bprize');
+    const cup = Cups.byId[v.cup] || Cups.forDay(v.cupDay);
+
+    const img = new Image();
+    img.className = 'bprize-cup';
+    img.alt = cup.name;
+    img.src = Cups.sprite(cup, 64, { glow: true });
+    box.appendChild(img);
+
+    const col = el('span', 'bprize-text');
+    const pts = el('b', 'bprize-pts');
+    pts.appendChild(document.createTextNode('+' + Profile.championXp().toLocaleString('tr-TR')));
+    pts.appendChild(el('i', null, '◆'));
+    col.appendChild(pts);
+    col.appendChild(el('em', null, cup.name + '  ·  2 seviye'));
+    box.appendChild(col);
+
+    return box;
   }
 
   /* Tur arasi durum satiri: "turunu gectin, rakibini bekliyorsun" gibi.

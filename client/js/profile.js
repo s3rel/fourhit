@@ -38,8 +38,12 @@
   const LEVELS_PER_TIER = 5;
 
   /* n. seviyeden (n+1)'e gecmek icin gereken puan.
-   * Ilk seviyeler hizli gelir: oyuncu daha ilk oturumda iki kez atlar. */
-  function xpForLevel(n) { return 60 + (Math.max(1, n) - 1) * 40; }
+   *   seviye 1 -> 2 : 1000
+   *   seviye 2 -> 3 : 1500
+   *   seviye 3 -> 4 : 2000  ...
+   * Esikler buyuk sayilarla ifade edildi: oyuncu "+500 puan" gordugunde
+   * ilerledigini hissetmeli, "+3 puan" gordugunde degil. */
+  function xpForLevel(n) { return 1000 + (Math.max(1, n) - 1) * 500; }
 
   /* ------------------------------------------------------------------ puan
    *
@@ -47,15 +51,27 @@
    * ilerlemenin asil yolu insanlarla oynamak olmali.
    */
   const XP = {
-    oyunKazan:   4,          // mac icindeki tek bir oyun
-    cpuKazan:    { easy: 3, medium: 8, hard: 16 },
-    onlineKazan: 30,
-    onlineKayip: 8,          // katilim payi: kaybeden de ilerler
-    turnuvaKatil:  15,
-    turnuvaCeyrek: 25,
-    turnuvaYari:   40,
-    turnuvaFinal:  90        // sampiyonluk: ayrica gunun kupasi
+    oyunKazan:   60,         // mac icindeki tek bir oyun
+    cpuKazan:    { easy: 50, medium: 140, hard: 280 },
+    onlineKazan: 500,
+    onlineKayip: 140,        // katilim payi: kaybeden de ilerler
+    turnuvaKatil:  250,
+    turnuvaCeyrek: 420,
+    turnuvaYari:   700
+    // turnuvaFinal yok: sampiyonluk odulu SABIT DEGIL, bkz. championXp()
   };
+
+  /* Turnuva sampiyonlugu oyuncuyu TAM IKI SEVIYE atlatir.
+   *
+   * Sabit bir sayi vermek yerine hesaplaniyor, cunku esikler seviyeyle
+   * buyuyor: 90 puan 1. seviyede buyuk, 30. seviyede hicbir sey demek.
+   * Boylece sampiyonluk her seviyede ayni agirlikta kalir - gunun en buyuk
+   * odulu, kupadan sonra. */
+  function championXp(xp) {
+    const cur = levelFromXp(xp === undefined ? (load().xp) : xp);
+    const kalan = cur.need - cur.into;               // bu seviyeyi bitir
+    return kalan + xpForLevel(cur.level + 1);        // bir tam seviye daha
+  }
 
   const BOS = {
     v: 1,
@@ -300,7 +316,7 @@
   root.Profile = {
     TIERS, XP, LEVELS_PER_TIER,
     load, save, summary, reset,
-    addXp, levelFromXp, tierOf, toNextTier, xpForLevel,
+    addXp, levelFromXp, tierOf, toNextTier, xpForLevel, championXp,
     cupCount, hasCup, awardCup, collection,
     dayState, canEnter, markEntered, markWon, msToTomorrow, nextChanceFor,
     recordMatch, recordStage, deviceId

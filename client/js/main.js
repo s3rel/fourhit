@@ -1267,7 +1267,10 @@
   /* Turnuvada her tur kendi puanini verir; finali kazanmak ayrica kupa. */
   function stageXp(stage) {
     const P = root.Profile.XP;
-    return [P.turnuvaCeyrek, P.turnuvaYari, P.turnuvaFinal][stage] || P.turnuvaCeyrek;
+    // Final ayri: sampiyonluk odulu sabit degil, oyuncuyu her seviyede
+    // TAM IKI SEVIYE atlatacak kadar hesaplanir.
+    if (stage === 2) return root.Profile.championXp();
+    return [P.turnuvaCeyrek, P.turnuvaYari][stage] || P.turnuvaCeyrek;
   }
   function stageName(stage) {
     const st = C.TOURNEY.STAGES[stage];
