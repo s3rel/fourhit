@@ -238,6 +238,23 @@ body { background: transparent; }
   color: #221603;
 }
 
+.name-input {
+  width: 100%;
+  border-radius: var(--radius);
+  border: 2px solid var(--line);
+  background: rgba(8, 12, 28, 0.7);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 800;
+  font-size: 18px;
+  letter-spacing: 1px;
+  text-align: center;
+  padding: 14px 12px;
+}
+.name-input.small { flex: 1; min-width: 0; font-size: 15px; padding: 12px 10px; text-align: left; }
+.name-input:focus { outline: none; border-color: var(--accent); }
+.name-warn { margin: -8px 0 0; font-size: 12px; color: #ff9aa8; }
+
 /* ---------------- mac gecmisi ---------------- */
 
 .hist-sum {

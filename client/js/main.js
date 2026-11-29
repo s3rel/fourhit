@@ -22,7 +22,7 @@
     spec: null,
     roundIndex: 0,
     score: [0, 0],
-    redraws: 0,
+    draws: 0,
     youSeat: 1,
     starter: 1,
     names: ['SEN', 'CPU'],
@@ -145,15 +145,19 @@
     app.level = level || app.level;
     app.roundIndex = 0;
     app.score = [0, 0];
-    app.redraws = 0;
+    app.draws = 0;
     app.over = false;
     app.youSeat = 1;
     app.lastWinner = 0;
     app.lastShapeId = null;
     app.recorded = false;
+    const me = (S.name || 'SEN').toUpperCase();
     app.names = mode === 'cpu'
-      ? ['SEN', 'CPU ' + C.LEVELS[app.level].label]
-      : ['OYUNCU 1', 'OYUNCU 2'];
+      ? [me, 'CPU ' + C.LEVELS[app.level].label]
+      : [me, 'OYUNCU 2'];
+    app.rawNames = mode === 'cpu'
+      ? [S.name || 'Sen', 'CPU ' + C.LEVELS[app.level].label]
+      : [S.name || 'Oyuncu 1', 'Oyuncu 2'];
     if (mode === 'local') applySeatColors(S.color, S.color2);
     else applyColors(S.color);
     $('#restart-btn').hidden = false;
@@ -191,7 +195,7 @@
       app.gold ? 'KAZANANI BELIRLER' : label,
       arena.name,
       (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' + r.rows + 'x' + r.cols);
-    UI.status(app.redraws ? 'Oyun yeniden basladi (' + app.redraws + ')' : '');
+    UI.status(app.lastDraw ? 'Onceki oyun berabere bitti' : '');
     refreshHud();
     beginTurn();
   }
@@ -276,7 +280,7 @@
         actions: [{
           label: 'DEVAM', primary: true, onClick: () => {
             app.roundIndex++;
-            app.redraws = 0;
+            app.lastDraw = false;
             startRound(false);
           }
         }]
@@ -298,20 +302,21 @@
       }
     }
 
-    app.redraws++;
+    app.draws++;
     Sfx.play('draw');
-    const giveUp = app.redraws > C.MAX_REDRAWS;
     setTimeout(() => {
       UI.overlay({
-        title: 'KILITLENDI',
-        sub: 'Iki taraf da artik ' + connLabel(S.connect) + ' yapamiyor. ' +
-             'Bu oyun yeni bir tabla ile bastan oynanir.',
+        title: 'BERABERLIK',
+        sub: 'Kimse ' + connLabel(S.connect) + ' yapamadi. Skor degismiyor, ' +
+             'bir oyun daha oynanir.',
         score: app.score,
         actions: [{
-          label: 'YENIDEN BASLA', primary: true, onClick: () => {
-            // cok kez kilitlendiyse ayni olcude inat etme, siradakine gec
-            if (giveUp) { app.roundIndex++; app.redraws = 0; }
-            startRound(!giveUp);
+          label: 'DEVAM', primary: true, onClick: () => {
+            // skor aynen kalir, siradaki tabla ve arena ile bir oyun daha
+            app.roundIndex++;
+            app.lastDraw = true;
+            app.lastWinner = 0;        // kaybeden yok -> baslayan taraf degisir
+            startRound(false);
           }
         }]
       });
@@ -484,7 +489,7 @@
     let token = null;
     try { token = sessionStorage.getItem('fourhit.token'); } catch (e) {}
     net.token = token;
-    net.connect();            // ad verilmezse sunucu rastgele bir tane atar
+    net.connect(S.name || undefined);   // ad bossa sunucu rastgele bir tane atar
     return net;
   }
 
@@ -495,7 +500,7 @@
     app.starter = m.starter;
     app.roundIndex = m.roundIndex;
     app.score = m.score || [0, 0];
-    app.redraws = m.redraws || 0;
+    app.draws = m.draws || 0;
     app.over = false;
     app.oppGone = false;
     if (m.roundIndex === 0 && (!m.score || (!m.score[0] && !m.score[1]))) app.recorded = false;
@@ -535,7 +540,7 @@
   }
 
   function onNetSync(m) {
-    onNetStart(Object.assign({}, m, { redraws: app.redraws }));
+    onNetStart(Object.assign({}, m, { draws: app.draws }));
     // hamleleri animasyonsuz uygula
     for (const col of (m.moves || [])) root.Engine.play(app.game, col);
     view.setGame(app.game);
@@ -593,11 +598,12 @@
         actions: []
       }), 1400);
     } else {
-      app.redraws = m.redraws || app.redraws + 1;
+      app.draws = m.draws || app.draws + 1;
       Sfx.play('draw');
       UI.overlay({
-        title: 'KILITLENDI',
-        sub: 'Kimse ' + connLabel(app.netConnect || 4) + ' yapamiyor. Oyun yeni bir tabla ile bastan basliyor…',
+        title: 'BERABERLIK',
+        sub: 'Kimse ' + connLabel(app.netConnect || 4) + ' yapamadi. Skor degismiyor, ' +
+             'bir oyun daha basliyor…',
         score: app.score,
         actions: []
       });
@@ -622,6 +628,19 @@
         { label: 'ANA MENU', ghost: true, onClick: goHome }
       ]
     });
+  }
+
+  /* ---------------------------------------------------------------- oyuncu adi */
+
+  function cleanName(v) { return (v || '').toString().trim().replace(/\s+/g, ' ').slice(0, 16); }
+
+  function setName(v) {
+    const n = cleanName(v);
+    if (n.length < 2) return false;
+    S.name = n;
+    C.save(S);
+    if (app.net) app.net.send({ t: 'hello', name: S.name, token: app.net.token });
+    return true;
   }
 
   /* ---------------------------------------------------------------- gecmis */
@@ -771,12 +790,15 @@
     $('#menu-mode').textContent =
       'Ilk ' + C.WINS_TO_WIN + ' galibiyet kazanir. ' + connLabel(S.connect) +
       ' dizilim, tablalar ' + R.map(r => r.rows + 'x' + r.cols).join(' / ') +
-      '. Kilitlenirse ' + (S.lock === 'longest' ? 'en uzun dizi kazanir.' : 'oyun bastan baslar.');
+      '. Kilitlenirse ' + (S.lock === 'longest'
+        ? 'en uzun dizi kazanir.' : 'beraberlik yazilir, bir oyun daha oynanir.');
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
     settingsDemo().setNeed(S.connect);
     settingsDemo().setColor(C.colorById(S.color));
     UI.renderSwatches('#swatches', C.PIECE_COLORS, S.color, 'color');
-    UI.renderVersus('#versus', C.colorById(S.color), C.opponentOf(S.color));
+    UI.renderMyColor('#versus', C.colorById(S.color), ' — senin rengin');
+    const ni = $('#settings-name');
+    if (ni && document.activeElement !== ni) ni.value = S.name || '';
   }
 
   function applySetting(key, value) {
@@ -875,6 +897,18 @@
         if (app.mode && app.mode !== 'online') return startMatch(app.mode, app.level);
         return;
       case 'sound': return applySetting('muted', S.muted ? '0' : '1');
+      case 'saveName': {
+        const v = $('#name-input').value;
+        if (!setName(v)) { $('#name-warn').hidden = false; return; }
+        $('#name-warn').hidden = true;
+        renderSettings();
+        return UI.show('menu');
+      }
+      case 'renameMe': {
+        if (!setName($('#settings-name').value)) return UI.toast('En az 2 harf yaz', 1800);
+        renderSettings();
+        return UI.toast('Adin kaydedildi', 1600);
+      }
       case 'demoNext': return settingsDemo().next();
       case 'clearHistory':
         root.History.clear();
@@ -925,7 +959,13 @@
   applyArena(C.LOBBY);
   applyColors(S.color);
   renderSettings();
-  UI.show('menu');
+  if (!S.name) {
+    const inp = $('#name-input');
+    if (inp) setTimeout(() => inp.focus(), 150);
+    UI.show('name');
+  } else {
+    UI.show('menu');
+  }
 
   /* Sekme yenilendiyse ve elimizde bir oturum anahtari varsa hemen baglan:
    * sunucu hala bir odada tutuyorsa 'sync' gelir ve oyuna geri donulur. */

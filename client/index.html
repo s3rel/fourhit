@@ -14,6 +14,21 @@
 
 <div id="app">
 
+  <!-- ====================== ILK ACILIS: AD ====================== -->
+  <section class="screen" id="screen-name">
+    <div class="stack">
+      <h1 class="logo">FOUR<span>HIT</span></h1>
+      <h2 class="title">ADIN NE?</h2>
+      <p class="hint">Rakiplerin seni bu adla gorur. Bir kez sorulur, sonra kaydedilir.</p>
+      <input class="name-input" id="name-input" maxlength="16" placeholder="Adin"
+             autocomplete="nickname" spellcheck="false">
+      <p class="name-warn" id="name-warn" hidden>En az 2 harf yaz.</p>
+      <div class="menu">
+        <button class="btn btn-primary" data-action="saveName">DEVAM</button>
+      </div>
+    </div>
+  </section>
+
   <!-- ====================== ANA MENU ====================== -->
   <section class="screen is-active" id="screen-menu">
     <div class="stack">
@@ -51,6 +66,15 @@
       <h2 class="title">AYARLAR</h2>
 
       <div class="setting">
+        <h3 class="setting-q">Adin</h3>
+        <div class="join-row">
+          <input class="name-input small" id="settings-name" maxlength="16" placeholder="Adin"
+                 autocomplete="nickname" spellcheck="false">
+          <button class="btn btn-small" data-action="renameMe">KAYDET</button>
+        </div>
+      </div>
+
+      <div class="setting">
         <h3 class="setting-q">Kac tas yan yana gelsin?</h3>
         <div class="seg" id="seg-connect">
           <button class="seg-btn" data-set="connect" data-value="4">4'LU</button>
@@ -81,9 +105,9 @@
 
       <div class="setting">
         <h3 class="setting-q">Tabla kilitlenirse ne olsun?</h3>
-        <p class="setting-note">Iki taraf da hedefe ulasamaz hale geldiginde.</p>
+        <p class="setting-note">Iki taraf da hedefe ulasamaz hale geldiginde. Beraberlikte skor degismez, bir oyun daha oynanir.</p>
         <div class="seg" id="seg-lock">
-          <button class="seg-btn" data-set="lock" data-value="replay">TUR BASTAN</button>
+          <button class="seg-btn" data-set="lock" data-value="replay">BERABERLIK</button>
           <button class="seg-btn" data-set="lock" data-value="longest">EN UZUN DIZI</button>
         </div>
       </div>

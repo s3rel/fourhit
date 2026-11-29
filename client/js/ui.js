@@ -141,6 +141,22 @@
       }
     },
 
+    /* Yalnizca oyuncunun kendi rengini gosterir (rakip oyun baslarken belli olur). */
+    renderMyColor(sel, color, note) {
+      const v = typeof sel === 'string' ? $(sel) : sel;
+      if (!v || !color) return;
+      v.textContent = '';
+      const chip = document.createElement('span');
+      chip.className = 'chip';
+      chip.style.background = color.main;
+      v.appendChild(chip);
+      const b = document.createElement('b');
+      b.textContent = color.name;
+      b.style.color = color.main;
+      v.appendChild(b);
+      if (note) v.appendChild(document.createTextNode(note));
+    },
+
     /* "X sen - Y rakip" satiri. */
     renderVersus(sel, mine, theirs, leftLabel, rightLabel) {
       const v = typeof sel === 'string' ? $(sel) : sel;

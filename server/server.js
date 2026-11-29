@@ -88,7 +88,7 @@ function createRoom(owner, isPublic, opts) {
     code, isPublic: !!isPublic, players: [owner],
     connect: o.connect === 6 ? 6 : 4,
     lock: o.lock === 'longest' ? 'longest' : 'replay',
-    roundIndex: 0, score: [0, 0], redraws: 0,
+    roundIndex: 0, score: [0, 0], draws: 0,
     game: null, spec: null, starter: 1,
     turnTimer: null, turnEndsAt: 0, breakTimer: null,
     lastShapeId: null, over: false
@@ -165,7 +165,7 @@ function startRound(room, keepStarter) {
       starter: room.starter,
       turnMs: TURN_MS,
       score: room.score,
-      redraws: room.redraws,
+      draws: room.draws,
       connect: room.connect,
       lock: room.lock,
       colors: seatColors(room),
@@ -253,12 +253,14 @@ function applyMove(room, seat, col, byTimeout) {
         return;
       }
     }
-    room.redraws++;
-    broadcast(room, { t: 'roundEnd', result: 'dead', winner: 0, score: room.score, redraws: room.redraws });
-    const giveUp = room.redraws > CONFIG.MAX_REDRAWS;
+    // Beraberlik: skor DEGISMEZ, siradaki tabla ve arena ile bir oyun daha
+    // oynanir. Yine 3 galibiyete ulasan maci alir.
+    room.draws++;
+    broadcast(room, { t: 'roundEnd', result: 'dead', winner: 0, score: room.score, draws: room.draws });
+    room.lastWinner = 0;          // kaybeden yok -> baslayan taraf degisir
+    room.roundIndex++;
     room.breakTimer = setTimeout(() => {
-      if (giveUp) { room.roundIndex++; room.redraws = 0; }
-      startRound(room, !giveUp);
+      startRound(room);
     }, ROUND_BREAK_MS);
   }
 }
@@ -519,7 +521,7 @@ wss.on('connection', (ws, req) => {
         else if (opp) send(opp, { t: 'rematchOffer' });
         if (opp && opp.wantsRematch) {
           room.players.forEach(x => { x.wantsRematch = false; });
-          room.roundIndex = 0; room.score = [0, 0]; room.redraws = 0;
+          room.roundIndex = 0; room.score = [0, 0]; room.draws = 0;
           room.over = false; room.lastWinner = 0;
           broadcast(room, { t: 'rematchStart' });
           setTimeout(() => startRound(room), 700);

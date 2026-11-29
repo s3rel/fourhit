@@ -54,6 +54,7 @@
   /* Degistirilebilir ayarlar (menudeki AYARLAR ekrani). */
   const DEFAULTS = {
     connect: 4,          // 4 (varsayilan) veya 6
+    name: '',            // oyuncu adi (ilk aciliste bir kez sorulur)
     color: 'altin',      // 1. oyuncunun tas rengi (PIECE_COLORS id'si)
     color2: 'mor',       // 2. oyuncunun rengi (yalnizca iki kisilik modda)
     // Kilitlenince (kimse hedef dizilimi yapamaz hale gelince) ne olsun:
@@ -91,6 +92,7 @@
     } catch (e) { /* localStorage kapali olabilir */ }
     if (s.connect !== 6) s.connect = 4;
     if (s.lock !== 'longest') s.lock = 'replay';
+    s.name = (s.name || '').toString().trim().slice(0, 16);
     if (!PIECE_COLORS.some(c => c.id === s.color)) s.color = DEFAULTS.color;
     if (!PIECE_COLORS.some(c => c.id === s.color2)) s.color2 = DEFAULTS.color2;
     return s;
@@ -111,7 +113,6 @@
     TURN_SECONDS: 10,         // hamle basina sure
     DROP_MS: 420,             // tas dusme animasyonu suresi
     RECONNECT_GRACE_MS: 15000,
-    MAX_REDRAWS: 5,           // bu kadar kilitlenmeden sonra siradaki tablaya gecilir
     WS_PATH: '/ws',
 
     /* Hizli eslesme: bu sure icinde gercek rakip bulunamazsa sunucu en zor

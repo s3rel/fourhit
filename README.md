@@ -102,8 +102,17 @@ Beraberlik istenmiyor, bu yuzden uc katmanli bir onlem var:
    kalmadigi anda &mdash; tabla dolmayi beklemeden &mdash; tur kilitlenmis sayilir.
 
 3. **Kilitlenme karari** (ayardan secilir):
-   - `TUR BASTAN` (4'lu varsayilani): skor degismez, tur yeni bir tabla ile
-     sifirdan oynanir.
+   - `BERABERLIK` (4'lu varsayilani): ekranda **BERABERLIK** yazar, **skor
+     degismez** ve siradaki tabla/arena ile **bir oyun daha** oynanir. Yani
+     mac bir oyun uzar, kazanma kosulu degismez: yine 3 galibiyete ulasan alir.
+
+     ```
+     2-1 iken tabla kilitlendi
+       -> BERABERLIK            skor 2-1 kaldi
+       -> OYUN 4 basliyor       yeni tabla, yeni arena, skor hala 2-1
+     ```
+
+     Ayni kural **online'da** da gecerlidir; orada yeni oyunu sunucu baslatir.
    - `EN UZUN DIZI`: turu, tabladaki **en uzun kesintisiz diziyi** kuran alir;
      esitse ayni uzunluktan kac tane oldugune bakilir. Olculen 4000 rastgele
      macta kilitlenen 20 turun **18'i** boylece karara baglandi, yalnizca 2'si
@@ -121,14 +130,21 @@ Ilk tur rastgele, sonraki turlarda **onceki turu kaybeden** baslar.
 
 ## 2. Ayarlar
 
+### Oyuncu adi
+
+Oyun ilk acildiginda ad sorulur ve cihazda saklanir; bir daha sorulmaz.
+Rakipler seni bu adla gorur, HUD'da ve mac gecmisinde bu ad kullanilir.
+Ayarlardan degistirilebilir. Ad girilmemisse sunucu rastgele bir tane atar.
+
 Ana menu &rarr; **AYARLAR**. Secimler tarayicida saklanir.
 
 | Ayar | Secenekler |
 |------|-----------|
+| Adin | ilk aciliste bir kez sorulur, sonra buradan degistirilebilir |
 | Kac tas yan yana gelsin | **4'LU** (varsayilan) / 6'LI |
 | Tas rengin | ALTIN / OKYANUS / MERCAN / YOSUN / MOR / GUMUS |
 | (iki kisilik) her oyuncu kendi rengini secer | maç oncesi renk ekrani |
-| Tabla kilitlenirse | **TUR BASTAN** / EN UZUN DIZI |
+| Tabla kilitlenirse | **BERABERLIK** / EN UZUN DIZI |
 | Ses | ACIK / KAPALI |
 
 ### Tas rengi
@@ -155,6 +171,9 @@ LAVANTA) 45 derece arayla duruyordu ama ayirt edilemiyordu. Yeni kurallar:
 
 Tabla plakalari her zaman taslardan koyu tutulur, boylece tas hangi arenada
 olursa olsun zeminden ayrilir.
+
+Ayarlardaki secim oyuncunun **kendi** rengidir; rakibin rengi orada
+gosterilmez, cunku mac baslarken belli olur.
 
 **Iki kisilik modda** mac oncesi bir renk ekrani acilir ve her oyuncu kendi
 rengini secer. Bir rengi secen oyuncu onu **alir**: obur oyuncunun izgarasinda
