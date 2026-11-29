@@ -186,9 +186,10 @@
    * Telefonda uc sutunlu klasik agac okunmuyor (sekiz ad yan yana sigmiyor),
    * bu yuzden turlar ALT ALTA dizilir. Her mac iki satirdir; kazanan
    * isaretlenir, oyuncunun kendi satiri vurgulanir. */
-  function bracket(v) {
-    const box = $('#bracket');
+  function bracket(v, target, opts) {
+    const box = target || $('#bracket');
     if (!box) return;
+    const o = opts || {};
     box.hidden = false;
     box.textContent = '';
 
@@ -205,7 +206,7 @@
       t.appendChild(el('span', 'bs-wins', 'ilk ' + st.wins + ' galibiyet'));
       sec.appendChild(t);
 
-      ms.forEach((m) => {
+      ms.forEach((m, mi) => {
         const pair = el('div', 'bracket-match' + (m.live ? ' live' : '') + (m.done ? ' done' : ''));
         for (const side of ['a', 'b']) {
           const idx = m[side];
@@ -221,6 +222,17 @@
             m.done ? String(m.score[side === 'a' ? 0 : 1]) : (m.live ? '•' : ''));
           row.appendChild(sc);
           pair.appendChild(row);
+        }
+        // Oyuncu turunu gectiyse siradaki rakibini belirleyecek mac hala
+        // oynaniyor olabilir. O maci CANLI izleyebilsin: beklemek zorunda
+        // kalmak yerine izlemek, bekleme suresini oyunun parcasi yapar.
+        // Kendi macin icin izleme dugmesi gosterilmez: zaten oynuyorsun.
+        const benimMacim = m.a === v.you || m.b === v.you;
+        if (m.live && o.onWatch && !benimMacim) {
+          const w = el('button', 'bs-watch', 'CANLI IZLE');
+          w.type = 'button';
+          w.addEventListener('click', () => o.onWatch(si, mi));
+          pair.appendChild(w);
         }
         sec.appendChild(pair);
       });
@@ -242,6 +254,17 @@
     }
   }
 
+  /* Tur arasi durum satiri: "turunu gectin, rakibini bekliyorsun" gibi.
+   * tone: 'on' (iyi) | 'off' (notr/bekleme) */
+  function tourneyStatus(text, tone) {
+    const el2 = $('#tourney-status');
+    if (!el2) return;
+    if (!text) { el2.hidden = true; el2.textContent = ''; return; }
+    el2.className = 'tour-status ' + (tone || 'off');
+    el2.textContent = text;
+    el2.hidden = false;
+  }
+
   function hideBracket() {
     const b = $('#bracket');
     if (b) { b.hidden = true; b.textContent = ''; }
@@ -252,7 +275,7 @@
     $('#tourney-menu').hidden = mode !== 'menu';
     $('#tourney-waiting').hidden = mode !== 'waiting';
     $('#tourney-today').hidden = mode === 'bracket';
-    if (mode !== 'bracket') hideBracket();
+    if (mode !== 'bracket') { hideBracket(); tourneyStatus(''); }
   }
 
   /* ------------------------------------------------------------- tepkiler */
@@ -354,7 +377,7 @@
   root.Screens = {
     menuChip, menuTourney,
     career, collection,
-    today, bracket, hideBracket, tourneyMode, sureMetni,
+    today, bracket, hideBracket, tourneyMode, tourneyStatus, sureMetni,
     buildReactKit, showReact, clearReacts, reactKitOpen,
     cupWin, levelUp
   };

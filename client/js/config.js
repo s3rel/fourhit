@@ -202,7 +202,8 @@
         hole: '#04161c', accent: '#35d6e8'
       },
       {
-        id: 'ocak', name: 'OCAK',
+        // 'OCAK' adi Ocak AYI ile karistiriliyordu; arena bir yerdir, ay degil
+        id: 'lav', name: 'LAV',
         bgDeep: '#150802', bgMid: '#35150a', glowA: '#8a3209', glowB: '#4a1a09',
         face: '#8c3a0c', dark: '#471a04', light: '#bf5c18', rim: '#2a1004',
         hole: '#190802', accent: '#ff9545'

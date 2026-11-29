@@ -1078,3 +1078,34 @@ body.is-gold .board-name {
   .stat b { font-size: 17px; }
   .stat span { font-size: 9px; }
 }
+
+/* ---------------- turnuva: bekleme ve canli izleme ---------------- */
+
+.tour-status {
+  margin: 0; width: 100%;
+  padding: 11px 13px; border-radius: 12px;
+  border: 1px solid var(--line); background: rgba(10, 14, 32, .55);
+  font-size: 12.5px; line-height: 1.5; color: var(--muted); text-align: left;
+}
+.tour-status.on { border-color: rgba(255, 201, 60, .35); color: #ffd766; }
+
+/* Tablodaki canli macin altinda duran izleme dugmesi. */
+.bs-watch {
+  display: block; width: 100%;
+  padding: 7px 9px; border: 0; cursor: pointer;
+  background: rgba(122, 162, 255, .18);
+  color: #a9c3ff; font: inherit; font-size: 10.5px; font-weight: 800;
+  letter-spacing: 1.4px; text-align: center;
+}
+.bs-watch:hover { background: rgba(122, 162, 255, .30); color: #fff; }
+.bs-watch:active { transform: translateY(1px); }
+
+/* Izlerken oyun ekranindaki "TABLOYA DON" dugmesi. */
+.btn-watchstop {
+  padding: 9px 14px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--accent); background: rgba(122, 162, 255, .16);
+  color: var(--ink); font: inherit; font-size: 11px; font-weight: 800;
+  letter-spacing: 1.2px; white-space: nowrap;
+}
+.btn-watchstop:hover { background: rgba(122, 162, 255, .28); }
+.btn-watchstop:active { transform: translateY(2px); }

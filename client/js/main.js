@@ -34,6 +34,7 @@
     worker: null,
     net: null,
     oppGone: false,
+    watching: false,   // baskasinin macini canli izliyor muyuz
     tour: null,        // { bracket, active } - acik turnuva tablosu
     tourStage: null    // { stage, name, wins } - oynanan turnuva maci
   };
@@ -87,8 +88,13 @@
   }
 
   /* Tek kisilik mod bir SERIDIR: "3'e gelen kazanir" yoktur, oyunlar pes pese
-   * gider. Bu yuzden HUD'da yildiz degil sayac gosterilir. */
-  function scoreTarget() { return app.mode === 'cpu' ? 0 : C.WINS_TO_WIN; }
+   * gider. Bu yuzden HUD'da yildiz degil sayac gosterilir.
+   *
+   * Diger modlarda esik SUNUCUDAN gelir: normal mac 3 galibiyet, turnuvada
+   * ceyrek ve yari 2, final 3. Sabit 3 yazmak turnuvada yanlis sayida yildiz
+   * gosteriyordu. */
+  function winsNeeded() { return app.winsToWin || C.WINS_TO_WIN; }
+  function scoreTarget() { return app.mode === 'cpu' ? 0 : winsNeeded(); }
 
   function refreshHud() {
     const g = app.game;
@@ -100,6 +106,8 @@
       UI.banner(g.turn === app.youSeat ? 'SIRA SENDE' : 'CPU DUSUNUYOR…');
     } else if (app.mode === 'local') {
       UI.banner('SIRA: ' + seatName(g.turn));
+    } else if (app.watching) {
+      UI.banner('IZLIYORSUN — ' + seatName(g.turn) + ' oynuyor');
     } else {
       UI.banner(g.turn === app.youSeat ? 'SIRA SENDE' : 'RAKIP OYNUYOR…');
     }
@@ -158,6 +166,7 @@
     app.lastShapeId = null;
     app.recorded = false;
     app.lossStreak = 0;
+    app.winsToWin = C.WINS_TO_WIN;
     const me = (S.name || 'SEN').toUpperCase();
     app.names = mode === 'cpu'
       ? [me, 'CPU ' + C.LEVELS[app.level].label]
@@ -169,7 +178,8 @@
     else applyColors(S.color);
     $('#restart-btn').hidden = false;
     app.tourStage = null;
-    syncReactButton();
+    app.watching = false;
+    syncWatchButtons();
     root.Screens.clearReacts();
     bg.setMode('game');
     UI.show('game');
@@ -511,7 +521,7 @@
       UI.onlineMode('menu');
     });
 
-    net.on('start', (m) => onNetStart(m));
+    net.on('start', (m) => (m.watch ? onNetWatch(m) : onNetStart(m)));
     net.on('sync', (m) => onNetSync(m));
     net.on('move', (m) => onNetMove(m));
     net.on('roundEnd', (m) => onNetRoundEnd(m));
@@ -571,6 +581,29 @@
       Sfx.play('join');
       award(root.Profile.XP.turnuvaKatil, 'turnuvaya katilim');
       UI.toast(m.bracket.cupName + ' turnuvasi — 8 kisi, tek eleme', 3200, 'ok');
+    });
+
+    net.on('watchEnd', (m) => {
+      if (!app.watching) {
+        if (m && m.reason === 'macinSuruyor') {
+          UI.toast('Once kendi macini bitir — sonra diger maclari izleyebilirsin.',
+                   3000, 'warn');
+        }
+        return;
+      }
+      app.watching = false;      // sunucu zaten birakti, tekrar gondermeyelim
+      stopTimer();
+      app.game = null;
+      view.setGame(null);
+      app.mode = null;
+      bg.setMode('menu');
+      applyArena(C.LOBBY);
+      UI.overlay(null);
+      UI.status('');
+      syncWatchButtons();
+      UI.show('tourney');
+      renderTourney();
+      UI.toast('Izledigin mac bitti', 2200, 'info');
     });
 
     net.on('tourBracket', (m) => {
@@ -643,12 +676,17 @@
 
   function onNetStart(m) {
     stopQueueTicker();
+    app.watching = false;       // kendi macimiz; izleme modundan cikariz
     app.mode = 'online';
     app.youSeat = m.you;
     app.starter = m.starter;
     app.roundIndex = m.roundIndex;
     app.score = m.score || [0, 0];
     app.draws = m.draws || 0;
+    app.winsToWin = m.winsToWin || C.WINS_TO_WIN;
+    // Turnuva turu: 'matched' mesajini kacirmis olabiliriz (sayfa yenilendi),
+    // bu yuzden esas kaynak start/sync icindeki alan.
+    if (m.tour !== undefined) app.tourStage = m.tour || null;
     app.over = false;
     app.oppGone = false;
     if (m.roundIndex === 0 && (!m.score || (!m.score[0] && !m.score[1]))) app.recorded = false;
@@ -690,6 +728,52 @@
       (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' +
         app.spec.cols + 'x' + app.spec.rows);
     maybeShowHowto(app.spec.need);
+  }
+
+  /* Baskasinin macini canli izleme.
+   *
+   * Sunucu 'start' mesajini you:0 ve watch:true ile gonderir. Koltukta
+   * olmadigimiz icin isHumanTurn() zaten false doner; yine de tahtayi
+   * kapatip tepki/yeniden dugmelerini gizliyoruz. */
+  function onNetWatch(m) {
+    onNetStart(Object.assign({}, m, { you: 0 }));
+    app.watching = true;        // onNetStart bayragi temizler, sonra kuruyoruz
+    for (const col of (m.moves || [])) root.Engine.play(app.game, col);
+    view.setGame(app.game);
+    view.setEnabled(false);
+    if (m.winner) { view.setWinLine(m.line); stopTimer(); }
+    else startTimer(m.msLeft || m.turnMs);
+    syncWatchButtons();
+    refreshHud();
+    UI.status('Rakibini belirleyecek mac');
+    UI.toast('Canli izliyorsun — ' + (m.names || []).join(' vs '), 2800, 'info');
+  }
+
+  function stopWatching(sessiz) {
+    if (!app.watching) return;
+    app.watching = false;
+    if (app.net) app.net.send({ t: 'tourUnwatch' });
+    stopTimer();
+    app.game = null;
+    view.setGame(null);
+    app.mode = null;
+    bg.setMode('menu');
+    applyArena(C.LOBBY);
+    UI.overlay(null);
+    UI.status('');
+    syncWatchButtons();
+    UI.show('tourney');
+    renderTourney();
+    if (!sessiz) UI.toast('Tabloya donuldu', 1600, 'info');
+  }
+
+  /* Izlerken oynama dugmeleri gizlenir, "TABLOYA DON" gorunur. */
+  function syncWatchButtons() {
+    const w = $('#watch-stop');
+    if (w) w.hidden = !app.watching;
+    const r = $('#restart-btn');
+    if (r && app.watching) r.hidden = true;
+    syncReactButton();
   }
 
   function onNetSync(m) {
@@ -744,8 +828,8 @@
       const sub = m.result === 'longest'
         ? lockReason(m.runs[0], m.runs[1],
                      (m.counts || [0, 0])[0], (m.counts || [0, 0])[1])
-        : (C.isDecider(app.score)
-            ? '2-2. Siradaki oyun GOLD TUR — kazanani belirler.'
+        : (C.isDecider(app.score, winsNeeded())
+            ? app.score.join('-') + '. Siradaki oyun GOLD TUR — kazanani belirler.'
             : 'Siradaki oyun hazirlaniyor…');
       setTimeout(() => UI.overlay({
         title: youWon ? 'OYUNU SEN ALDIN' : 'OYUNU RAKIP ALDI',
@@ -768,6 +852,15 @@
   }
 
   function onNetMatchEnd(m) {
+    // Izleyiciysek bu bizim macimiz degil: sunucudan 'watchEnd' gelecek,
+    // skor ve rovans ekrani acmanin anlami yok.
+    if (app.watching) {
+      stopTimer();
+      view.setEnabled(false);
+      const kz = (m.names || [])[(m.winner || 1) - 1];
+      UI.status(m.winner ? ('Maci ' + (seatName(m.winner) || kz) + ' aldi') : 'Berabere');
+      return;
+    }
     app.over = true;
     app.score = m.score || app.score;
     recordMatch(app.score, m.forfeit);
@@ -786,11 +879,26 @@
         root.Profile.recordStage((C.TOURNEY.STAGES[st.stage] || {}).id);
         award(stageXp(st.stage), stageName(st.stage) + ' kazandin');
       }
+      // Kazandiysak TABLOYA doneriz: siradaki rakibi belirleyecek maclar
+      // hala oynaniyor olabilir, orada bekler (istersek canli izleriz).
+      if (youWon) {
+        setTimeout(() => {
+          if (app.watching || !app.tour) return;
+          UI.overlay(null);
+          app.mode = null;
+          app.game = null;
+          view.setGame(null);
+          bg.setMode('menu');
+          applyArena(C.LOBBY);
+          UI.show('tourney');
+          renderTourney();
+        }, 2400);
+      }
       return UI.overlay({
         title: youWon ? stageName(st.stage) + ' SENIN' : 'ELENDIN',
         tone: youWon ? 'win' : 'lose',
         sub: youWon
-          ? 'Siradaki tur hazirlaniyor — tablo guncelleniyor…'
+          ? 'Tabloya donuluyor — rakibini belirleyecek maci izleyebilirsin.'
           : 'Tablo oynanmaya devam ediyor.',
         score: m.score || app.score,
         actions: []
@@ -802,7 +910,7 @@
     UI.overlay({
       title: !m.winner ? 'BERABERE' : (youWon ? 'MACI KAZANDIN' : 'MACI KAYBETTIN'),
       tone: !m.winner ? '' : (youWon ? 'win' : 'lose'),
-      sub: m.forfeit ? 'Rakip oyundan ayrildi.' : 'Ilk ' + C.WINS_TO_WIN + ' galibiyete ulasan kazandi.',
+      sub: m.forfeit ? 'Rakip oyundan ayrildi.' : 'Ilk ' + winsNeeded() + ' galibiyete ulasan kazandi.',
       score: m.score || app.score,
       actions: [
         {
@@ -1091,12 +1199,69 @@
   function renderTourney() {
     const s = refreshCareerChip();
     root.Screens.today(s);
-    if (app.tour && app.tour.bracket) {
-      root.Screens.tourneyMode('bracket');
-      root.Screens.bracket(app.tour.bracket);
-    } else {
-      root.Screens.tourneyMode('menu');
+    if (!app.tour || !app.tour.bracket) { root.Screens.tourneyMode('menu'); return; }
+
+    const v = app.tour.bracket;
+    root.Screens.tourneyMode('bracket');
+    root.Screens.bracket(v, null, {
+      // Izleme dugmesi YALNIZCA bekleyen oyuncuya gosterilir. Kendi maci
+      // surerken izlemeye gecen oyuncu kendi sayacini kaybeder.
+      onWatch: bekliyorMu(v) ? (stage, i) => {
+        if (!app.net) return;
+        app.net.send({ t: 'tourWatch', stage, i });
+        UI.toast('Mac aciliyor…', 1600, 'info');
+      } : null
+    });
+    root.Screens.tourneyStatus(tourStatusText(v), v.done ? 'on' : 'off');
+  }
+
+  /* Oyuncu su an bos mu? (bu turdaki kendi maci bitmis ya da hic yok)
+   * Bostaysa baska maclari izleyebilir. */
+  function bekliyorMu(v) {
+    if (v.done) return false;
+    const me = v.you;
+    if (me < 0) return false;
+    const ms = v.rounds[v.stage] || [];
+    const mine = ms.find(m => m.a === me || m.b === me);
+    return !mine || mine.done;
+  }
+
+  /* Tablonun o anki halini tek cumlede anlatir. Asil isi, kendi macini
+   * bitirmis oyuncuya NE BEKLEDIGINI soylemek. */
+  function tourStatusText(v) {
+    if (v.done) {
+      return v.champion >= 0 && v.entrants[v.champion] && v.entrants[v.champion].you
+        ? 'Turnuvayi kazandin — kupa koleksiyonunda.'
+        : 'Turnuva bitti. Sampiyon: ' + (v.champion >= 0 ? v.entrants[v.champion].name : '—');
     }
+    const me = v.you;
+    if (me < 0) return '';
+
+    // elendim mi?
+    for (let st = 0; st <= v.stage; st++) {
+      const ms = v.rounds[st] || [];
+      for (const m of ms) {
+        if ((m.a === me || m.b === me) && m.done && m.winner !== me) {
+          return 'Elendin. Tablo oynanmaya devam ediyor — canli maclari izleyebilirsin.';
+        }
+      }
+    }
+
+    const ms = v.rounds[v.stage] || [];
+    const mine = ms.findIndex(m => m.a === me || m.b === me);
+    if (mine < 0) return 'Siradaki tur hazirlaniyor…';
+
+    const m = ms[mine];
+    if (!m.done) {
+      return m.live ? 'Macin basladi.' : 'Macin hazirlaniyor…';
+    }
+    // kendi macimi kazandim: bu turdaki OBUR maclar rakibimi belirleyecek
+    const bekleyen = ms.filter(x => !x.done).length;
+    if (bekleyen > 0) {
+      return v.stages[v.stage].name + ' turunu gectin. Rakibin, devam eden ' +
+             bekleyen + ' macin sonucundan belli olacak — istersen canli izle.';
+    }
+    return 'Tur tamamlandi, siradaki eslesme aciliyor…';
   }
 
   /* Turnuvada her tur kendi puanini verir; finali kazanmak ayrica kupa. */
@@ -1153,7 +1318,8 @@
   /* Oyun ekraninda tepki dugmesi yalnizca ONLINE maclarda anlamlidir. */
   function syncReactButton() {
     const b = $('#react-btn');
-    if (b) b.hidden = app.mode !== 'online';
+    // izleyici tepki gonderemez: masada degil
+    if (b) b.hidden = app.mode !== 'online' || app.watching;
   }
 
   /* ---------------------------------------------------------------- girdi */
@@ -1170,6 +1336,8 @@
       // sonuclandirir ve tablo oyuncusuz devam eder.
       app.net.send({ t: app.tourStage ? 'tourLeave' : 'leave' });
     }
+    if (app.watching) { app.watching = false; if (app.net) app.net.send({ t: 'tourUnwatch' }); }
+    syncWatchButtons();
     if (app.tourStage) { app.tourStage = null; app.tour = null; }
     closeReactKit();
     root.Screens.clearReacts();
@@ -1266,6 +1434,7 @@
         return;
       case 'demoNext': return settingsDemo().next();
       case 'tourJoin': return tourJoin();
+      case 'watchStop': return stopWatching();
       case 'reactOpen': return openReactKit();
       case 'reactClose': return closeReactKit();
       case 'cupwinClose': {

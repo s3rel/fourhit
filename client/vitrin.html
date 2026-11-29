@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>FourHit — Vitrin</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f74e8'/%3E%3Ccircle cx='11' cy='11' r='5' fill='%23ffd42a'/%3E%3Ccircle cx='21' cy='21' r='5' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* Vitrin yalnizca bir GOSTERIM sayfasidir: oyunun parcasi degil, oyunun
+   icindeki gorsel sistemleri tek ekranda yan yana gormek icin var.
+   Oyunun kendi stillerini kullanir, yalnizca sayfa duzenini ekler. */
+html, body { overflow: auto; height: auto; }
+body { background: #070a18; }
+.v-wrap { max-width: 980px; margin: 0 auto; padding: 28px 16px 80px; }
+.v-top { text-align: center; margin-bottom: 34px; }
+.v-top h1 { font-size: clamp(26px, 7vw, 40px); margin: 0 0 6px; letter-spacing: 3px; }
+.v-top h1 span { color: var(--p1); }
+.v-top p { color: var(--muted); font-size: 13.5px; margin: 0 0 14px; line-height: 1.6; }
+.v-back {
+  display: inline-block; padding: 9px 16px; border-radius: 10px;
+  border: 1px solid var(--line); color: var(--ink); text-decoration: none;
+  font-size: 12px; font-weight: 800; letter-spacing: 1.2px;
+}
+.v-back:hover { border-color: var(--accent); }
+
+.v-sec { margin-top: 46px; }
+.v-sec > h2 {
+  font-size: 13px; letter-spacing: 2.6px; margin: 0 0 6px;
+  color: var(--accent); font-weight: 900;
+}
+.v-sec > p.v-note { color: var(--muted); font-size: 12.5px; line-height: 1.65; margin: 0 0 18px; max-width: 70ch; }
+
+/* kupa izgarasi vitrinde daha genis */
+.v-cups { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+.v-medals { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px; }
+.v-medal {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 14px 8px 11px; border: 1px solid var(--line); border-radius: 13px;
+  background: rgba(10, 14, 32, .45);
+}
+.v-medal img { width: 76px; height: 76px; display: block; }
+.v-medal b { font-size: 11px; letter-spacing: 1.1px; }
+.v-medal span { font-size: 10px; color: var(--muted); }
+
+.v-brackets { display: grid; grid-template-columns: repeat(auto-fit, minmax(286px, 1fr)); gap: 18px; align-items: start; }
+.v-bcol > h3 {
+  font-size: 11.5px; letter-spacing: 2px; margin: 0 0 4px; font-weight: 900;
+}
+.v-bcol > p { font-size: 11.5px; color: var(--muted); margin: 0 0 11px; line-height: 1.5; }
+.v-bcol .bracket { background: rgba(6, 9, 22, .5); padding: 12px; border-radius: 14px; border: 1px solid var(--line); }
+
+.v-kit { display: flex; flex-direction: column; gap: 10px; max-width: 460px; }
+.v-kit .react-row { grid-template-columns: repeat(6, 1fr); }
+.v-demo-bubbles { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.v-demo-bubbles .react { position: static; transform: none; animation: none; }
+</style>
+</head>
+<body>
+
+<div class="v-wrap">
+
+  <div class="v-top">
+    <h1>FOUR<span>HIT</span> VITRIN</h1>
+    <p>
+      Turnuva kupalari, derece madalyalari, eleme tablosu ve tepki kiti.
+      Hepsi oyunun kendi kodundan cizilir — bu sayfa yalnizca hepsini
+      bir arada gostermek icin var.
+    </p>
+    <a class="v-back" href="index.html">← OYUNA DON</a>
+  </div>
+
+  <!-- ====================== KUPALAR ====================== -->
+  <section class="v-sec">
+    <h2>30 TURNUVA KUPASI</h2>
+    <p class="v-note">
+      Ayin her gunu ayri bir kupa kazandirir. Siradaki ay ayni gunler ayni
+      kupayi verir, yani 12'sinde kaciran oyuncu o kupayi ancak gelecek ayin
+      12'sinde deneyebilir. Asagidaki ilk sira <strong>kazanilmis</strong>
+      hali, ikinci bolum <strong>kilitli</strong> (henuz kazanilmamis) halidir.
+      Ayni kupadan birden fazlasi varsa ustuste binmis cizilir ve altinda
+      <strong>x2</strong> yazar.
+    </p>
+    <div class="cup-grid v-cups" id="v-cups"></div>
+    <p class="credit" id="v-credit" style="margin-top:16px"></p>
+  </section>
+
+  <!-- ====================== KILITLI / COKLU ====================== -->
+  <section class="v-sec">
+    <h2>KILITLI VE COKLU HALLER</h2>
+    <p class="v-note">
+      Kazanilmamis kupa kursuni bir siluet olarak durur: oyuncu neyi
+      kacirdigini gormezse geri gelmek icin sebebi de olmaz.
+    </p>
+    <div class="cup-grid v-cups" id="v-cups-locked"></div>
+  </section>
+
+  <!-- ====================== MADALYALAR ====================== -->
+  <section class="v-sec">
+    <h2>8 DERECE MADALYASI</h2>
+    <p class="v-note">
+      Her mac seviye kazandirir; her 5 seviyede bir derece atlanir.
+      Derece oyuncunun kimligidir, kupa ise o gunun odulu.
+    </p>
+    <div class="v-medals" id="v-medals"></div>
+  </section>
+
+  <!-- ====================== TABLOLAR ====================== -->
+  <section class="v-sec">
+    <h2>ELEME TABLOSU — UC ORNEK</h2>
+    <p class="v-note">
+      Sekiz kisi, tek eleme. Ceyrek ve yari ilk 2 galibiyet, final ilk 3.
+      Oyuncunun kendi satiri vurgulanir; devam eden macin yaninda
+      <strong>CANLI IZLE</strong> dugmesi cikar, cunku kendi macini bitiren
+      oyuncu siradaki rakibini belirleyecek maci izleyebilsin diye.
+    </p>
+    <div class="v-brackets">
+      <div class="v-bcol">
+        <h3>1 — CEYREK FINAL</h3>
+        <p>Kendi macini kazandin. Rakibini belirleyecek mac hala oynaniyor.</p>
+        <div class="bracket" id="v-b1"></div>
+      </div>
+      <div class="v-bcol">
+        <h3>2 — YARI FINAL</h3>
+        <p>Yari final suruyor. Obur yari da canli.</p>
+        <div class="bracket" id="v-b2"></div>
+      </div>
+      <div class="v-bcol">
+        <h3>3 — FINAL</h3>
+        <p>Final bitti, kupa sahibini buldu.</p>
+        <div class="bracket" id="v-b3"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ====================== TEPKI KITI ====================== -->
+  <section class="v-sec">
+    <h2>TEPKI KITI — 6 EMOJI + 6 YAZILI</h2>
+    <p class="v-note">
+      Oyunda sohbet yok. Serbest metin moderasyon ister ve iki yabancinin
+      arasinda cogu zaman hakarete doner. Onun yerine kapali bir kit var;
+      tepki, gonderen oyuncunun <strong>adinin altinda</strong> balon olarak
+      belirir ve kisa surede soner.
+    </p>
+    <div class="v-kit">
+      <div class="react-row" id="v-emojis"></div>
+      <div class="react-row wrap" id="v-texts"></div>
+    </div>
+    <p class="v-note" style="margin-top:18px">Oyun ekraninda balon su sekilde gorunur:</p>
+    <div class="v-demo-bubbles" id="v-bubbles"></div>
+  </section>
+
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/icons.js"></script>
+<script src="js/cups.js"></script>
+<script src="js/profile.js"></script>
+<script src="js/reactions.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/screens.js"></script>
+<script src="js/vitrin.js"></script>
+</body>
+</html>

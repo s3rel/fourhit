@@ -148,6 +148,9 @@
         <p id="tourney-waiting-text">Tablo kuruluyor…</p>
       </div>
 
+      <!-- tur arasi durum: "rakibini bekliyorsun" gibi -->
+      <p class="tour-status" id="tourney-status" hidden></p>
+
       <!-- eleme tablosu -->
       <div class="bracket" id="bracket" hidden></div>
     </div>
@@ -330,6 +333,7 @@
       <button class="icon-btn" data-action="restart" id="restart-btn" title="Yeniden">&#8635;</button>
       <button class="icon-btn" data-action="howtoOpen" id="howto-btn" title="Kazanma kaliplari">?</button>
       <button class="icon-btn" data-action="reactOpen" id="react-btn" title="Tepki gonder" hidden>&#9786;</button>
+      <button class="btn-watchstop" data-action="watchStop" id="watch-stop" hidden>TABLOYA DON</button>
       <span class="status" id="status"></span>
     </footer>
 

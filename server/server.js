@@ -86,7 +86,13 @@ function send(p, obj) {
     try { p.ws.send(JSON.stringify(obj)); } catch (e) { /* yoksay */ }
   }
 }
-function broadcast(room, obj) { for (const p of room.players) send(p, obj); }
+function broadcast(room, obj) {
+  for (const p of room.players) send(p, obj);
+  for (const tok of room.watchers || []) {
+    const w = players.get(tok);
+    if (w) send(w, obj);
+  }
+}
 
 /* ---------------------------------------------------------------- odalar */
 
@@ -110,6 +116,10 @@ function createRoom(owner, isPublic, opts) {
     // Mac kac galibiyete biter? Normal maclarda 3; turnuvada tur tur degisir
     // (ceyrek/yari 2, final 3). Bot gucu de oda basina ayarlanir.
     winsToWin: o.winsToWin || CONFIG.WINS_TO_WIN,
+    // Turnuvada kendi macini bitiren oyuncu, siradaki rakibini belirleyecek
+    // maci CANLI izleyebilir. Izleyiciler odanin mesajlarini alir ama
+    // hicbirini gonderemez - hamle yalnizca koltuktaki iki oyuncudan gelir.
+    watchers: [],
     botOpts: o.botOpts || null,
     tour: o.tour || null          // { id, stage, matchIndex } - turnuva maci ise
   };
@@ -128,6 +138,14 @@ function closeRoom(room, reason) {
     clearTimeout(p.graceTimer);
     p.graceTimer = null;
   }
+  for (const tok of room.watchers || []) {
+    const w = players.get(tok);
+    if (w && w.watching === room.code) {
+      w.watching = null;
+      send(w, { t: 'watchEnd', reason: 'bitti' });
+    }
+  }
+  room.watchers = [];
   rooms.delete(room.code);
   log('oda kapandi', room.code, reason || '');
 }
@@ -191,11 +209,24 @@ function startRound(room, keepStarter) {
       colors: seatColors(room),
       gold: room.gold,
       winsToWin: room.winsToWin,
+      // Turnuva maciysa tur bilgisi burada da gider: oyuncu sayfayi
+      // yenilerse 'matched' mesajini kaciriyor ve HUD'daki tur etiketi
+      // kayboluyordu.
+      tour: room.tour ? {
+        stage: room.tour.stage,
+        name: Tour.stageInfo(room.tour.stage).name,
+        wins: room.winsToWin
+      } : null,
       names: room.players.map(x => x.name)
     });
   }
   // tepki frenleri oyun basina sifirlanir (bkz. client/js/reactions.js)
   for (const p of room.players) { p.reactAt = 0; p.reactCount = 0; }
+
+  for (const tok of room.watchers || []) {
+    const w = players.get(tok);
+    if (w) watchTo(w, room);
+  }
 
   armTurn(room);
   maybeBotMove(room);
@@ -307,6 +338,13 @@ function endMatch(room, forfeitWinner) {
                     forfeit: !!forfeitWinner, winsToWin: room.winsToWin });
   log('mac bitti', room.code, 'kazanan', winner, room.score.join('-'), forfeitWinner ? '(hukmen)' : '');
 
+  // izleyiciler: mac bitti, tabloya donsunler
+  for (const tok of room.watchers || []) {
+    const w = players.get(tok);
+    if (w) { w.watching = null; send(w, { t: 'watchEnd', reason: 'bitti' }); }
+  }
+  room.watchers = [];
+
   // turnuva maciysa tabloyu ilerlet
   if (room.tour) onTourMatchEnd(room, winner);
 
@@ -340,6 +378,11 @@ function syncTo(p, room) {
     colors: seatColors(room),
     gold: !!room.gold,
     winsToWin: room.winsToWin,
+    tour: room.tour ? {
+      stage: room.tour.stage,
+      name: Tour.stageInfo(room.tour.stage).name,
+      wins: room.winsToWin
+    } : null,
     names: room.players.map(x => x.name)
   });
 }
@@ -508,8 +551,10 @@ function startBotMatch(player) {
 /* Sira yapay rakipteyse hamlesini hazirlar. */
 function maybeBotMove(room) {
   if (!room || !room.hasBot || !room.game || room.game.winner) return;
-  const bot = room.players.find(p => p.isBot);
-  if (!bot || room.game.turn !== bot.seat) return;
+  // Odada IKI bot olabilir (izlenebilir kadro-kadro maci), bu yuzden
+  // "bir bot" degil, SIRASI GELEN bot aranir.
+  const bot = room.players.find(p => p.isBot && p.seat === room.game.turn);
+  if (!bot) return;
 
   const stamp = ++room.botSeq;
   const target = Bot.delayMs();
@@ -518,7 +563,7 @@ function maybeBotMove(room) {
                       !room.game || room.game.winner || room.game.turn !== bot.seat;
 
   Bot.think(Boards.encode(room.spec), room.game.moves.map(m => m.col),
-            room.starter, room.connect, room.botOpts, (res) => {
+            room.starter, room.connect, bot.opts || room.botOpts, (res) => {
     if (stale()) return;
     let col = res.col;
     if (col < 0 || Engine.landingRow(room.game, col) < 0) {
@@ -726,8 +771,79 @@ function openTourRoom(b, f) {
   return true;
 }
 
-/* Turu acar: insan maclari oynanir, kadro maclari kisa bir gecikmeyle
- * benzetilir (tablo canli doluyormus gibi gorunsun). */
+/* Bu mac IZLENEBILIR mi?
+ *
+ * Bir turda oyuncunun siradaki rakibi, KARDES macin (i ^ 1) kazanandir.
+ * Oyuncu kendi macini bitirip tabloya dondugunde beklemek zorunda kalmasin,
+ * o maci canli izleyebilsin istiyoruz - ama izlenecek bir mac olmasi icin
+ * macin GERCEKTEN oynanmasi gerekir.
+ *
+ * Bu yuzden yalnizca kardes mac gercek bir odada oynatilir; tablodaki diger
+ * kadro-kadro maclari eskisi gibi benzetilir. Tur basina en fazla BIR fazladan
+ * yapay zeka maci demek - sunucu yuku bununla sinirli kalir.
+ */
+function isWatchable(b, stage, i) {
+  if (stage >= b.rounds.length - 1) return false;      // finalden sonrasi yok
+  const sib = b.rounds[stage][i ^ 1];
+  if (!sib) return false;
+  for (const idx of [sib.a, sib.b]) {
+    const e = Tour.entrant(b, idx);
+    if (e && e.token && players.has(e.token)) return true;
+  }
+  return false;
+}
+
+/* Iki kadro oyuncusu arasindaki maci GERCEKTEN oynatir (izlenebilsin diye).
+ * Odada insan yoktur; iki taraf da sunucudaki arama ile oynar. Her bot kendi
+ * gucune gore oynar, boylece tablodaki guc farki sahaya yansir. */
+function openBotRoom(b, f) {
+  const stage = b.stage, info = Tour.stageInfo(stage);
+  const ea = Tour.entrant(b, f.m.a), eb = Tour.entrant(b, f.m.b);
+  if (!ea || !eb) return false;
+
+  const base = Tour.foeOpts(stage);
+  const mk = (ent, seat, color) => ({
+    id: uid(6), token: 'bot-' + uid(10), name: ent.name,
+    ws: null, room: null, seat, graceTimer: null, color,
+    isBot: true,
+    // guclu kadro oyuncusu daha derin arar, zayifi daha cok hata yapar
+    opts: {
+      depth: base.depth,
+      timeMs: base.timeMs,
+      randomness: Math.max(0, Math.min(0.30, (1 - ent.skill) * 0.22))
+    }
+  });
+
+  const a = mk(ea, 1, 'altin');
+  const code = freeCode();
+  const room = {
+    code, isPublic: false, players: [a],
+    connect: 4, lock: 'replay',
+    roundIndex: 0, score: [0, 0], draws: 0,
+    game: null, spec: null, starter: 1,
+    turnTimer: null, turnEndsAt: 0, breakTimer: null,
+    lastShapeId: null, over: false,
+    winsToWin: info.wins,
+    botOpts: base,
+    tour: { id: b.id, stage, i: f.i, seat1: f.m.a, seat2: f.m.b },
+    watchers: [],
+    hasBot: true, botSeq: 0
+  };
+  const bb = mk(eb, 2, CONFIG.opponentOf('altin').id);
+  room.players.push(bb);
+  a.room = code; bb.room = code;
+  rooms.set(code, room);
+
+  f.m.live = true;
+  f.m.room = code;
+  log('turnuva maci', b.id, info.short, ea.name, 'vs', eb.name, '[izlenebilir]');
+  setTimeout(() => { if (rooms.has(code)) startRound(room); }, 900);
+  return true;
+}
+
+/* Turu acar: insan maclari oynanir, oyuncunun siradaki rakibini belirleyecek
+ * kadro maci da GERCEKTEN oynanir (izlenebilsin diye); kalan kadro maclari
+ * kisa bir gecikmeyle benzetilir. */
 function startStage(b) {
   if (!brackets.has(b.id)) return;
   if (b.done) return finishTour(b);
@@ -743,6 +859,10 @@ function startStage(b) {
 
   const lo = CONFIG.TOURNEY.SIM_MS[0], hi = CONFIG.TOURNEY.SIM_MS[1];
   for (const f of Tour.botMatches(b, stage)) {
+    // Oyuncunun siradaki rakibini belirleyecek mac: gercekten oynanir ki
+    // oyuncu bos beklemek yerine izleyebilsin.
+    if (isWatchable(b, stage, f.i) && openBotRoom(b, f)) continue;
+
     setTimeout(() => {
       if (!brackets.has(b.id) || b.stage !== stage || f.m.done) return;
       const ea = Tour.entrant(b, f.m.a), eb = Tour.entrant(b, f.m.b);
@@ -847,6 +967,86 @@ function tourLeave(player) {
   }
 }
 
+/* ---------------------------------------------------------------- izleme
+ *
+ * Turnuvada kendi macini bitiren oyuncu bos beklemek zorunda degil: siradaki
+ * rakibini belirleyecek maci CANLI izleyebilir. Izleyici odanin butun
+ * mesajlarini alir ama hicbir sey gonderemez - 'move' yalnizca koltuktaki
+ * iki oyuncudan kabul edilir (applyMove zaten koltuk kontrolu yapar).
+ */
+
+/* Izleyiciye odanin o anki halini yollar. you:0 "koltukta degilsin" demektir;
+ * istemci bunu gorunce tahtayi salt okunur acar. */
+function watchTo(p, room) {
+  const g = room.game;
+  if (!g) return;
+  send(p, {
+    t: 'start',
+    watch: true,
+    you: 0,
+    roundIndex: room.roundIndex,
+    board: Boards.encode(room.spec),
+    boardName: room.spec.name,
+    starter: room.starter,
+    moves: g.moves.map(m => m.col),
+    turn: g.turn,
+    winner: g.winner,
+    line: g.winLine,
+    turnMs: TURN_MS,
+    msLeft: Math.max(0, room.turnEndsAt - Date.now()),
+    score: room.score,
+    draws: room.draws,
+    connect: room.connect,
+    lock: room.lock,
+    colors: seatColors(room),
+    gold: !!room.gold,
+    winsToWin: room.winsToWin,
+    tour: room.tour ? {
+      stage: room.tour.stage,
+      name: Tour.stageInfo(room.tour.stage).name,
+      wins: room.winsToWin
+    } : null,
+    names: room.players.map(x => x.name)
+  });
+}
+
+function stopWatching(player) {
+  const code = player && player.watching;
+  if (!code) return;
+  player.watching = null;
+  const r = rooms.get(code);
+  if (r) r.watchers = (r.watchers || []).filter(t => t !== player.token);
+}
+
+/* Oyuncu tablodaki canli bir maci izlemek istiyor. */
+function startWatching(player, stage, i) {
+  const b = player.tour && brackets.get(player.tour);
+  if (!b) return send(player, { t: 'watchEnd', reason: 'yok' });
+
+  const mt = b.rounds[stage] && b.rounds[stage][i];
+  if (!mt || mt.done || !mt.room) return send(player, { t: 'watchEnd', reason: 'bitti' });
+
+  // Kendi maci surerken izlemeye gecemez: oyun ekranindan cikinca kendi
+  // sayaci isler ve hukmen hamle yer. Izleme yalnizca BEKLEYEN oyuncu icin.
+  const own = player.room && rooms.get(player.room);
+  if (own && !own.over) return send(player, { t: 'watchEnd', reason: 'macinSuruyor' });
+
+  const r = rooms.get(mt.room);
+  if (!r || r.over) return send(player, { t: 'watchEnd', reason: 'bitti' });
+
+  // kendi macini "izleyemez": zaten oyuncusu
+  if (r.players.some(x => x.token === player.token)) return;
+
+  stopWatching(player);
+  r.watchers = r.watchers || [];
+  if (!r.watchers.includes(player.token)) r.watchers.push(player.token);
+  player.watching = r.code;
+  // Oda acildi ama ilk oyun henuz baslamadiysa (startRound kisa bir gecikmeyle
+  // calisir) tahtayi simdi gonderemeyiz; startRound izleyicilere kendisi yollar.
+  if (r.game) watchTo(player, r);
+  log('izliyor', player.name, '->', r.code, r.players.map(x => x.name).join(' vs '));
+}
+
 /* ---------------------------------------------------------------- baglanti */
 
 wss.on('connection', (ws, req) => {
@@ -881,6 +1081,8 @@ wss.on('connection', (ws, req) => {
           resumeTurn(room);
           syncTo(player, room);
           maybeBotMove(room);
+          const tb = player.tour && brackets.get(player.tour);
+          if (tb) send(player, { t: 'tourBracket', bracket: Tour.view(tb, player.token) });
           log('geri dondu', player.name, room.code);
         }
         return;
@@ -1008,6 +1210,7 @@ wss.on('connection', (ws, req) => {
       case 'leave': {
         queue = queue.filter(t => t !== player.token);
         clearWait(player);
+        stopWatching(player);
         if (player.tour) tourLeave(player);
         if (room) {
           const opp = opponentOf(room, player);
@@ -1020,6 +1223,14 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'react': handleReact(player, room, m.id); break;
+
+      case 'tourWatch': startWatching(player, Number(m.stage), Number(m.i)); break;
+
+      case 'tourUnwatch': {
+        stopWatching(player);
+        send(player, { t: 'watchEnd', reason: 'cikti' });
+        break;
+      }
 
       case 'tourJoin': tourJoin(player); break;
 
@@ -1043,6 +1254,7 @@ wss.on('connection', (ws, req) => {
     if (!player) return;
     queue = queue.filter(t => t !== player.token);
     clearWait(player);
+    stopWatching(player);
     const room = player.room && rooms.get(player.room);
     if (!room) {
       // odada degil: kisa sure sakla, sonra sil
