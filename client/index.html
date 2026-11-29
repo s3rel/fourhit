@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>FourHit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f74e8'/%3E%3Ccircle cx='11' cy='11' r='5' fill='%23ffd42a'/%3E%3Ccircle cx='21' cy='21' r='5' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ====================== ANA MENU ====================== -->
+  <section class="screen is-active" id="screen-menu">
+    <div class="stack">
+      <h1 class="logo">FOUR<span>HIT</span></h1>
+      <p class="tagline">Dort tasi yan yana diz &mdash; yatay, dikey ya da capraz</p>
+      <div class="menu">
+        <button class="btn btn-primary" data-go="levels">TEK KISI</button>
+        <button class="btn" data-action="local2p">IKI KISI</button>
+        <button class="btn" data-go="online">ONLINE</button>
+        <button class="btn btn-ghost" data-go="settings">AYARLAR</button>
+      </div>
+      <p class="hint">3 tur &middot; 2 turu alan maci kazanir &middot; her tur farkli tabla</p>
+      <p class="hint" id="menu-mode"></p>
+    </div>
+  </section>
+
+  <!-- ====================== AYARLAR ====================== -->
+  <section class="screen" id="screen-settings">
+    <div class="stack">
+      <h2 class="title">AYARLAR</h2>
+
+      <div class="setting">
+        <div class="setting-head">
+          <span class="setting-name">BIRLESTIRME</span>
+          <span class="setting-note">Kac tas yan yana gelirse tur kazanilir</span>
+        </div>
+        <div class="seg" id="seg-connect">
+          <button class="seg-btn" data-set="connect" data-value="4">4'LU</button>
+          <button class="seg-btn" data-set="connect" data-value="6">6'LI</button>
+        </div>
+        <p class="setting-warn" id="warn-connect" hidden>
+          6'li dizilim cok zordur: iki taraf da iyi oynadiginda turlarin buyuk
+          cogunlugu kilitlenir. Bu yuzden 6'li secilince tablalar buyur ve
+          asagidaki kuralin <strong>EN UZUN DIZI</strong> olmasi onerilir.
+        </p>
+      </div>
+
+      <div class="setting">
+        <div class="setting-head">
+          <span class="setting-name">KILITLENINCE</span>
+          <span class="setting-note">Kimse hedefe ulasamaz hale gelirse</span>
+        </div>
+        <div class="seg" id="seg-lock">
+          <button class="seg-btn" data-set="lock" data-value="replay">TUR BASTAN</button>
+          <button class="seg-btn" data-set="lock" data-value="longest">EN UZUN DIZI</button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <div class="setting-head">
+          <span class="setting-name">SES</span>
+        </div>
+        <div class="seg" id="seg-sound">
+          <button class="seg-btn" data-set="muted" data-value="0">ACIK</button>
+          <button class="seg-btn" data-set="muted" data-value="1">KAPALI</button>
+        </div>
+      </div>
+
+      <button class="btn btn-ghost" data-go="menu">GERI</button>
+    </div>
+  </section>
+
+  <!-- ====================== SEVIYE ====================== -->
+  <section class="screen" id="screen-levels">
+    <div class="stack">
+      <h2 class="title">CPU ZORLUGU</h2>
+      <div class="menu">
+        <button class="btn btn-level" data-level="easy">
+          <strong>KOLAY</strong><em>Yeni baslayanlar icin</em>
+        </button>
+        <button class="btn btn-level" data-level="medium">
+          <strong>ORTA</strong><em>Dikkatli oynamak gerek</em>
+        </button>
+        <button class="btn btn-level btn-primary" data-level="hard">
+          <strong>ZOR</strong><em>Tam guc arama &mdash; hata affetmez</em>
+        </button>
+      </div>
+      <button class="btn btn-ghost" data-go="menu">GERI</button>
+    </div>
+  </section>
+
+  <!-- ====================== ONLINE ====================== -->
+  <section class="screen" id="screen-online">
+    <div class="stack">
+      <h2 class="title">ONLINE</h2>
+      <div class="net-state" id="net-state">Baglaniyor&hellip;</div>
+
+      <div class="menu" id="online-menu">
+        <button class="btn btn-primary" data-action="quickmatch">HIZLI ESLESME</button>
+        <button class="btn" data-action="createRoom">ODA KUR</button>
+        <div class="join-row">
+          <input id="room-code" maxlength="6" placeholder="ODA KODU" autocomplete="off" spellcheck="false">
+          <button class="btn btn-small" data-action="joinRoom">KATIL</button>
+        </div>
+      </div>
+
+      <div class="waiting" id="online-waiting" hidden>
+        <div class="spinner"></div>
+        <p id="waiting-text">Rakip araniyor&hellip;</p>
+        <div class="code-box" id="code-box" hidden>
+          <span class="code-label">ODA KODU</span>
+          <span class="code" id="code-value">------</span>
+          <button class="btn btn-small" data-action="copyCode">KOPYALA</button>
+        </div>
+        <button class="btn btn-ghost" data-action="cancelQueue">VAZGEC</button>
+      </div>
+
+      <button class="btn btn-ghost" data-go="menu" id="online-back">GERI</button>
+    </div>
+  </section>
+
+  <!-- ====================== OYUN ====================== -->
+  <section class="screen screen-game" id="screen-game">
+    <header class="hud">
+      <button class="icon-btn" data-action="home" title="Ana menu">&#8962;</button>
+
+      <div class="hud-center">
+        <div class="round-bar">
+          <span class="round-label" id="round-label">TUR 1</span>
+          <span class="board-name" id="board-name">KLASIK</span>
+        </div>
+        <div class="players">
+          <div class="pcard p1" id="pcard-1">
+            <span class="dot"></span>
+            <span class="pname" id="pname-1">SEN</span>
+            <span class="stars" id="stars-1"></span>
+          </div>
+          <div class="timer" id="timer">10</div>
+          <div class="pcard p2" id="pcard-2">
+            <span class="dot"></span>
+            <span class="pname" id="pname-2">CPU</span>
+            <span class="stars" id="stars-2"></span>
+          </div>
+        </div>
+      </div>
+
+      <button class="icon-btn" data-action="sound" id="sound-btn" title="Ses">&#128266;</button>
+    </header>
+
+    <div class="board-wrap">
+      <canvas id="board"></canvas>
+      <div class="turn-banner" id="turn-banner">SIRA SENDE</div>
+    </div>
+
+    <footer class="gamebar">
+      <button class="icon-btn" data-action="restart" id="restart-btn" title="Yeniden">&#8635;</button>
+      <span class="status" id="status"></span>
+    </footer>
+
+    <!-- tur / mac sonu -->
+    <div class="overlay" id="overlay" hidden>
+      <div class="panel">
+        <h3 id="ov-title">TUR BITTI</h3>
+        <p id="ov-sub"></p>
+        <div class="score-line" id="ov-score"></div>
+        <div class="menu" id="ov-actions"></div>
+      </div>
+    </div>
+
+    <!-- baglanti uyarisi -->
+    <div class="toast" id="toast" hidden></div>
+  </section>
+
+</div>
+
+<script src="js/config.js"></script>
+<script src="js/boards.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/net.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,670 @@
+/* FourHit - uygulama akisi
+ *
+ * Uc mod ayni tur/tabla kurgusunu paylasir:
+ *   cpu    : tek kisi, rakip yerel CPU (Web Worker'da arama yapar)
+ *   local  : ayni cihazda iki kisi
+ *   online : sunucu hakem, istemci yalnizca gosterir ve hamle onerir
+ */
+(function (root) {
+  'use strict';
+
+  const C = root.CONFIG, UI = root.UI, Sfx = root.Sfx;
+  const $ = UI.$;
+
+  const S = C.load();                                   // kalici ayarlar
+  const rounds = () => C.modeFor(S.connect).rounds;     // aktif tur duzeni
+
+  const app = {
+    mode: null,
+    level: 'hard',
+    game: null,
+    spec: null,
+    roundIndex: 0,
+    score: [0, 0],
+    redraws: 0,
+    youSeat: 1,
+    starter: 1,
+    names: ['SEN', 'CPU'],
+    busy: false,
+    over: false,
+    turnEndsAt: 0,
+    timerOn: false,
+    thinkId: 0,
+    worker: null,
+    net: null,
+    oppGone: false
+  };
+
+  const view = root.Render.create($('#board'));
+  view.start();
+
+  /* ---------------------------------------------------------------- yardimcilar */
+
+  function seatName(seat) { return app.names[seat - 1] || ('OYUNCU ' + seat); }
+
+  function isHumanTurn() {
+    if (!app.game || app.game.winner || app.over) return false;
+    if (app.mode === 'cpu') return app.game.turn === app.youSeat;
+    if (app.mode === 'local') return true;
+    if (app.mode === 'online') return app.game.turn === app.youSeat && !app.oppGone;
+    return false;
+  }
+
+  function refreshHud() {
+    const g = app.game;
+    UI.setScore(app.score, C.ROUNDS_TO_WIN);
+    UI.setNames(seatName(1), seatName(2));
+    UI.setActive(g && !g.winner ? g.turn : 0);
+    if (!g || g.winner || app.over) { UI.banner(''); return; }
+    if (app.mode === 'cpu') {
+      UI.banner(g.turn === app.youSeat ? 'SIRA SENDE' : 'CPU DUSUNUYOR…');
+    } else if (app.mode === 'local') {
+      UI.banner('SIRA: ' + seatName(g.turn));
+    } else {
+      UI.banner(g.turn === app.youSeat ? 'SIRA SENDE' : 'RAKIP OYNUYOR…');
+    }
+  }
+
+  /* ---------------------------------------------------------------- sayac */
+
+  function startTimer(ms) {
+    app.turnEndsAt = Date.now() + (ms || C.TURN_SECONDS * 1000);
+    app.timerOn = true;
+  }
+  function stopTimer() { app.timerOn = false; UI.setTimer(null); }
+
+  let lastShownSec = -1;
+  (function tick() {
+    if (app.timerOn && app.game && !app.game.winner && !app.over) {
+      const left = (app.turnEndsAt - Date.now()) / 1000;
+      const shown = Math.max(0, Math.ceil(left));
+      if (shown !== lastShownSec) {
+        lastShownSec = shown;
+        UI.setTimer(shown);
+        if (shown <= 3 && shown > 0) Sfx.play('tick');
+      }
+      if (left <= 0) {
+        app.timerOn = false;
+        onTimeout();
+      }
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  function onTimeout() {
+    if (app.mode === 'online') return;          // sunucu halleder
+    if (!app.game || app.game.winner || app.busy) return;
+    const legal = root.Engine.legal(app.game);
+    if (!legal.length) return;
+    const mid = (app.game.cols - 1) / 2;
+    const w = legal.map(c => 1 + (mid - Math.abs(c - mid)));
+    let total = w.reduce((a, b) => a + b, 0), v = Math.random() * total, col = legal[0];
+    for (let i = 0; i < legal.length; i++) { v -= w[i]; if (v <= 0) { col = legal[i]; break; } }
+    UI.toast('Sure doldu — otomatik hamle', 1600);
+    doLocalMove(col);
+  }
+
+  /* ---------------------------------------------------------------- yerel akis */
+
+  function startMatch(mode, level) {
+    app.mode = mode;
+    app.level = level || app.level;
+    app.roundIndex = 0;
+    app.score = [0, 0];
+    app.redraws = 0;
+    app.over = false;
+    app.youSeat = 1;
+    app.lastWinner = 0;
+    app.lastShapeId = null;
+    app.names = mode === 'cpu'
+      ? ['SEN', 'CPU ' + C.LEVELS[app.level].label]
+      : ['OYUNCU 1', 'OYUNCU 2'];
+    $('#restart-btn').hidden = false;
+    UI.show('game');
+    UI.overlay(null);
+    startRound(false);
+  }
+
+  function startRound(keepStarter) {
+    const R = rounds();
+    const r = R[Math.min(app.roundIndex, R.length - 1)];
+    app.spec = root.Boards.pick(r.rows, r.cols, Math.random, app.lastShapeId, S.connect);
+    app.lastShapeId = app.spec.id;
+    app.game = root.Engine.create(app.spec, S.connect);
+    if (!keepStarter) {
+      app.starter = app.roundIndex === 0
+        ? (Math.random() < 0.5 ? 1 : 2)
+        : (app.lastWinner === 1 ? 2 : app.lastWinner === 2 ? 1 : (app.starter === 1 ? 2 : 1));
+    }
+    app.game.turn = app.starter;
+    app.busy = false;
+    app.over = false;
+
+    view.setGame(app.game);
+    view.setEnabled(true);
+    UI.overlay(null);
+    UI.setRound(r.label + '  ' + r.rows + 'x' + r.cols + '  ' + S.connect + '’LU', app.spec.name);
+    UI.status(app.redraws ? 'Tur yeniden basladi (' + app.redraws + ')' : '');
+    refreshHud();
+    beginTurn();
+  }
+
+  function beginTurn() {
+    if (!app.game || app.game.winner || app.over) return;
+    refreshHud();
+    if (app.mode === 'cpu' && app.game.turn !== app.youSeat) {
+      stopTimer();
+      UI.setTimer(null);
+      view.setEnabled(false);
+      thinkCpu();
+    } else {
+      view.setEnabled(true);
+      startTimer();
+    }
+  }
+
+  function doLocalMove(col) {
+    const g = app.game;
+    if (!g || g.winner || app.busy) return;
+    const row = root.Engine.landingRow(g, col);
+    if (row < 0) return;
+    const player = g.turn;
+    const res = root.Engine.play(g, col);
+    if (!res) return;
+
+    app.busy = true;
+    stopTimer();
+    view.setEnabled(false);
+    view.setHover(-1);
+    Sfx.play('drop');
+    view.drop(col, row, player, () => {
+      Sfx.play('land');
+      app.busy = false;
+      afterMove();
+    });
+  }
+
+  function afterMove() {
+    const g = app.game;
+    const st = root.Engine.status(g);
+    if (st === 'playing') { beginTurn(); return; }
+    if (st === 'win') return onRoundWin(g.winner, g.winLine);
+    return onRoundDead();
+  }
+
+  function onRoundWin(winner, line) {
+    stopTimer();
+    view.setEnabled(false);
+    view.setWinLine(line);
+    app.lastWinner = winner;
+    app.score[winner - 1]++;
+    refreshHud();
+    UI.setScore(app.score, C.ROUNDS_TO_WIN);
+    UI.banner('');
+
+    const youWon = (app.mode === 'local') ? false : winner === app.youSeat;
+    Sfx.play(app.mode === 'local' ? 'win' : (youWon ? 'win' : 'lose'));
+
+    const matchOver = app.score[winner - 1] >= C.ROUNDS_TO_WIN ||
+                      app.roundIndex + 1 >= rounds().length;
+    setTimeout(() => {
+      if (matchOver) return showMatchEnd(winner);
+      UI.overlay({
+        title: 'TURU ' + (app.mode === 'local' ? seatName(winner).toUpperCase() + ' ALDI' : (youWon ? 'SEN ALDIN' : 'CPU ALDI')),
+        tone: app.mode === 'local' ? '' : (youWon ? 'win' : 'lose'),
+        sub: 'Siradaki tur icin yeni bir tabla geliyor.',
+        score: app.score,
+        actions: [{
+          label: 'DEVAM', primary: true, onClick: () => {
+            app.roundIndex++;
+            app.redraws = 0;
+            startRound(false);
+          }
+        }]
+      });
+    }, 1500);
+  }
+
+  function onRoundDead() {
+    stopTimer();
+    view.setEnabled(false);
+    UI.banner('');
+
+    // "En uzun dizi kazansin" ayari aciksa tur beraberlige birakilmaz
+    if (S.lock === 'longest') {
+      const d = root.Engine.decideLocked(app.game);
+      if (d.winner) {
+        UI.status('Kilitlendi — en uzun dizi: ' +
+          seatName(1) + ' ' + d.p1.max + ' / ' + seatName(2) + ' ' + d.p2.max);
+        return onRoundWin(d.winner, null);
+      }
+    }
+
+    app.redraws++;
+    Sfx.play('draw');
+    const giveUp = app.redraws > C.MAX_REDRAWS;
+    setTimeout(() => {
+      UI.overlay({
+        title: 'KILITLENDI',
+        sub: 'Iki taraf da artik ' + S.connect + '’lu yapamiyor. ' +
+             'Bu tur yeni bir tabla ile bastan oynanir.',
+        score: app.score,
+        actions: [{
+          label: 'YENIDEN BASLA', primary: true, onClick: () => {
+            if (giveUp) { app.roundIndex++; app.redraws = 0; }
+            if (app.roundIndex >= rounds().length) return showMatchEnd(0);
+            startRound(true);
+          }
+        }]
+      });
+    }, 900);
+  }
+
+  function showMatchEnd(winner) {
+    app.over = true;
+    stopTimer();
+    view.setEnabled(false);
+    const w = winner || (app.score[0] > app.score[1] ? 1 : app.score[1] > app.score[0] ? 2 : 0);
+    const youWon = w === app.youSeat;
+    let title, tone;
+    if (app.mode === 'local') { title = w ? seatName(w).toUpperCase() + ' KAZANDI' : 'BERABERE'; tone = ''; }
+    else if (!w) { title = 'BERABERE'; tone = ''; }
+    else { title = youWon ? 'MACI KAZANDIN' : 'MACI KAYBETTIN'; tone = youWon ? 'win' : 'lose'; }
+    Sfx.play(w && (youWon || app.mode === 'local') ? 'match' : 'lose');
+    UI.overlay({
+      title, tone,
+      sub: rounds().length + ' turluk mac bitti.',
+      score: app.score,
+      actions: [
+        { label: 'TEKRAR OYNA', primary: true, onClick: () => startMatch(app.mode, app.level) },
+        { label: 'ANA MENU', ghost: true, onClick: goHome }
+      ]
+    });
+  }
+
+  /* ---------------------------------------------------------------- CPU */
+
+  function makeWorker() {
+    try {
+      const w = new Worker('js/ai.worker.js');
+      w.onmessage = (e) => {
+        const m = e.data;
+        if (m.type !== 'move' || m.id !== app.thinkId) return;
+        finishThink(m);
+      };
+      w.onerror = () => { app.worker = null; };
+      return w;
+    } catch (e) { return null; }
+  }
+
+  let thinkStartedAt = 0;
+  function thinkCpu() {
+    const g = app.game;
+    if (!g || g.winner) return;
+    const opts = root.AI.forLevel(app.level, C.LEVELS);
+    app.thinkId++;
+    thinkStartedAt = Date.now();
+    UI.status('CPU dusunuyor…');
+
+    if (!app.worker) app.worker = makeWorker();
+    if (app.worker) {
+      app.worker.postMessage({
+        type: 'think',
+        id: app.thinkId,
+        board: root.Boards.encode(app.spec),
+        moves: g.moves.map(m => m.col),
+        starter: app.starter,
+        opts
+      });
+    } else {
+      // Worker yoksa ana is parcaciginda ara (kisa butce ile)
+      setTimeout(() => {
+        const res = root.AI.bestMove(g, Object.assign({}, opts, { timeMs: Math.min(opts.timeMs, 450) }));
+        finishThink({ id: app.thinkId, col: res.col, depth: res.depth, nodes: res.nodes, reason: res.reason });
+      }, 30);
+    }
+  }
+
+  function finishThink(m) {
+    if (!app.game || app.game.winner || app.over) return;
+    const minDelay = 420;    // dusunuyor hissi
+    const wait = Math.max(0, minDelay - (Date.now() - thinkStartedAt));
+    setTimeout(() => {
+      if (!app.game || app.game.winner || app.over) return;
+      UI.status(m.depth ? ('CPU: ' + m.depth + ' hamle ileri') : (m.reason || ''));
+      if (m.col >= 0) doLocalMove(m.col);
+    }, wait);
+  }
+
+  /* ---------------------------------------------------------------- online */
+
+  function ensureNet() {
+    if (app.net) return app.net;
+    const net = root.Net.create();
+    app.net = net;
+
+    net.on('state', (s) => {
+      if (s === 'bagli') UI.netState('Sunucuya baglandi', 'ok');
+      else if (s === 'baglaniyor') UI.netState('Baglaniyor…');
+      else if (s === 'yeniden') UI.netState('Baglanti koptu, yeniden deneniyor…', 'bad');
+      else UI.netState('Baglanti yok', 'bad');
+      if (app.mode === 'online' && UI.current === 'game') {
+        if (s === 'bagli') UI.toast('');
+        else UI.toast('Baglanti koptu, yeniden deneniyor…', 0);
+      }
+    });
+    net.on('gaveup', () => UI.netState('Sunucuya ulasilamadi', 'bad'));
+
+    net.on('welcome', (m) => {
+      try { sessionStorage.setItem('fourhit.token', m.token); } catch (e) {}
+      app.myName = m.name;
+    });
+
+    net.on('queued', (m) => {
+      UI.onlineMode('waiting', { text: 'Rakip araniyor… (kuyruk: ' + m.size + ')' });
+    });
+
+    net.on('room', (m) => {
+      UI.onlineMode('waiting', { text: 'Arkadasini bekliyorsun', code: m.code });
+    });
+
+    net.on('matched', (m) => {
+      Sfx.play('join');
+      UI.onlineMode('waiting', { text: 'Rakip bulundu: ' + (m.names || []).join(' vs ') });
+    });
+
+    net.on('error', (m) => {
+      UI.toast(m.message || 'Hata', 2600);
+      UI.onlineMode('menu');
+    });
+
+    net.on('start', (m) => onNetStart(m));
+    net.on('sync', (m) => onNetSync(m));
+    net.on('move', (m) => onNetMove(m));
+    net.on('roundEnd', (m) => onNetRoundEnd(m));
+    net.on('matchEnd', (m) => onNetMatchEnd(m));
+    net.on('rematchStart', () => { UI.overlay(null); UI.toast('Rovans basliyor…', 1500); });
+    net.on('rematchOffer', () => UI.toast('Rakip rovans istiyor', 3000));
+
+    net.on('opponentGone', (m) => {
+      app.oppGone = true;
+      UI.setGone(app.youSeat === 1 ? 2 : 1, true);
+      stopTimer();
+      UI.toast('Rakibin baglantisi koptu — ' + Math.round(m.graceMs / 1000) + ' sn bekleniyor', 0);
+    });
+    net.on('opponentBack', () => {
+      app.oppGone = false;
+      UI.setGone(app.youSeat === 1 ? 2 : 1, false);
+      UI.toast('Rakip geri geldi', 1800);
+    });
+    net.on('opponentLeft', () => {
+      app.oppGone = true;
+      UI.toast('Rakip ayrildi', 2600);
+    });
+    net.on('left', () => { UI.onlineMode('menu'); });
+
+    let token = null;
+    try { token = sessionStorage.getItem('fourhit.token'); } catch (e) {}
+    net.token = token;
+    net.connect('Oyuncu');
+    return net;
+  }
+
+  function onNetStart(m) {
+    app.mode = 'online';
+    app.youSeat = m.you;
+    app.starter = m.starter;
+    app.roundIndex = m.roundIndex;
+    app.score = m.score || [0, 0];
+    app.redraws = m.redraws || 0;
+    app.over = false;
+    app.oppGone = false;
+    app.names = (m.names || ['Oyuncu 1', 'Oyuncu 2']).map((n, i) =>
+      (i + 1 === m.you ? 'SEN' : (n || 'RAKIP')).toUpperCase());
+    app.spec = root.Boards.decode(m.board);
+    app.game = root.Engine.create(app.spec, app.spec.need);
+    app.game.turn = m.starter;
+    app.busy = false;
+    app.netConnect = app.spec.need;
+    app.totalRounds = m.totalRounds || rounds().length;
+
+    $('#restart-btn').hidden = true;
+    UI.show('game');
+    UI.overlay(null);
+    UI.setGone(1, false); UI.setGone(2, false);
+    UI.setRound((m.roundLabel || ('TUR ' + (m.roundIndex + 1))) + '  ' +
+      app.spec.rows + 'x' + app.spec.cols + '  ' + app.spec.need + '’LU',
+      m.boardName || app.spec.name);
+    UI.status('');
+    view.setGame(app.game);
+    view.setEnabled(true);
+    refreshHud();
+    startTimer(m.turnMs);
+  }
+
+  function onNetSync(m) {
+    onNetStart(Object.assign({}, m, { redraws: app.redraws }));
+    // hamleleri animasyonsuz uygula
+    for (const col of (m.moves || [])) root.Engine.play(app.game, col);
+    view.setGame(app.game);
+    if (m.winner) {
+      view.setWinLine(m.line);
+      stopTimer();
+    } else {
+      startTimer(m.msLeft || m.turnMs);
+    }
+    refreshHud();
+    UI.toast('Oyuna geri donuldu', 1800);
+  }
+
+  function onNetMove(m) {
+    const g = app.game;
+    if (!g) return;
+    const row = root.Engine.landingRow(g, m.col);
+    const res = root.Engine.play(g, m.col);
+    if (!res) return;
+    app.busy = true;
+    view.setEnabled(false);
+    Sfx.play('drop');
+    if (m.timeout && m.by === app.youSeat) UI.toast('Suren doldu — otomatik hamle', 1800);
+    view.drop(m.col, row, m.by, () => {
+      Sfx.play('land');
+      app.busy = false;
+      if (!g.winner) {
+        view.setEnabled(true);
+        refreshHud();
+        startTimer(m.turnMs);
+      }
+    });
+  }
+
+  function onNetRoundEnd(m) {
+    stopTimer();
+    view.setEnabled(false);
+    app.score = m.score || app.score;
+    UI.setScore(app.score, C.ROUNDS_TO_WIN);
+    if (m.result === 'win' || m.result === 'longest') {
+      if (m.line) view.setWinLine(m.line);
+      const youWon = m.winner === app.youSeat;
+      Sfx.play(youWon ? 'win' : 'lose');
+      const sub = m.result === 'longest'
+        ? 'Kilitlendi — en uzun dizi: ' + seatName(1) + ' ' + m.runs[0] +
+          ' / ' + seatName(2) + ' ' + m.runs[1]
+        : 'Siradaki tur hazirlaniyor…';
+      setTimeout(() => UI.overlay({
+        title: youWon ? 'TURU SEN ALDIN' : 'TURU RAKIP ALDI',
+        tone: youWon ? 'win' : 'lose',
+        sub,
+        score: app.score,
+        actions: []
+      }), 1400);
+    } else {
+      app.redraws = m.redraws || app.redraws + 1;
+      Sfx.play('draw');
+      UI.overlay({
+        title: 'KILITLENDI',
+        sub: 'Kimse ' + (app.netConnect || 4) + '’lu yapamiyor. Tur yeni bir tabla ile bastan basliyor…',
+        score: app.score,
+        actions: []
+      });
+    }
+  }
+
+  function onNetMatchEnd(m) {
+    app.over = true;
+    stopTimer();
+    view.setEnabled(false);
+    const youWon = m.winner === app.youSeat;
+    Sfx.play(youWon ? 'match' : 'lose');
+    UI.overlay({
+      title: !m.winner ? 'BERABERE' : (youWon ? 'MACI KAZANDIN' : 'MACI KAYBETTIN'),
+      tone: !m.winner ? '' : (youWon ? 'win' : 'lose'),
+      sub: m.forfeit ? 'Rakip oyundan ayrildi.' : (m.totalRounds || rounds().length) + ' turluk mac bitti.',
+      score: m.score || app.score,
+      actions: [
+        { label: 'ROVANS', primary: true, onClick: () => { app.net.send({ t: 'rematch' }); UI.toast('Rovans teklifi gonderildi', 2200); } },
+        { label: 'ANA MENU', ghost: true, onClick: goHome }
+      ]
+    });
+  }
+
+  /* ---------------------------------------------------------------- ayarlar */
+
+  function renderSettings() {
+    UI.$$('[data-set]').forEach(b => {
+      const k = b.dataset.set;
+      const cur = k === 'muted' ? (S.muted ? '1' : '0') : String(S[k]);
+      b.classList.toggle('on', b.dataset.value === cur);
+    });
+    const warn = $('#warn-connect');
+    if (warn) warn.hidden = S.connect !== 6;
+    const R = rounds();
+    $('#menu-mode').textContent =
+      S.connect + '’lu dizilim · tablalar ' +
+      R.map(r => r.rows + 'x' + r.cols).join(', ') +
+      ' · kilitlenince ' + (S.lock === 'longest' ? 'en uzun dizi kazanir' : 'tur bastan baslar');
+    $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
+  }
+
+  function applySetting(key, value) {
+    if (key === 'connect') {
+      S.connect = value === '6' ? 6 : 4;
+      // 6'li modda beraberlik cok sik: kullanici aksini secmedikce karara bagla
+      if (S.connect === 6 && S.lock === 'replay') S.lock = 'longest';
+    } else if (key === 'lock') {
+      S.lock = value === 'longest' ? 'longest' : 'replay';
+    } else if (key === 'muted') {
+      S.muted = value === '1';
+      Sfx.setMuted(S.muted);
+    }
+    C.save(S);
+    renderSettings();
+  }
+
+  /* ---------------------------------------------------------------- girdi */
+
+  function goHome() {
+    stopTimer();
+    app.over = true;
+    if (app.mode === 'online' && app.net) app.net.send({ t: 'leave' });
+    app.mode = null;
+    app.game = null;
+    view.setGame(null);
+    UI.overlay(null);
+    UI.toast('');
+    UI.show('menu');
+  }
+
+  const canvas = $('#board');
+  function colFromEvent(e) {
+    const t = e.touches && e.touches[0] ? e.touches[0] : e;
+    return view.columnAt(t.clientX, t.clientY);
+  }
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isHumanTurn() || app.busy) { view.setHover(-1); return; }
+    view.setHover(colFromEvent(e));
+  });
+  canvas.addEventListener('pointerleave', () => view.setHover(-1));
+  canvas.addEventListener('pointerdown', (e) => {
+    Sfx.unlock();
+    if (!isHumanTurn() || app.busy) return;
+    const col = colFromEvent(e);
+    if (col < 0) return;
+    if (root.Engine.landingRow(app.game, col) < 0) { UI.toast('Bu sutun dolu', 1200); return; }
+    if (app.mode === 'online') {
+      app.net.send({ t: 'move', col });
+      view.setEnabled(false);
+      view.setHover(-1);
+    } else {
+      doLocalMove(col);
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-go],[data-action],[data-level],[data-set]');
+    if (!el) return;
+    Sfx.unlock();
+    Sfx.play('click');
+
+    if (el.dataset.set) return applySetting(el.dataset.set, el.dataset.value);
+
+    if (el.dataset.go) {
+      if (el.dataset.go === 'online') { ensureNet(); UI.onlineMode('menu'); }
+      if (el.dataset.go === 'settings' || el.dataset.go === 'menu') renderSettings();
+      return UI.show(el.dataset.go === 'menu' ? 'menu' : el.dataset.go);
+    }
+    if (el.dataset.level) return startMatch('cpu', el.dataset.level);
+
+    switch (el.dataset.action) {
+      case 'local2p': return startMatch('local');
+      case 'home': return goHome();
+      case 'restart':
+        if (app.mode && app.mode !== 'online') return startMatch(app.mode, app.level);
+        return;
+      case 'sound': return applySetting('muted', S.muted ? '0' : '1');
+      case 'quickmatch':
+        ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock });
+        return UI.onlineMode('waiting', { text: 'Rakip araniyor… (' + S.connect + '’lu)' });
+      case 'createRoom':
+        ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock });
+        return UI.onlineMode('waiting', { text: 'Oda kuruluyor…' });
+      case 'joinRoom': {
+        const code = ($('#room-code').value || '').toUpperCase().trim();
+        if (code.length < 4) return UI.toast('Oda kodunu gir', 1800);
+        ensureNet().send({ t: 'joinRoom', code });
+        return UI.onlineMode('waiting', { text: 'Odaya katiliniyor…' });
+      }
+      case 'cancelQueue': if (app.net) app.net.send({ t: 'leave' }); return UI.onlineMode('menu');
+      case 'copyCode': {
+        const code = $('#code-value').textContent;
+        if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => UI.toast('Kod kopyalandi', 1500));
+        return;
+      }
+    }
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!isHumanTurn() || app.busy || !app.game) return;
+    const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= app.game.cols) {
+      const col = n - 1;
+      if (root.Engine.landingRow(app.game, col) < 0) return;
+      if (app.mode === 'online') app.net.send({ t: 'move', col });
+      else doLocalMove(col);
+    }
+  });
+
+  /* ilk acilis */
+  Sfx.setMuted(S.muted);
+  renderSettings();
+  UI.show('menu');
+
+  /* Sekme yenilendiyse ve elimizde bir oturum anahtari varsa hemen baglan:
+   * sunucu hala bir odada tutuyorsa 'sync' gelir ve oyuna geri donulur. */
+  try {
+    if (sessionStorage.getItem('fourhit.token')) ensureNet();
+  } catch (e) { /* sessionStorage kapali olabilir */ }
+
+  app.view = view;
+  root.FourHit = app;   // hata ayiklama kolayligi
+})(typeof self !== 'undefined' ? self : this);
