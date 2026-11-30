@@ -1074,6 +1074,14 @@ wss.on('connection', (ws, req) => {
         player.graceTimer = null;
         if (player.ws && player.ws !== ws) { try { player.ws.close(); } catch (e) {} }
         player.ws = ws;
+        // Yeniden baglanan oyuncu kendi odasina senkronlanir. Izledigi bir
+        // yayin varsa birakilir: yoksa hem kendi odasinin hem izledigi odanin
+        // mesajlarini alir ve iki tahta birbirine karisir. Istemci tabloya
+        // doner, isterse yeniden izlemeye baslar.
+        if (player.watching) {
+          stopWatching(player);
+          send(player, { t: 'watchEnd', reason: 'yenidenBaglandi' });
+        }
         player.name = m.name || player.name;
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         if (m.device) player.device = String(m.device).slice(0, 48);
