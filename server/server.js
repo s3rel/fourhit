@@ -419,6 +419,7 @@ function tryQuickMatch() {
       queue = queue.filter(t => t !== ta && t !== tb);
       const a = players.get(ta), b = players.get(tb);
       if (!a || !b) continue;
+      stopWatching(a); stopWatching(b);
       const room = createRoom(a, true, a.pref || { connect: mode });
       clearWait(a); clearWait(b);
       b.seat = 2;
@@ -492,6 +493,7 @@ function tryStartRematch(req) {
   a.rematchId = null; b.rematchId = null;
 
   for (const p of [a, b]) {
+    stopWatching(p);
     const r = p.room && rooms.get(p.room);
     if (r) closeRoom(r, 'rovans');
   }
@@ -525,6 +527,7 @@ function onRoomFree(p) {
  * Oyuncuya gonderilen mesajlar normal bir eslesmeden ayirt edilemez. */
 function startBotMatch(player) {
   clearWait(player);
+  stopWatching(player);
   if (player.room || !players.has(player.token)) return;
   if (!player.ws || player.ws.readyState !== 1) return;
 
@@ -728,6 +731,9 @@ function openTourRoom(b, f) {
 
   for (const p of [host, guest]) {
     if (!p) continue;
+    // Kendi maci basliyor: izledigi yayini birak, yoksa iki odanin
+    // hamleleri ayni tahtaya islenir.
+    stopWatching(p);
     const old = p.room && rooms.get(p.room);
     if (old) closeRoom(old, 'turnuva');
   }
