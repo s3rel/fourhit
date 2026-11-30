@@ -244,7 +244,7 @@ oncekine benzemez. Arenalar sirayla doner; 2-2'de ise GOLD TUR acilir.
 | Oyun | Arena | Karakter |
 |------|-------|----------|
 | 1, 4 | **DERIN** | soguk turkuaz, kuyu dibi |
-| 2, 5 | **OCAK** | bakir / koz, sicak |
+| 2, 5 | **LAV** | bakir / koz, sicak |
 | 3 | **ZIRVE** | mor / indigo, sahne |
 | 2-2'de | **GOLD TUR** | siyah-altin, karar oyunu |
 
@@ -471,12 +471,178 @@ mac). Hukmen biten maclar da normal skorla yazilir.
 
 ---
 
-## 7. Dosya duzeni
+## 7. Gunun turnuvasi
+
+Ana menu &rarr; **GUNUN TURNUVASI**. Gunde **tek hak**, sekiz kisilik tek eleme:
+
+```
+  1  CEYREK FINAL   ilk 2 galibiyet
+  2  YARI FINAL     ilk 2 galibiyet
+  3  FINAL          ilk 3 galibiyet
+```
+
+Kazanan **o gunun kupasini** alir ve seviyesi **tam iki basamak** atlar.
+
+### Tablo nasil dolar
+
+O sirada turnuva arayan gercek oyuncular once ve **rastgele** yerlestirilir;
+bos kalan koltuklara 500 kisilik kadrodan (`server/roster.js`) oyuncu oturur.
+Oyuncu hicbir zaman "rakip bekleniyor" ekraninda kalmaz.
+
+Kadro **sabittir**: 500 oyuncunun her biri adindan turetilen bir tohumla
+kurulur, yani sunucu yeniden baslasa da "Berkan O." ayni guce ve seviyeye
+sahiptir. Her acilista zar atilsaydi kadro kalabalik degil gurultu olurdu.
+
+### Hangi mac gercekten oynanir
+
+| Mac turu | Nasil sonuclanir |
+| --- | --- |
+| Icinde insan olan mac | Gercekten oynanir (sunucu hakem) |
+| Oyuncunun siradaki rakibini belirleyecek kadro maci | **Gercekten oynanir** (izlenebilsin diye) |
+| Tablodaki diger kadro maclari | Benzetilir (guc farki + zar) |
+
+Ucuncu satir onemli: dort ceyrek macin hepsini yapay zekaya oynatmanin
+anlami yok, kimse izlemiyor. Ama oyuncunun **rakibini belirleyecek** mac
+gercekten oynanmazsa izlenecek bir sey de kalmaz. Bu yuzden tur basina en
+fazla **bir** fazladan yapay zeka maci calistirilir.
+
+### Bekleme ve canli izleme
+
+Oyuncu kendi macini kazaninca oyun ekraninda kalmaz, **tabloya doner** ve
+siradaki rakibini belirleyecek macin sonucunu orada bekler. Beklerken o maci
+**canli izleyebilir**: tahta salt okunur acilir, tepki dugmesi kapanir,
+yerine TABLOYA DON gelir.
+
+Kendi maci surerken izlemeye gecilemez - gecilseydi oyuncu kendi sayacini
+kaybederdi. Hem dugme gizlenir hem sunucu reddeder. Ayni sekilde oyuncunun
+siradaki maci baslarken izledigi yayin kendiliginden birakilir, yoksa iki
+odanin hamleleri ayni tahtaya islenirdi.
+
+### Zorluk
+
+Rakip gucu tur tur artar (`CONFIG.TOURNEY.FOE`):
+
+| Tur | Arama derinligi | Hata payi |
+| --- | --- | --- |
+| Ceyrek | 10 | %8 |
+| Yari | 14 | %3 |
+| Final | tam guc | yok |
+
+---
+
+## 8. Kupa koleksiyonu
+
+Ayin **her gunu ayri bir kupa** kazandirir: 30 gun, 30 kupa. Siradaki ay ayni
+gunler ayni kupayi verir.
+
+Bunun sonucu su: **12'sinde kaciran ya da kaybeden oyuncu, o kupayi ancak
+gelecek ayin 12'sinde deneyebilir.** Koleksiyon bir aya sigmaz; oyuncunun her
+gun geri gelme sebebi budur. Ayin 31. gunu 30. kupayi yeniden sahaya surer,
+boylece hicbir gun turnuvasiz kalmaz.
+
+- Kazanilmamis kupa **kursuni siluet** olarak durur: oyuncu neyi kacirdigini
+  gormezse geri gelmek icin sebebi de olmaz.
+- Ayni kupadan birden fazlasi **ustuste binmis** cizilir ve altinda
+  `x2 SAFAK KUPASI` yazar.
+
+### Kupalar nasil cizilir
+
+Kupalar tek tek resim dosyasi **degildir**. Her biri bir **siluet** ve bir
+**metal paleti** birlesiminden calisma aninda cizilir:
+
+- 12 kupa silueti + 8 madalya silueti (game-icons.net, **CC BY 3.0**)
+- 20 metal/tas paleti (altin, obsidyen, safir, yakut, buz, alev...)
+
+Otuz kupanin her biri **benzersiz bir (siluet, palet) ciftidir** ve ayni
+siluet iki gun ust uste gelmez. Yol verileri `client/js/icons.js` icine
+gomuludur; calisma aninda internete cikilmaz.
+
+Atif zorunludur ve iki yerde yapilir: `client/assets/IKON-LISANS.md` ve oyun
+icindeki KOLEKSIYON ekraninin alt satiri.
+
+**Vitrin:** `/vitrin.html` adresinde 30 kupanin tamami (kazanilmis, kilitli
+ve coklu halleriyle), 8 derece madalyasi, ceyrek/yari/final icin uc tablo
+ornegi ve tepki kiti bir arada gorulebilir.
+
+---
+
+## 9. Kariyer: seviye ve derece
+
+Ana menu &rarr; **KARIYER**. Iki ayri ilerleme yerine tek profil var, cunku
+ucu farkli sorulara cevap verir:
+
+| Katman | Cevapladigi soru |
+| --- | --- |
+| **SEVIYE** | "neden bir mac daha?" |
+| **DERECE** | "neyim ben?" |
+| **KUPALAR** | "neden yarin yine gelsem?" |
+
+### Seviye esikleri
+
+```
+seviye 1 -> 2 : 1.000 puan
+seviye 2 -> 3 : 1.500
+seviye 3 -> 4 : 2.000     (her basamakta +500)
+```
+
+| Kazanim | Puan |
+| --- | --- |
+| Online mac galibiyeti | 500 |
+| Online mac (kaybedilse de) | 140 |
+| CPU galibiyeti (kolay / orta / zor) | 50 / 140 / 280 |
+| Mac icindeki tek oyun | 60 |
+| Turnuvaya katilim | 250 |
+| Ceyrek final galibiyeti | 420 |
+| Yari final galibiyeti | 700 |
+| **Sampiyonluk** | **tam 2 seviye** |
+
+Sampiyonluk odulu sabit degildir, oyuncunun o anki ilerlemesinden hesaplanir
+(`Profile.championXp`). Sabit bir sayi vermek yanlis olurdu: 1. seviyede
+buyuk gorunen rakam 30. seviyede hicbir sey ifade etmez.
+
+### Derece
+
+Her **5 seviyede** bir basamak atlanir; her basamagin kendi madalyasi vardir.
+
+```
+CIRAK  ACEMI  OYUNCU  USTA ADAYI  USTA  KIDEMLI USTA  SAMPIYON  EFSANE
+ 1-5   6-10   11-15     16-20    21-25    26-30        31-35     36+
+```
+
+---
+
+## 10. Tepki kiti
+
+Oyunda **sohbet yoktur**. Serbest metin moderasyon ister ve iki yabancinin
+arasinda cogu zaman hakarete doner. Yerine kapali bir kit var:
+
+```
+  emoji :  😮  😅  😤  😎  🤯  👏
+           saskinlik  zor-atlattim  sinir  rahatim  inanilmaz  bravo
+  yazili:  IYI HAMLE   OH!   HAYIR!   SIRA SENDE   BIR DAHA   HELAL
+```
+
+Tepki, gonderen oyuncunun **adinin altinda** balon olarak belirir ve kisa
+surede soner. Iki fren vardir ve **ikisi de sunucuda da uygulanir**:
+
+- tepkiler arasi bekleme (2,5 sn)
+- oyun basina ust sinir (12 tepki)
+
+Yapay rakipler de ayni kiti durum bazli kullanir (kaybedince "HAYIR!",
+iyi bir hamleden sonra "IYI HAMLE") - masanin karsisinda biri varmis
+hissinin buyuk kismi bundan gelir.
+
+---
+
+## 11. Dosya duzeni
 
 ```
 fourhit/
   client/
     index.html
+    vitrin.html       kupa / madalya / tablo vitrini
+    assets/
+      IKON-LISANS.md  ikon kaynagi ve CC BY 3.0 atfi
     css/style.css
     js/
       config.js       tur/tabla/seviye/ayar tanimlari
@@ -488,6 +654,12 @@ fourhit/
       background.js   canli arena zemini
       demo.js         kazanma kaliplari animasyonu
       history.js      mac gecmisi (localStorage)
+      icons.js        kupa/madalya siluetleri (uretilmis, CC BY 3.0)
+      cups.js         30 turnuva kupasi + 8 derece madalyasi     (sunucu ile ortak)
+      profile.js      kariyer: seviye, derece, koleksiyon, gunluk hak
+      reactions.js    tepki kiti (6 emoji + 6 yazili)            (sunucu ile ortak)
+      screens.js      kariyer / koleksiyon / tablo / tepki cizimi
+      vitrin.js       vitrin sayfasinin icerigi
       ads.js          reklam kapisi (yer tutucu + saglayici baglantisi)
       audio.js        ses (dosyasiz, WebAudio ile uretilir)
       net.js          WebSocket istemcisi
@@ -497,6 +669,8 @@ fourhit/
     server.js         WebSocket hakem + statik servis
     bot.js            yapay rakip: isim secimi + arama istegi
     names.js          500 adlik havuz (400 Turkce + 100 yabanci)
+    roster.js         500 kisilik SABIT kadro (addan turetilen tohum)
+    tournament.js     eleme tablosu: kurulum, ilerleme, benzetim
     ai-worker.js      aramayi ayri is parcaciginda calistirir
     package.json
   deploy/
@@ -504,12 +678,13 @@ fourhit/
     ecosystem.config.js
 ```
 
-`config.js`, `boards.js` ve `engine.js` hem tarayicida hem Node'da calisir;
-kurallar tek yerde tanimlidir, istemci ile sunucu ayrisamaz.
+`config.js`, `boards.js`, `engine.js`, `cups.js`, `icons.js` ve `reactions.js`
+hem tarayicida hem Node'da calisir; kurallar tek yerde tanimlidir, istemci ile
+sunucu ayrisamaz. Gunun kupasini ve tepkinin gecerliligini **sunucu** belirler.
 
 ---
 
-## 8. Kapasite (olculen)
+## 12. Kapasite (olculen)
 
 `GET /health` sunucu durumunu verir:
 `{rooms, liveRooms, botRooms, players, sockets, queue, rematches, rssMB, heapMB, uptime}`
@@ -551,7 +726,7 @@ Bot kapasitesini artirmak icin, etki sirasiyla:
 
 ---
 
-## 9. Calistirma
+## 13. Calistirma
 
 **Yerel**
 
@@ -593,7 +768,7 @@ Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime"
 
 ---
 
-## 10. Kontroller
+## 14. Kontroller
 
 | | |
 |---|---|
