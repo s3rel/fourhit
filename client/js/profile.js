@@ -10,71 +10,33 @@
  * Kaybedilen bir gun bile seviyeyi ilerletir: oyuncu turnuvayi kaybetse de
  * eli bos kalmaz. Kupa ise yalnizca kazanmakla gelir ve o gune kilitlidir.
  *
- * Her sey cihazda durur (localStorage). Hesap sistemi yok; bu yuzden gunluk
- * turnuva hakki hem burada hem sunucuda (cihaz kimligi ile) tutulur.
+ * NEREDE DURUYOR: asil kayit SUNUCUDA, oyuncunun hesabinda (bkz.
+ * server/accounts.js). Buradaki kopya iki ise yarar:
+ *
+ *   1. Cevrimdisi oynanabilsin - tek kisilik oyun internetsiz de calisir;
+ *      kazanilan puan 'bekleyen' listesine yazilir ve baglanti kurulunca
+ *      sunucuya iletilir.
+ *   2. Ekran aninda cizilebilsin - sunucu cevabi beklenmeden menu dolu gelir.
+ *
+ * Catisma halinde SUNUCU HAKLIDIR: gelen hesap goruntusu buradaki kopyayi
+ * oldugu gibi ezer (bkz. applyRemote).
+ *
+ * Seviye esikleri ve puan tablosu burada degil, client/js/career.js'te:
+ * ayni hesaplari sunucu da yapiyor, tek kaynaktan okunmali.
  */
 (function (root) {
   'use strict';
 
-  const C = root.CONFIG, Cups = root.Cups;
+  const Cups = root.Cups, Career = root.Career;
   const KEY = 'fourhit.profile';
   const DEV_KEY = 'fourhit.device';
 
-  /* ---------------------------------------------------------------- derece
-   *
-   * Sekiz basamak, her biri bes seviye. 36. seviyeden sonrasi EFSANE'dir:
-   * tavan yok, seviye artmaya devam eder.
-   */
-  const TIERS = [
-    { id: 0, name: 'CIRAK',        color: '#8d99b8' },
-    { id: 1, name: 'ACEMI',        color: '#cd7f32' },
-    { id: 2, name: 'OYUNCU',       color: '#e2703a' },
-    { id: 3, name: 'USTA ADAYI',   color: '#dfe7f5' },
-    { id: 4, name: 'USTA',         color: '#cfd9e8' },
-    { id: 5, name: 'KIDEMLI USTA', color: '#ffc93c' },
-    { id: 6, name: 'SAMPIYON',     color: '#2fae6b' },
-    { id: 7, name: 'EFSANE',       color: '#a855f7' }
-  ];
-  const LEVELS_PER_TIER = 5;
-
-  /* n. seviyeden (n+1)'e gecmek icin gereken puan.
-   *   seviye 1 -> 2 : 1000
-   *   seviye 2 -> 3 : 1500
-   *   seviye 3 -> 4 : 2000  ...
-   * Esikler buyuk sayilarla ifade edildi: oyuncu "+500 puan" gordugunde
-   * ilerledigini hissetmeli, "+3 puan" gordugunde degil. */
-  function xpForLevel(n) { return 1000 + (Math.max(1, n) - 1) * 500; }
-
-  /* ------------------------------------------------------------------ puan
-   *
-   * Online ve turnuva, tek kisilikten belirgin sekilde daha cok kazandirir:
-   * ilerlemenin asil yolu insanlarla oynamak olmali.
-   */
-  const XP = {
-    oyunKazan:   60,         // mac icindeki tek bir oyun
-    cpuKazan:    { easy: 50, medium: 140, hard: 280 },
-    onlineKazan: 500,
-    onlineKayip: 140,        // katilim payi: kaybeden de ilerler
-    turnuvaKatil:  250,
-    turnuvaCeyrek: 420,
-    turnuvaYari:   700
-    // turnuvaFinal yok: sampiyonluk odulu SABIT DEGIL, bkz. championXp()
-  };
-
-  /* Turnuva sampiyonlugu oyuncuyu TAM IKI SEVIYE atlatir.
-   *
-   * Sabit bir sayi vermek yerine hesaplaniyor, cunku esikler seviyeyle
-   * buyuyor: 90 puan 1. seviyede buyuk, 30. seviyede hicbir sey demek.
-   * Boylece sampiyonluk her seviyede ayni agirlikta kalir - gunun en buyuk
-   * odulu, kupadan sonra. */
-  function championXp(xp) {
-    const cur = levelFromXp(xp === undefined ? (load().xp) : xp);
-    const kalan = cur.need - cur.into;               // bu seviyeyi bitir
-    return kalan + xpForLevel(cur.level + 1);        // bir tam seviye daha
-  }
+  const TIERS = Career.TIERS;
+  const LEVELS_PER_TIER = Career.LEVELS_PER_TIER;
+  const XP = Career.XP;
 
   const BOS = {
-    v: 1,
+    v: 2,
     xp: 0,                   // toplam puan
     level: 1,
     cups: {},                // { kupaId: adet }
@@ -84,8 +46,16 @@
       turnuva: 0, turnuvaGalip: 0,
       ceyrek: 0, yari: 0, final: 0,
       enIyiSeri: 0, seri: 0
-    }
+    },
+    /* Sunucuya HENUZ iletilmemis yerel olaylar: [{ r: 'cpu', lv: 'hard' }]
+     * Yalnizca cevrimdisi oynanabilen olaylar girer; online ve turnuva
+     * puanini zaten sunucu verir. */
+    bekleyen: [],
+    /* Hesap sistemi gelmeden onceki ilerleme bir kez aktarildi mi? */
+    aktarildi: false
   };
+
+  const BEKLEYEN_SINIR = 60;
 
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -103,10 +73,12 @@
           P.cups = (o.cups && typeof o.cups === 'object') ? o.cups : {};
           P.days = (o.days && typeof o.days === 'object') ? o.days : {};
           P.stats = Object.assign(clone(BOS.stats), o.stats || {});
+          P.bekleyen = Array.isArray(o.bekleyen) ? o.bekleyen.slice(0, BEKLEYEN_SINIR) : [];
+          P.aktarildi = !!o.aktarildi;
         }
       }
     } catch (e) { /* localStorage kapali olabilir */ }
-    P.level = levelFromXp(P.xp).level;
+    P.level = Career.levelFromXp(P.xp).level;
     prune();
     return P;
   }
@@ -127,47 +99,90 @@
 
   /* -------------------------------------------------------------- seviye */
 
-  /* Toplam puandan seviye, o seviyedeki ilerleme ve bir sonraki esik. */
-  function levelFromXp(xp) {
-    let level = 1, kalan = Math.max(0, xp | 0), need = xpForLevel(1);
-    while (kalan >= need && level < 999) {
-      kalan -= need;
-      level++;
-      need = xpForLevel(level);
-    }
-    return { level, into: kalan, need, pct: Math.max(0, Math.min(1, kalan / need)) };
-  }
+  function levelFromXp(xp) { return Career.levelFromXp(xp); }
+  function tierOf(level) { return Career.tierOf(level); }
+  function toNextTier(level) { return Career.toNextTier(level); }
+  function xpForLevel(n) { return Career.xpForLevel(n); }
+  function championXp(xp) { return Career.championXp(xp === undefined ? load().xp : xp); }
 
-  function tierOf(level) {
-    return TIERS[Math.min(TIERS.length - 1, Math.floor((level - 1) / LEVELS_PER_TIER))];
-  }
-
-  /* Bir sonraki DERECE basamagina kac seviye kaldi (EFSANE'de 0). */
-  function toNextTier(level) {
-    const t = tierOf(level);
-    if (t.id >= TIERS.length - 1) return 0;
-    return (t.id + 1) * LEVELS_PER_TIER + 1 - level;
-  }
-
-  /* Puan ekler. Seviye atlandiysa cagiran taraf kutlamayi gosterir. */
-  function addXp(n, reason) {
-    load();
-    const before = levelFromXp(P.xp).level;
-    P.xp = Math.max(0, P.xp + (n | 0));
-    const after = levelFromXp(P.xp);
+  /* Puan sonucunu yerel kopyaya isler ve cagirana kutlama bilgisi dondurur. */
+  function sonuc(oncekiXp, yeniXp, gain, reason) {
+    const before = Career.levelFromXp(oncekiXp).level;
+    const after = Career.levelFromXp(yeniXp);
+    P.xp = yeniXp;
     P.level = after.level;
     save();
     return {
-      gain: n | 0,
+      gain: gain | 0,
       reason: reason || '',
+      xp: yeniXp,
       level: after.level,
       leveledUp: after.level > before,
       from: before,
-      tier: tierOf(after.level),
-      tierUp: tierOf(after.level).id > tierOf(before).id,
+      tier: Career.tierOf(after.level),
+      tierUp: Career.tierOf(after.level).id > Career.tierOf(before).id,
       pct: after.pct, into: after.into, need: after.need
     };
   }
+
+  /* Dogrudan puan ekler. Yalnizca cevrimdisi yedek yol olarak kullanilir;
+   * normalde addLocal ya da applyXp cagrilir. */
+  function addXp(n, reason) {
+    load();
+    return sonuc(P.xp, Math.max(0, P.xp + (n | 0)), n, reason);
+  }
+
+  /* ------------------------------------------------- yerel (cevrimdisi) olay
+   *
+   * Tek kisilik oyunun puani. Yerel kopyaya hemen islenir ki oyuncu beklemesin;
+   * ayrica 'bekleyen' listesine yazilir. Baglanti varsa listeyi Account hemen
+   * gonderir, yoksa bir sonraki aciliste gider. */
+  function addLocal(reason, level) {
+    load();
+    const n = Career.xpFor(reason, P.xp, level);
+    if (!n) return null;
+    if (P.bekleyen.length < BEKLEYEN_SINIR) P.bekleyen.push({ r: reason, lv: level });
+    return sonuc(P.xp, P.xp + n, n, reason);
+  }
+
+  function pending() { load(); return P.bekleyen.slice(); }
+  function clearPending() { load(); P.bekleyen = []; save(); }
+
+  /* -------------------------------------------------- sunucudan gelen kayit */
+
+  /* Sunucunun verdigi puan sonucu. Toplam puan SUNUCUDAN gelir (gain degil):
+   * iki taraf arasinda kayma olmaz. */
+  function applyXp(r) {
+    load();
+    if (!r || typeof r.xp !== 'number') return null;
+    return sonuc(P.xp, r.xp, r.gain, r.reason);
+  }
+
+  /* Hesap goruntusu geldi: yerel kopya tamamen degistirilir. */
+  function applyRemote(p) {
+    load();
+    if (!p || typeof p !== 'object') return summary();
+    P.xp = Math.max(0, Number(p.xp) || 0);
+    P.cups = (p.cups && typeof p.cups === 'object') ? p.cups : {};
+    P.days = (p.days && typeof p.days === 'object') ? p.days : {};
+    P.stats = Object.assign(clone(BOS.stats), p.stats || {});
+    P.level = Career.levelFromXp(P.xp).level;
+    P.bekleyen = [];           // sunucu bunlari zaten isledi
+    P.aktarildi = true;
+    prune();
+    save();
+    return summary();
+  }
+
+  /* Hesap sistemi oncesi birikmis ilerleme. Sunucuya BIR KEZ gonderilir ve
+   * yalnizca hic oynanmamis bir hesaba uygulanir. */
+  function snapshot() {
+    load();
+    if (P.aktarildi) return null;
+    if (!P.xp && !Object.keys(P.cups).length) return null;
+    return { xp: P.xp, cups: P.cups, days: P.days, stats: P.stats };
+  }
+  function markMigrated() { load(); P.aktarildi = true; save(); }
 
   /* -------------------------------------------------------------- kupalar */
 
@@ -201,6 +216,8 @@
    * Gunde TEK hak. Kaybedilirse o gunun kupasi o ay icin kapanir; ayni kupa
    * ancak gelecek ayin ayni gununde yeniden denenebilir. Koleksiyonun bir
    * aya sigmamasinin sebebi budur.
+   *
+   * Son soz SUNUCUNUNDUR: buradaki kayit yalnizca ekrani dogru cizmek icin.
    */
   function dayState(key) {
     load();
@@ -271,10 +288,8 @@
 
   /* --------------------------------------------------------- cihaz kimligi
    *
-   * Hesap sistemi yok. Sunucunun "bu cihaz bugun girdi mi" diyebilmesi icin
-   * kalici bir kimlik gerekiyor; oturum anahtarindan farkli olarak bu sekme
-   * kapansa da yasar. Hile korumasi degildir - localStorage silinirse hak
-   * yenilenir. Gercek koruma ancak hesap sistemiyle gelir.
+   * Hesap anahtarindan ayridir: anahtar hesabin kimligi, bu ise cihazin.
+   * Sunucu bununla "ayni cihazdan ayni anda iki tablo" durumunu yakalar.
    */
   function deviceId() {
     let id = null;
@@ -290,15 +305,15 @@
 
   function summary() {
     load();
-    const lv = levelFromXp(P.xp);
-    const t = tierOf(lv.level);
+    const lv = Career.levelFromXp(P.xp);
+    const t = Career.tierOf(lv.level);
     const col = collection();
     return {
       xp: P.xp,
       level: lv.level, into: lv.into, need: lv.need, pct: lv.pct,
       tier: t,
       nextTier: t.id < TIERS.length - 1 ? TIERS[t.id + 1] : null,
-      toNextTier: toNextTier(lv.level),
+      toNextTier: Career.toNextTier(lv.level),
       cups: col,
       stats: Object.assign({}, P.stats),
       rate: P.stats.mac ? Math.round(P.stats.galip * 100 / P.stats.mac) : 0,
@@ -316,7 +331,8 @@
   root.Profile = {
     TIERS, XP, LEVELS_PER_TIER,
     load, save, summary, reset,
-    addXp, levelFromXp, tierOf, toNextTier, xpForLevel, championXp,
+    addXp, addLocal, applyXp, applyRemote, pending, clearPending, snapshot, markMigrated,
+    levelFromXp, tierOf, toNextTier, xpForLevel, championXp,
     cupCount, hasCup, awardCup, collection,
     dayState, canEnter, markEntered, markWon, msToTomorrow, nextChanceFor,
     recordMatch, recordStage, deviceId

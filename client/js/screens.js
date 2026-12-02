@@ -501,9 +501,121 @@
     $('#levelup').hidden = false;
   }
 
+  /* --------------------------------------------------------------- hesap
+   *
+   * Ekran tek bir soruyu cevaplar: "ilerlemem guvende mi?"
+   * Konuk hesapta uyari gorunur, korumali hesapta kullanici adi gorunur.
+   */
+
+  function account(info, s) {
+    const durum = $('#acc-state');
+    const rozet = $('#acc-badge');
+    const aciklama = $('#acc-note');
+    const konukKutu = $('#acc-guest');
+    const korumaliKutu = $('#acc-safe');
+    const girisKutu = $('#acc-login');
+
+    if (!info.hazir) {
+      if (durum) durum.textContent = 'SUNUCUYA BAGLANILIYOR';
+      if (rozet) { rozet.textContent = '…'; rozet.className = 'acc-badge'; }
+      if (aciklama) aciklama.textContent = 'Hesabin yuklenince burada gorunecek.';
+      if (konukKutu) konukKutu.hidden = true;
+      if (korumaliKutu) korumaliKutu.hidden = true;
+      if (girisKutu) girisKutu.hidden = true;
+      return;
+    }
+
+    if (info.korumali) {
+      if (durum) durum.textContent = info.user ? info.user.toUpperCase() : 'KORUMALI HESAP';
+      if (rozet) { rozet.textContent = 'KORUMALI'; rozet.className = 'acc-badge ok'; }
+      if (aciklama) {
+        aciklama.textContent = 'Ilerlemen bu kullanici adina bagli. Baska bir cihazda ' +
+          'kullanici adin ve sifrenle girersen kariyerin ve koleksiyonun seninle gelir.';
+      }
+    } else {
+      if (durum) durum.textContent = 'KONUK HESAP';
+      if (rozet) { rozet.textContent = 'KORUMASIZ'; rozet.className = 'acc-badge warn'; }
+      if (aciklama) {
+        aciklama.textContent = 'Ilerlemen sunucuda duruyor ama yalnizca bu cihaza bagli. ' +
+          'Bir kullanici adi ve sifre belirlersen telefonunu degistirsen de kaybolmaz.';
+      }
+    }
+    if (konukKutu) konukKutu.hidden = info.korumali;
+    if (korumaliKutu) korumaliKutu.hidden = !info.korumali;
+    if (girisKutu) girisKutu.hidden = info.korumali;
+
+    const ozet = $('#acc-sum');
+    if (ozet && s) {
+      ozet.textContent = '';
+      const satir = [
+        ['SEVIYE', s.level],
+        ['DERECE', s.tier.name],
+        ['KUPA', s.cups.farkli + ' / ' + s.cups.total],
+        ['SIRALAMA', info.rank ? '#' + info.rank : '—']
+      ];
+      for (const [ad, deger] of satir) {
+        const k = el('div', 'acc-cell');
+        k.appendChild(el('b', null, String(deger)));
+        k.appendChild(el('span', null, ad));
+        ozet.appendChild(k);
+      }
+    }
+    accountBusy(false);
+  }
+
+  /* Istek sunucuya gidip donene kadar dugmeleri kilitler: oyuncu ard arda
+   * basip ayni istegi iki kez gondermesin. */
+  function accountBusy(on) {
+    for (const sel of ['#acc-claim-btn', '#acc-login-btn', '#acc-pass-btn', '#acc-logout-btn']) {
+      const b = $(sel);
+      if (b) b.disabled = !!on;
+    }
+  }
+
+  /* ------------------------------------------------------------ siralama */
+
+  function board(m) {
+    const liste = $('#board-list');
+    if (!liste) return;
+    liste.textContent = '';
+
+    if (!m || !m.list || !m.list.length) {
+      liste.appendChild(el('p', 'hint', 'Henuz kimse puan toplamamis. Ilk sen ol.'));
+      return;
+    }
+
+    const benimId = root.Account && root.Account.durum ? root.Account.durum.id : null;
+    for (const r of m.list) {
+      const satir = el('div', 'board-row' + (r.id === benimId ? ' me' : ''));
+      satir.appendChild(el('span', 'board-rank' + (r.sira <= 3 ? ' top' : ''), String(r.sira)));
+
+      const orta = el('div', 'board-who');
+      orta.appendChild(el('b', null, r.name));
+      const alt = el('span', 'board-sub');
+      alt.textContent = r.tier + ' — SEVIYE ' + r.level;
+      orta.appendChild(alt);
+      satir.appendChild(orta);
+
+      const sag = el('div', 'board-stat');
+      sag.appendChild(el('b', null, r.cups + ' kupa'));
+      sag.appendChild(el('span', null, r.turnuva ? r.turnuva + ' turnuva' : '—'));
+      satir.appendChild(sag);
+
+      liste.appendChild(satir);
+    }
+
+    const benim = $('#board-me');
+    if (benim) {
+      benim.textContent = m.me
+        ? 'Siralaman: #' + m.me
+        : 'Henuz siralamada degilsin — bir mac kazanmak yeter.';
+    }
+  }
+
   root.Screens = {
     menuChip, menuTourney,
     career, collection,
+    account, accountBusy, board,
     today, bracket, hideBracket, tourneyMode, tourneyStatus, sureMetni,
     buildReactKit, showReact, clearReacts, reactKitOpen,
     cupWin, levelUp

@@ -100,10 +100,80 @@
         <span class="coll-strip-go">TUMUNU GOR →</span>
       </button>
 
+      <div class="menu">
+        <button class="btn" data-go="board">SIRALAMA</button>
+        <button class="btn btn-ghost" data-go="account">HESABIM</button>
+      </div>
+
       <p class="hint">
         Her mac seviye kazandirir. Her 5 seviyede bir derece atlarsin.
         Kupalar yalnizca gunun turnuvasini kazanarak gelir.
       </p>
+    </div>
+  </section>
+
+  <!-- ====================== HESAP ====================== -->
+  <section class="screen" id="screen-account">
+    <button class="btn-back" data-go="career" aria-label="Geri"><span>←</span>GERI</button>
+    <div class="stack">
+      <h2 class="title">HESABIM</h2>
+
+      <div class="acc-head">
+        <b id="acc-state">KONUK HESAP</b>
+        <span class="acc-badge warn" id="acc-badge">KORUMASIZ</span>
+      </div>
+      <p class="hint" id="acc-note"></p>
+
+      <div class="acc-sum" id="acc-sum"></div>
+
+      <!-- konuk hesap: kullanici adi + sifre belirle -->
+      <div class="acc-box" id="acc-guest" hidden>
+        <h3 class="acc-title">HESABINI KORU</h3>
+        <p class="hint">Telefonunu degistirsen bile kariyerin ve koleksiyonun seninle gelsin.</p>
+        <input class="name-input small" id="acc-user" maxlength="16" placeholder="Kullanici adi"
+               autocomplete="username" spellcheck="false" autocapitalize="none">
+        <input class="name-input small" id="acc-pass" maxlength="64" type="password"
+               placeholder="Sifre (en az 4)" autocomplete="new-password">
+        <button class="btn btn-primary" data-action="accClaim" id="acc-claim-btn">KAYDET</button>
+      </div>
+
+      <!-- korumali hesap: sifre degistir / cikis -->
+      <div class="acc-box" id="acc-safe" hidden>
+        <h3 class="acc-title">SIFRENI DEGISTIR</h3>
+        <input class="name-input small" id="acc-old" maxlength="64" type="password"
+               placeholder="Eski sifre" autocomplete="current-password">
+        <input class="name-input small" id="acc-new" maxlength="64" type="password"
+               placeholder="Yeni sifre" autocomplete="new-password">
+        <button class="btn" data-action="accPass" id="acc-pass-btn">DEGISTIR</button>
+        <button class="btn btn-ghost" data-action="accLogout" id="acc-logout-btn">BU CIHAZDAN CIK</button>
+      </div>
+
+      <!-- baska cihazdaki hesaba gir -->
+      <div class="acc-box" id="acc-login" hidden>
+        <h3 class="acc-title">BASKA CIHAZDAKI HESABIM</h3>
+        <p class="hint">Daha once bir hesap actiysan buradan gir. Bu cihazdaki konuk ilerleme kalir, hesaba karismaz.</p>
+        <input class="name-input small" id="acc-luser" maxlength="16" placeholder="Kullanici adi"
+               autocomplete="username" spellcheck="false" autocapitalize="none">
+        <input class="name-input small" id="acc-lpass" maxlength="64" type="password"
+               placeholder="Sifre" autocomplete="current-password">
+        <button class="btn" data-action="accLogin" id="acc-login-btn">GIRIS YAP</button>
+      </div>
+
+      <p class="credit">
+        Sifren sunucuda duz metin olarak tutulmaz. Hesap yalnizca oyun
+        ilerlemeni saklar; e-posta ya da telefon istenmez.
+      </p>
+    </div>
+  </section>
+
+  <!-- ====================== SIRALAMA ====================== -->
+  <section class="screen" id="screen-board">
+    <button class="btn-back" data-go="career" aria-label="Geri"><span>←</span>GERI</button>
+    <div class="stack">
+      <h2 class="title">SIRALAMA</h2>
+      <p class="hint" id="board-me"></p>
+      <div class="board-list" id="board-list"></div>
+      <p class="credit">En yuksek puanli 50 oyuncu. Puan her macta artar, turnuva en cok kazandirir.</p>
     </div>
   </section>
 
@@ -456,7 +526,9 @@
 <script src="js/net.js"></script>
 <script src="js/icons.js"></script>
 <script src="js/cups.js"></script>
+<script src="js/career.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/account.js"></script>
 <script src="js/reactions.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/screens.js"></script>

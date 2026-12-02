@@ -21,12 +21,23 @@ const Bot = require('./bot.js');
 const Roster = require('./roster.js');
 const Tour = require('./tournament.js');
 const Reactions = require('../client/js/reactions.js');
+const Career = require('../client/js/career.js');
+const Accounts = require('./accounts.js');
 
 const PORT = Number(process.env.PORT || 8080);
 const CLIENT_DIR = path.resolve(__dirname, '..', 'client');
 const TURN_MS = CONFIG.TURN_SECONDS * 1000;
 const GRACE_MS = CONFIG.RECONNECT_GRACE_MS;
 const ROUND_BREAK_MS = 2600;
+
+/* Oyuncu hesaplari. Veri dizini disaridan verilebilir (FOURHIT_DATA), cunku
+ * yayinda kod dizini guncellemeyle degisirken hesap dosyasi KALMALIDIR. */
+const accounts = Accounts.open({
+  file: process.env.FOURHIT_DATA
+    ? path.resolve(process.env.FOURHIT_DATA, 'accounts.json')
+    : undefined,
+  log: (...a) => log(...a)
+});
 
 /* ---------------------------------------------------------------- statik */
 
@@ -49,11 +60,26 @@ const server = http.createServer((req, res) => {
       players: players.size, sockets: wss.clients.size,
       queue: queue.length, rematches: rematches.size,
       brackets: brackets.size, tourLobby: lobby ? lobby.tokens.length : 0,
+      accounts: accounts.stats(),
       rssMB: +(mem.rss / 1048576).toFixed(1),
       heapMB: +(mem.heapUsed / 1048576).toFixed(1),
       uptime: process.uptime() | 0
     }));
   }
+  // Siralama tablosu HTTP'den de okunabilir: vitrin sayfasi ve disaridan
+  // bakmak isteyen (oyun acmadan) icin. Salt okunur, kimlik istemez.
+  if (req.url === '/api/board' || req.url.startsWith('/api/board?')) {
+    res.writeHead(200, {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'public, max-age=30'
+    });
+    return res.end(JSON.stringify({
+      ok: true,
+      dayKey: Tour.cupForNow().dayKey,
+      list: accounts.top(50, Tour.cupForNow().dayKey)
+    }));
+  }
+
   let rel = decodeURIComponent((req.url || '/').split('?')[0]);
   if (rel === '/') rel = '/index.html';
   const file = path.join(CLIENT_DIR, path.normalize(rel).replace(/^([/\\])+/, ''));
@@ -92,6 +118,101 @@ function broadcast(room, obj) {
     const w = players.get(tok);
     if (w) send(w, obj);
   }
+}
+
+/* ---------------------------------------------------------------- hesap
+ *
+ * Her oyuncunun bir hesabi vardir; konuk hesap bile olsa kayit SUNUCUDADIR
+ * (bkz. server/accounts.js). Oturum anahtari (player.token) baglanti omurlu,
+ * hesap anahtari (acc) kalicidir.
+ *
+ * PUANI SUNUCU VERIR. Istemci "su kadar puan ekle" diyemez, yalnizca olayin
+ * adini soyleyebilir; miktari Career.xpFor belirler.
+ */
+
+/* Hesabin istemciye gonderilen hali. Yeni anahtar uretildiyse (ilk hesap ya
+ * da baska cihazdan giris) yalnizca O ANDA bir kez gonderilir. */
+function sendAccount(p, key, extra) {
+  if (!p || !p.acc) return;
+  send(p, Object.assign({
+    t: 'account',
+    key: key || undefined,
+    profile: Accounts.gorunum(p.acc),
+    rank: accounts.rankOf(p.acc),
+    dayKey: Tour.cupForNow().dayKey
+  }, extra || {}));
+}
+
+/* Baglanan oyuncuyu hesabina baglar. Hicbir kosulda kapida birakmaz:
+ * anahtar yoksa ya da tutmuyorsa yeni bir konuk hesap acilir.
+ * Yeni anahtar uretildiyse onu dondurur (istemci saklayacak). */
+function attachAccount(p, m) {
+  const kimlik = m.auth && m.auth.id, anahtar = m.auth && m.auth.key;
+  let yeni = null;
+  let acc = (kimlik && anahtar) ? accounts.auth(String(kimlik), String(anahtar)) : null;
+
+  if (!acc) {
+    const r = accounts.create(p.name, p.color);
+    acc = r.acc;
+    yeni = r.key;
+    // Hesap sistemi gelmeden once cihazda biriken ilerleme bir kez aktarilir
+    if (m.snapshot) accounts.migrate(acc, m.snapshot);
+    log('yeni hesap', acc.id, acc.name);
+  }
+
+  p.acc = acc;
+  p.anahtar = anahtar && !yeni ? String(anahtar) : yeni;   // CIKIS icin gerekli
+  if (m.name) accounts.rename(acc, m.name);
+  if (m.color) accounts.setColor(acc, p.color);
+  p.name = acc.name;
+  applyPending(p, m.pending);
+  refreshRank(p);
+  return yeni;
+}
+
+/* Basit kova sayaci. Hesap mesajlari (sifre denemesi, siralama istegi) ve
+ * yerel puan bildirimleri dakikada bir ust sinirla sinirlanir: tek bir
+ * istemci sunucuyu yormasin, sifre de kaba kuvvetle denenmesin. */
+function tokenAl(p, ad, dakikada) {
+  if (!p) return false;
+  const now = Date.now();
+  p.limits = p.limits || {};
+  const k = p.limits[ad];
+  if (!k || now - k.at > 60000) { p.limits[ad] = { n: 1, at: now }; return true; }
+  if (k.n >= dakikada) return false;
+  k.n++;
+  return true;
+}
+
+function grantXp(p, reason, level) {
+  if (!p || !p.acc) return null;
+  const r = accounts.addXp(p.acc, reason, level);
+  if (r) send(p, Object.assign({ t: 'xp' }, r));
+  return r;
+}
+
+/* Tabloda gosterilen seviye/kupa artik istemcinin bildirdigi sayi degil,
+ * hesabin kendi kaydidir. */
+function refreshRank(p) {
+  if (!p || !p.acc) return;
+  p.level = Career.levelFromXp(p.acc.xp).level;
+  p.cups = Object.keys(p.acc.cups).length;
+}
+
+/* Cevrimdisiyken (ya da sunucuya ulasilamazken) oynanan tek kisilik oyunlarin
+ * puani baglanti kurulunca toplu gonderilir. Sinirlidir: hesap sistemi hile
+ * kalkani degil, kayit yeridir - ama acik ucu da birakmayiz. */
+const YEREL_OLAY_SINIRI = 60;
+
+function applyPending(p, list) {
+  if (!p || !p.acc || !Array.isArray(list) || !list.length) return 0;
+  let n = 0;
+  for (const olay of list.slice(0, YEREL_OLAY_SINIRI)) {
+    const reason = olay && olay.r;
+    if (!Career.YEREL_SEBEPLER.includes(reason)) continue;   // online/turnuva buradan gecemez
+    if (accounts.addXp(p.acc, reason, olay.lv)) n++;
+  }
+  return n;
 }
 
 /* ---------------------------------------------------------------- odalar */
@@ -344,6 +465,17 @@ function endMatch(room, forfeitWinner) {
     if (w) { w.watching = null; send(w, { t: 'watchEnd', reason: 'bitti' }); }
   }
   room.watchers = [];
+
+  // Puan ve istatistik SUNUCUDA islenir: istemciye yalnizca sonucu bildiririz.
+  // Turnuva maclarinin puani tur bazlidir, onu onTourMatchEnd verir.
+  for (const p of room.players) {
+    if (p.isBot || !p.acc) continue;
+    const kazandi = p.seat === winner;
+    accounts.recordMatch(p.acc, kazandi);
+    if (!room.tour) grantXp(p, kazandi ? 'onlineKazan' : 'onlineKayip');
+    refreshRank(p);
+    sendAccount(p);
+  }
 
   // turnuva maciysa tabloyu ilerlet
   if (room.tour) onTourMatchEnd(room, winner);
@@ -644,15 +776,17 @@ setInterval(() => {
   for (const [dev, day] of dailyEntries) if (day !== today) dailyEntries.delete(dev);
 }, 3600000);
 
-/* Cihaz kimligi istemciden gelir (localStorage). Hesap sistemi olmadigi icin
- * hile korumasi DEGILDIR - veriyi silen oyuncu yeni hak kazanir. Amaci durust
- * oyuncunun iki sekmeden ayni gun iki kez girmesini engellemek. */
-function deviceOf(p) { return p.device || p.token; }
+/* Gunluk hak artik HESABA baglidir (server/accounts.js): tarayici verisini
+ * silmek yeni hak kazandirmaz. Cihaz kimligi ikinci emniyet kemeri olarak
+ * duruyor - ayni cihazdan iki ayri hesapla ayni gun iki kez girilmesin diye
+ * degil (bu serbest), ayni hesabin iki sekmesi ayni anda tabloya oturmasin
+ * diye. */
+function deviceOf(p) { return (p.acc && p.acc.id) || p.device || p.token; }
 
 function tourJoin(player) {
   if (player.tour || player.room) return;
   const dayKey = Tour.cupForNow().dayKey;
-  if (dailyEntries.get(deviceOf(player)) === dayKey) {
+  if (!accounts.canEnter(player.acc, dayKey) || dailyEntries.get(deviceOf(player)) === dayKey) {
     return send(player, { t: 'tourDenied', reason: 'bugun', dayKey });
   }
   queue = queue.filter(t => t !== player.token);
@@ -688,7 +822,12 @@ function closeLobby() {
   for (const p of humans) {
     p.tour = b.id;
     dailyEntries.set(deviceOf(p), b.dayKey);
+    // Hak BURADA yanar: tabloya oturdun, girdin sayilirsin. Kaydi sunucu
+    // tutar, boylece oyuncu uygulamayi silse de o gun ikinci kez giremez.
+    accounts.markEntered(p.acc, b.dayKey);
     send(p, { t: 'tourStart', bracket: Tour.view(b, p.token) });
+    grantXp(p, 'turnuvaKatil');
+    sendAccount(p);
   }
   log('turnuva basladi', b.id, humans.length + ' insan', b.cupName, '(' + b.dayKey + ')');
   setTimeout(() => startStage(b), 1800);
@@ -893,6 +1032,17 @@ function onTourMatchEnd(room, winner) {
   const widx = winner === 1 ? t.seat1 : t.seat2;
   if (!Tour.setResult(b, t.stage, t.i, widx, (room.score || [0, 0]).slice())) return;
 
+  // Turu gecen insan oyuncunun puani. Final ayri islenir (bkz. finishTour):
+  // sampiyonluk odulu kupayla birlikte verilir.
+  const kazanan = room.players.find(x => x.seat === winner);
+  if (kazanan && !kazanan.isBot && kazanan.acc && t.stage < 2) {
+    const info = Tour.stageInfo(t.stage);
+    accounts.recordStage(kazanan.acc, info && info.id);
+    grantXp(kazanan, t.stage === 0 ? 'turnuvaCeyrek' : 'turnuvaYari');
+    refreshRank(kazanan);
+    sendAccount(kazanan);
+  }
+
   for (const idx of [t.seat1, t.seat2]) {
     const e = Tour.entrant(b, idx);
     if (!e || !e.token || idx === widx) continue;
@@ -936,6 +1086,16 @@ function finishTour(b) {
     if (!isOnline(p)) continue;
     const idx = Tour.indexOfToken(b, tok);
     const won = idx >= 0 && idx === b.champion;
+
+    // KUPA VE SAMPIYONLUK ODULU SUNUCUDA ISLENIR: gunu, sampiyonu ve hesabi
+    // bilen taraf burasi. Istemci yalnizca kutlamayi gosterir.
+    if (won && p.acc) {
+      accounts.recordStage(p.acc, 'final');
+      accounts.markWon(p.acc, b.dayKey, b.cup);
+      grantXp(p, 'turnuvaSampiyon');
+      refreshRank(p);
+    }
+
     send(p, {
       t: 'tourEnd',
       bracket: Tour.view(b, tok),
@@ -943,8 +1103,12 @@ function finishTour(b) {
       champion: champ ? champ.name : '',
       won,
       cup: won ? b.cup : null,
+      // koleksiyondaki adet de sunucudan gelir: kutlama ekraninda "2. kez"
+      // yazabilmek icin istemcinin kendi sayimina guvenmesi gerekmez
+      adet: (won && p.acc) ? (p.acc.cups[b.cup] | 0) : 0,
       cupName: b.cupName, cupDay: b.cupDay, dayKey: b.dayKey
     });
+    sendAccount(p);
   }
   log('turnuva bitti', b.id, 'sampiyon', champ ? champ.name : '?',
       champ && !champ.bot ? '(insan)' : '');
@@ -1062,6 +1226,11 @@ wss.on('connection', (ws, req) => {
   ws.on('pong', () => { ws.isAlive = true; });
 
   ws.on('message', (raw) => {
+    // Devasa ya da sagnak mesajlar daha ayristirilmadan elenir: tek bir
+    // istemci sunucunun bellegini ve islemcisini mesgul edememeli.
+    if (raw.length > 16384) { try { ws.close(1009, 'cok buyuk'); } catch (e) {} return; }
+    if (player && !tokenAl(player, 'mesaj', 600)) return;
+
     let m;
     try { m = JSON.parse(raw); } catch (e) { return; }
 
@@ -1085,9 +1254,12 @@ wss.on('connection', (ws, req) => {
         player.name = m.name || player.name;
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         if (m.device) player.device = String(m.device).slice(0, 48);
-        if (m.level) player.level = Math.max(1, m.level | 0);
-        if (m.cups !== undefined) player.cups = Math.max(0, m.cups | 0);
+        // Ayni oturuma geri donen oyuncunun hesabi zaten bagli; yine de
+        // istemci baska bir hesapla gelmis olabilir (cihaz degisti, giris
+        // yapildi), o yuzden anahtar yeniden dogrulanir.
+        const yeniAnahtar = attachAccount(player, m);
         send(player, { t: 'welcome', id: player.id, token: player.token, name: player.name, resumed: true });
+        sendAccount(player, yeniAnahtar);
         const room = player.room && rooms.get(player.room);
         if (room) {
           const opp = opponentOf(room, player);
@@ -1109,14 +1281,18 @@ wss.on('connection', (ws, req) => {
         name: (m.name || '').toString().slice(0, 16) || Bot.randomName(),
         ws, room: null, seat: 0, graceTimer: null,
         color: CONFIG.colorById(m.color).id,
-        // turnuvanin gunluk hakki cihaza baglidir (bkz. tourJoin)
+        // turnuvanin gunluk hakki HESABA baglidir (bkz. tourJoin); cihaz
+        // kimligi yalnizca ikinci bir emniyet kemeri olarak tutulur
         device: m.device ? String(m.device).slice(0, 48) : null,
-        level: Math.max(1, m.level | 0) || 1,
-        cups: Math.max(0, m.cups | 0),
+        level: 1,
+        cups: 0,
+        acc: null,
         tour: null, reactAt: 0, reactCount: 0
       };
       players.set(token, player);
+      const yeniAnahtar = attachAccount(player, m);
       send(player, { t: 'welcome', id: player.id, token, name: player.name });
+      sendAccount(player, yeniAnahtar);
       return;
     }
 
@@ -1260,6 +1436,92 @@ wss.on('connection', (ws, req) => {
         break;
       }
 
+      /* ------------------------------------------------------------ hesap
+       *
+       * Konuk hesap otomatik acilir; buradaki mesajlar yalnizca hesabi
+       * KORUMAK (kullanici adi + sifre) ve BASKA CIHAZDAN girmek icindir.
+       */
+
+      // Puanli yerel olay (tek kisilik oyun). Miktari istemci soylemez.
+      case 'xp': {
+        if (!Career.YEREL_SEBEPLER.includes(m.reason)) break;
+        if (!tokenAl(player, 'xp', 30)) break;
+        grantXp(player, m.reason, m.level);
+        break;
+      }
+
+      case 'accountClaim': {
+        if (!tokenAl(player, 'hesap', 8)) {
+          send(player, { t: 'accountErr', op: 'claim', err: 'cokHizli' });
+          break;
+        }
+        const r = accounts.claim(player.acc, m.user, m.pass);
+        if (r.err) { send(player, { t: 'accountErr', op: 'claim', err: r.err }); break; }
+        log('hesap korundu', player.acc.id, player.acc.user);
+        sendAccount(player, null, { ok: 'claim' });
+        break;
+      }
+
+      case 'accountLogin': {
+        if (!tokenAl(player, 'hesap', 8)) {
+          send(player, { t: 'accountErr', op: 'login', err: 'cokHizli' });
+          break;
+        }
+        if (player.room || player.tour) {
+          send(player, { t: 'accountErr', op: 'login', err: 'macta' });
+          break;
+        }
+        const r = accounts.login(m.user, m.pass);
+        if (r.err) { send(player, { t: 'accountErr', op: 'login', err: r.err }); break; }
+        player.acc = r.acc;
+        player.anahtar = r.key;
+        player.name = r.acc.name;
+        refreshRank(player);
+        log('hesaba girildi', r.acc.id, r.acc.user);
+        send(player, { t: 'welcome', id: player.id, token: player.token, name: player.name });
+        sendAccount(player, r.key, { ok: 'login' });
+        break;
+      }
+
+      case 'accountPass': {
+        if (!tokenAl(player, 'hesap', 8)) {
+          send(player, { t: 'accountErr', op: 'pass', err: 'cokHizli' });
+          break;
+        }
+        const r = accounts.changePass(player.acc, m.old, m.pass);
+        if (r.err) send(player, { t: 'accountErr', op: 'pass', err: r.err });
+        else sendAccount(player, null, { ok: 'pass' });
+        break;
+      }
+
+      // CIKIS: yalnizca BU cihazin anahtari duser, hesap ve diger cihazlar
+      // yerinde kalir. Cikan oyuncuya yeni bir konuk hesap acilir.
+      case 'accountLogout': {
+        if (player.room || player.tour) {
+          send(player, { t: 'accountErr', op: 'logout', err: 'macta' });
+          break;
+        }
+        accounts.revoke(player.acc, player.anahtar);
+        const r = accounts.create(player.name, player.color);
+        player.acc = r.acc;
+        player.anahtar = r.key;
+        refreshRank(player);
+        sendAccount(player, r.key, { ok: 'logout' });
+        break;
+      }
+
+      case 'board': {
+        if (!tokenAl(player, 'board', 20)) break;
+        const gun = Tour.cupForNow().dayKey;
+        send(player, {
+          t: 'board',
+          dayKey: gun,
+          list: accounts.top(50, gun),
+          me: player.acc ? accounts.rankOf(player.acc) : 0
+        });
+        break;
+      }
+
       case 'ping': send(player, { t: 'pong', ts: m.ts }); break;
     }
   });
@@ -1302,6 +1564,38 @@ setInterval(() => {
   });
 }, 25000);
 
+/* Hesaplar belirli araliklarla da diske yazilir: surec beklenmedik sekilde
+ * olurse (OOM, kernel) en fazla bu kadar ilerleme kaybolur. */
+setInterval(() => accounts.flush(), 30000).unref();
+
+/* Duzgun kapanis: pm2 reload / systemctl restart once SIGTERM gonderir.
+ * Son yazmayi burada yapariz, yoksa son dakikanin puani kaybolur. */
+let kapaniyor = false;
+function kapat(sinyal) {
+  if (kapaniyor) return;
+  kapaniyor = true;
+  log('kapaniyor (' + sinyal + ') - hesaplar yaziliyor');
+  accounts.flush();
+  try { wss.close(); } catch (e) {}
+  server.close(() => process.exit(0));
+  // Acik oyun baglantilari kapanmasa da surec 3 saniyede biter
+  setTimeout(() => process.exit(0), 3000).unref();
+}
+process.on('SIGTERM', () => kapat('SIGTERM'));
+process.on('SIGINT', () => kapat('SIGINT'));
+
+/* Beklenmedik hata sunucuyu dusurmesin: oda durumu bellekte oldugu icin
+ * cokme TUM maclari keser. Hata gunluge yazilir, surec yasamaya devam eder;
+ * pm2 yine de bellek sinirini asarsa yeniden baslatir. */
+process.on('uncaughtException', (e) => {
+  log('YAKALANMAYAN HATA:', e && e.stack || e);
+  accounts.flush();
+});
+process.on('unhandledRejection', (e) => {
+  log('YAKALANMAYAN SOZ:', e && e.stack || e);
+});
+
 server.listen(PORT, () => {
   log('FourHit sunucu calisiyor  http://localhost:' + PORT + '   ws yolu ' + CONFIG.WS_PATH);
+  log('hesap dosyasi:', accounts.file, '(' + accounts.size + ' hesap)');
 });

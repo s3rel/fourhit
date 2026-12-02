@@ -291,8 +291,7 @@
 
     // tek kisilikte mac bitmez, seri devam eder
     if (app.mode === 'cpu' && winner === app.youSeat) {
-      root.Profile.addXp(root.Profile.XP.oyunKazan, 'oyun');
-      refreshCareerChip();
+      awardLocal('oyun');
     }
     const matchOver = app.mode !== 'cpu' && app.score[winner - 1] >= C.WINS_TO_WIN;
     if (app.mode === 'cpu') {
@@ -375,7 +374,7 @@
     if (app.mode !== 'local') {
       const kazandi = winner === app.youSeat;
       root.Profile.recordMatch(kazandi);
-      if (kazandi) award(root.Profile.XP.cpuKazan[app.level] || 4, 'CPU galibiyeti');
+      if (kazandi) awardLocal('cpu', app.level);
     }
     stopTimer();
     view.setEnabled(false);
@@ -579,7 +578,6 @@
       UI.show('tourney');
       renderTourney();
       Sfx.play('join');
-      award(root.Profile.XP.turnuvaKatil, 'turnuvaya katilim');
       UI.toast(m.bracket.cupName + ' turnuvasi — 8 kisi, tek eleme', 3200, 'ok');
     });
 
@@ -651,7 +649,9 @@
       if (m.won && m.cup) {
         // Kupayi SUNUCU verir: gunu ve sampiyonu bilen taraf orasi.
         const cup = root.Cups.byId[m.cup] || root.Cups.forDay(m.cupDay);
-        const adet = root.Profile.markWon(m.dayKey, m.cup);
+        // Kupayi ve adedi SUNUCU bildirir: koleksiyonun sayimi istemciye
+        // birakilmaz (bkz. finishTour).
+        const adet = m.adet || root.Profile.cupCount(m.cup) || 1;
         Sfx.play('match');
         root.Screens.cupWin(cup, adet);
       } else {
@@ -662,14 +662,41 @@
 
     net.on('left', () => { stopQueueTicker(); UI.onlineMode('menu'); });
 
+    /* ------------------------------------------------------------ hesap
+     *
+     * Kariyerin, koleksiyonun ve gunluk turnuva hakkinin ASIL KAYDI
+     * sunucudadir. Buraya gelen her 'account' mesaji yerel kopyayi tazeler.
+     */
+    net.on('account', (m) => {
+      root.Account.apply(m);
+      refreshCareerChip();
+      if (UI.current === 'career') renderCareer();
+      if (UI.current === 'account') renderAccount();
+      if (UI.current === 'tourney') renderTourney();
+      if (m.ok === 'claim') UI.toast('Hesabin korundu. Artik baska cihazdan da girebilirsin.', 3600, 'ok');
+      if (m.ok === 'login') UI.toast('Hesabina girildi — hos geldin ' + (m.profile.name || '') + '.', 3200, 'ok');
+      if (m.ok === 'pass') UI.toast('Sifren degistirildi.', 2600, 'ok');
+      if (m.ok === 'logout') UI.toast('Cikis yapildi. Bu cihazda yeni bir konuk hesap acildi.', 3200, 'info');
+    });
+
+    net.on('xp', (m) => awardRemote(m));
+
+    net.on('accountErr', (m) => {
+      UI.toast(root.Account.hataMetni(m.err), 3400, 'bad');
+      root.Screens.accountBusy(false);
+    });
+
+    net.on('board', (m) => {
+      app.board = m;
+      if (UI.current === 'board') root.Screens.board(m);
+    });
+
     let token = null;
     try { token = sessionStorage.getItem('fourhit.token'); } catch (e) {}
     net.token = token;
-    // sunucu gunluk turnuva hakkini cihaza baglar, tabloda da seviye gosterir
-    net.extra = () => {
-      const sm = root.Profile.summary();
-      return { device: root.Profile.deviceId(), level: sm.level, cups: sm.cups.farkli };
-    };
+    // Hesap anahtari, bekleyen cevrimdisi puanlar ve (ilk kez baglaniyorsak)
+    // hesap oncesi birikmis ilerleme 'hello' ile birlikte gider.
+    net.extra = () => root.Account.helloFields();
     net.connect(S.name || undefined);   // ad bossa sunucu rastgele bir tane atar
     return net;
   }
@@ -869,16 +896,14 @@
     closeReactKit();
     const youWon = m.winner === app.youSeat;
     Sfx.play(youWon ? 'match' : 'lose');
-    root.Profile.recordMatch(youWon);
+    // Istatistik ve puan SUNUCUDA islenir; buraya 'xp' ve 'account'
+    // mesajlariyla doner (bkz. ensureNet).
 
     // TURNUVA MACI: siradaki adimi tablo belirler (tourBracket / tourOut /
     // tourEnd). Rovans ya da yeni rakip dugmesi gostermek akisi bozardi.
     if (app.tourStage) {
       const st = app.tourStage;
-      if (youWon) {
-        root.Profile.recordStage((C.TOURNEY.STAGES[st.stage] || {}).id);
-        award(stageXp(st.stage), stageName(st.stage) + ' kazandin');
-      }
+
       // Kazandiysak TABLOYA doneriz: siradaki rakibi belirleyecek maclar
       // hala oynaniyor olabilir, orada bekler (istersek canli izleriz).
       if (youWon) {
@@ -905,8 +930,6 @@
       });
     }
 
-    award(youWon ? root.Profile.XP.onlineKazan : root.Profile.XP.onlineKayip,
-          youWon ? 'online galibiyet' : 'online mac');
     UI.overlay({
       title: !m.winner ? 'BERABERE' : (youWon ? 'MACI KAZANDIN' : 'MACI KAYBETTIN'),
       tone: !m.winner ? '' : (youWon ? 'win' : 'lose'),
@@ -1158,6 +1181,49 @@
    * artan bir sayinin motive edici bir yani yok.
    */
 
+  /* Cevrimdisi de kazanilabilen puan (tek kisilik oyun). Yerel kopyaya hemen
+   * islenir, ayrica sunucuya bildirilir; baglanti yoksa kuyruga girer ve bir
+   * sonraki aciliste gider (bkz. profile.js addLocal). */
+  function awardLocal(reason, level) {
+    const r = root.Profile.addLocal(reason, level);
+    if (!r) return null;
+    if (app.net && app.net.state === 'bagli') {
+      app.net.send({ t: 'xp', reason: reason, level: level });
+      root.Profile.clearPending();
+    }
+    return goster(r);
+  }
+
+  /* Sunucudan gelen puan sonucu: toplam puan sunucudan alinir. */
+  function awardRemote(m) {
+    const r = root.Profile.applyXp(m);
+    return r ? goster(r) : null;
+  }
+
+  function goster(r) {
+    if (r.leveledUp) {
+      Sfx.play('match');
+      root.Screens.levelUp(r);
+    } else if (r.gain > 0) {
+      UI.toast('+' + r.gain + ' puan' + (r.reason ? ' — ' + xpAdi(r.reason) : ''), 1800, 'ok');
+    }
+    refreshCareerChip();
+    return r;
+  }
+
+  /* Puan sebeplerinin oyuncuya gosterilen adlari. */
+  const XP_ADI = {
+    oyun: 'oyun kazandin',
+    cpu: 'CPU galibiyeti',
+    onlineKazan: 'online galibiyet',
+    onlineKayip: 'online mac',
+    turnuvaKatil: 'turnuvaya katilim',
+    turnuvaCeyrek: 'ceyrek final',
+    turnuvaYari: 'yari final',
+    turnuvaSampiyon: 'SAMPIYONLUK'
+  };
+  function xpAdi(r) { return XP_ADI[r] || r; }
+
   function award(n, reason) {
     const r = root.Profile.addXp(n, reason);
     if (r.leveledUp) {
@@ -1178,6 +1244,63 @@
   }
 
   function renderCareer() { root.Screens.career(root.Profile.summary()); }
+
+  /* ----------------------------------------------------------- hesap ekrani */
+
+  function renderAccount() {
+    ensureNet();                       // hesap sunucudan gelir
+    root.Screens.account(root.Account.info(), root.Profile.summary());
+  }
+
+  function accField(sel) {
+    const el = $(sel);
+    return el ? el.value : '';
+  }
+  function accClear(list) {
+    for (const sel of list) { const el = $(sel); if (el) el.value = ''; }
+  }
+
+  function accClaim() {
+    const user = accField('#acc-user').trim(), pass = accField('#acc-pass');
+    if (user.length < 3) return UI.toast('Kullanici adi en az 3 karakter olmali', 2600, 'warn');
+    if (pass.length < 4) return UI.toast('Sifre en az 4 karakter olmali', 2600, 'warn');
+    root.Screens.accountBusy(true);
+    ensureNet().send({ t: 'accountClaim', user: user, pass: pass });
+    accClear(['#acc-pass']);
+  }
+
+  function accLogin() {
+    const user = accField('#acc-luser').trim(), pass = accField('#acc-lpass');
+    if (!user || !pass) return UI.toast('Kullanici adi ve sifre gerekli', 2600, 'warn');
+    root.Screens.accountBusy(true);
+    ensureNet().send({ t: 'accountLogin', user: user, pass: pass });
+    accClear(['#acc-lpass']);
+  }
+
+  function accPass() {
+    const eski = accField('#acc-old'), yeni = accField('#acc-new');
+    if (!eski || yeni.length < 4) return UI.toast('Eski sifre ve en az 4 karakterlik yeni sifre gerekli', 3000, 'warn');
+    root.Screens.accountBusy(true);
+    ensureNet().send({ t: 'accountPass', old: eski, pass: yeni });
+    accClear(['#acc-old', '#acc-new']);
+  }
+
+  /* Cikis ilerlemeyi SILMEZ, yalnizca bu cihazi hesaptan ayirir. Yine de
+   * geri donusu kullanici adi + sifre gerektirdigi icin onay sorulur. */
+  function accLogout() {
+    const bilgi = root.Account.info();
+    if (!bilgi.korumali) return UI.toast('Konuk hesaptan cikis yapilmaz', 2600, 'warn');
+    if (!confirm('Bu cihazdan cikilsin mi? Ilerlemen hesapta kalir, geri girmek icin kullanici adin ve sifren gerekir.')) return;
+    root.Screens.accountBusy(true);
+    ensureNet().send({ t: 'accountLogout' });
+  }
+
+  /* --------------------------------------------------------- siralama */
+
+  function renderBoard() {
+    ensureNet().send({ t: 'board' });
+    root.Screens.board(app.board || null);
+  }
 
   function renderCups() {
     root.Screens.collection(root.Profile.collection(), (it) => {
@@ -1267,14 +1390,9 @@
     return 'Tur tamamlandi, siradaki eslesme aciliyor…';
   }
 
-  /* Turnuvada her tur kendi puanini verir; finali kazanmak ayrica kupa. */
-  function stageXp(stage) {
-    const P = root.Profile.XP;
-    // Final ayri: sampiyonluk odulu sabit degil, oyuncuyu her seviyede
-    // TAM IKI SEVIYE atlatacak kadar hesaplanir.
-    if (stage === 2) return root.Profile.championXp();
-    return [P.turnuvaCeyrek, P.turnuvaYari][stage] || P.turnuvaCeyrek;
-  }
+  /* Turnuvada her tur kendi puanini verir; finali kazanmak ayrica kupa.
+   * Miktari SUNUCU hesaplar ve 'xp' mesajiyla bildirir (bkz. server.js
+   * onTourMatchEnd / finishTour), bu yuzden burada tablo tutulmaz. */
   function stageName(stage) {
     const st = C.TOURNEY.STAGES[stage];
     return st ? st.name : 'TUR';
@@ -1399,6 +1517,8 @@
       if (el.dataset.go === 'menu') refreshCareerChip();
       if (el.dataset.go === 'career') renderCareer();
       if (el.dataset.go === 'cups') renderCups();
+      if (el.dataset.go === 'account') renderAccount();
+      if (el.dataset.go === 'board') renderBoard();
       if (el.dataset.go === 'tourney') { ensureNet(); renderTourney(); }
       // demo yalnizca ayarlar ekranindayken donsun
       if (el.dataset.go === 'settings') settingsDemo().start();
@@ -1440,6 +1560,10 @@
         return;
       case 'demoNext': return settingsDemo().next();
       case 'tourJoin': return tourJoin();
+      case 'accClaim': return accClaim();
+      case 'accLogin': return accLogin();
+      case 'accPass': return accPass();
+      case 'accLogout': return accLogout();
       case 'watchStop': return stopWatching();
       case 'reactOpen': return openReactKit();
       case 'reactClose': return closeReactKit();
