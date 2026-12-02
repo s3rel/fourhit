@@ -147,13 +147,27 @@ jobs:
           # Apple'in API'si sertifikanin yalnizca ACIK kismini verir; eslesen
           # ozel anahtar .p12 dosyamizin icindedir. Anahtar verilmezse arac
           # "Cannot save Signing Certificates without certificate private key"
-          # deyip duser - ilk gercek derlemede tam olarak bu oldu.
+          # deyip duser.
           #
           # Anahtar verildiginde arac MEVCUT sertifikayi eslestirir, yenisini
-          # uretmez. Bu onemli: Apple'in uc sertifika siniri var ve hesapta
-          # zaten iki tane duruyor.
-          openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -nocerts -nodes -passin pass:"$CERT_PASSWORD" -legacy > "$RUNNER_TEMP/cert-key.pem" 2>/dev/null || openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -nocerts -nodes -passin pass:"$CERT_PASSWORD" > "$RUNNER_TEMP/cert-key.pem"
-          test -s "$RUNNER_TEMP/cert-key.pem"
+          # uretmez - Apple'in uc sertifika siniri var, ikisi zaten dolu.
+          #
+          # 'openssl pkcs12 -nocerts' ciktisi PEM blogundan ONCE "Bag
+          # Attributes" satirlari yazar ve arac bunu "is not valid" diyerek
+          # reddeder (olculdu). 'openssl pkey' ciktiyi temiz PEM'e indirger.
+          openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -nocerts -nodes -passin pass:"$CERT_PASSWORD" -legacy 2>/dev/null | openssl pkey -out "$RUNNER_TEMP/cert-key.pem" 2>/dev/null || openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -nocerts -nodes -passin pass:"$CERT_PASSWORD" 2>/dev/null | openssl pkey -out "$RUNNER_TEMP/cert-key.pem"
+          head -1 "$RUNNER_TEMP/cert-key.pem" | grep -q "BEGIN" || { echo "ozel anahtar cikarilamadi"; exit 1; }
+
+          # ANAHTARIN GUNLUGE SIZMAMASI ICIN MASKELEME
+          #
+          # Arac, anahtari gecersiz bulursa HATA METNINDE anahtarin kendisini
+          # yaziyor. Bir kez oldu: dagitim sertifikasinin ozel anahtari duz
+          # metin olarak kosu gunlugune dustu (kosular silindi). Her satiri
+          # ayri ayri maskeliyoruz; GitHub maskelenmis degeri gunlukte '***'
+          # olarak gosterir, boylece aracin ne yazdigi onemli olmaktan cikar.
+          while IFS= read -r satir; do
+            [ -n "$satir" ] && echo "::add-mask::$satir"
+          done < "$RUNNER_TEMP/cert-key.pem"
 
           app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --issuer-id "$ASC_ISSUER_ID" --key-id "$ASC_KEY_ID" --private-key "@file:$HOME/private_keys/AuthKey_$ASC_KEY_ID.p8" --certificate-key "@file:$RUNNER_TEMP/cert-key.pem" --create
 
