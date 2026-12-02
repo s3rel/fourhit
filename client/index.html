@@ -298,6 +298,16 @@
         </div>
       </div>
 
+      <div class="setting" id="setting-hatirlatma" hidden>
+        <h3 class="setting-q">Gunluk turnuva hatirlatmasi</h3>
+        <p class="setting-note">Turnuva gunde tek hak verir ve gece yarisi yenilenir. Istersen her gun ayni saatte hatirlatalim.</p>
+        <div class="seg" id="seg-hatirlatma">
+          <button class="seg-btn" data-set="hatirlatma" data-value="0">KAPALI</button>
+          <button class="seg-btn" data-set="hatirlatma" data-value="20">20:00</button>
+          <button class="seg-btn" data-set="hatirlatma" data-value="21">21:00</button>
+        </div>
+      </div>
+
       <div class="setting">
         <h3 class="setting-q">Hesap ve gizlilik</h3>
         <p class="setting-note">Ilerlemen sunucudaki hesabinda durur. Hangi verilerin tutuldugunu gizlilik metninde gorebilirsin.</p>
@@ -498,6 +508,8 @@
       <p id="cupwin-sub"></p>
       <div class="menu">
         <button class="btn btn-primary" data-action="cupwinClose">KOLEKSIYONA EKLE</button>
+        <button class="btn btn-renk btn-paylas" data-ikon="paylas"
+                data-action="cupwinShare" id="cupwin-share" hidden>PAYLAS</button>
       </div>
     </div>
   </div>
@@ -550,6 +562,7 @@
 <script src="js/profile.js"></script>
 <script src="js/account.js"></script>
 <script src="js/reactions.js"></script>
+<script src="js/native.js"></script>
 <script src="js/btnicons.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/screens.js"></script>

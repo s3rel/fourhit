@@ -90,12 +90,30 @@ function dikeyGecis(h1, h2, y0, y1) {
 
 /* ----------------------------------------------------------------- PNG */
 
-function png(t) {
-  const satirlar = Buffer.alloc((t.w * 4 + 1) * t.h);
+/* opts.alfasiz: alfa KANALINI tumden cikarir (RGB, renk turu 2).
+ *
+ * App Store, uygulama ikonunda alfa kanali ISTEMEZ - pikseller tamamen
+ * opak olsa bile kanalin varligi yuklemede "Invalid large app icon"
+ * hatasi verir. Bu yuzden ikon icin saydamligi dolduruyor olmak yetmez,
+ * kanalin kendisi yazilmamali. */
+function png(t, opts) {
+  const alfasiz = !!(opts && opts.alfasiz);
+  const kanal = alfasiz ? 3 : 4;
+  const satirlar = Buffer.alloc((t.w * kanal + 1) * t.h);
   for (let y = 0; y < t.h; y++) {
-    satirlar[y * (t.w * 4 + 1)] = 0;             // filtre yok
-    Buffer.from(t.px.buffer, y * t.w * 4, t.w * 4)
-      .copy(satirlar, y * (t.w * 4 + 1) + 1);
+    const satirBas = y * (t.w * kanal + 1);
+    satirlar[satirBas] = 0;                      // filtre yok
+    if (alfasiz) {
+      for (let x = 0; x < t.w; x++) {
+        const k = (y * t.w + x) * 4, h = satirBas + 1 + x * 3;
+        satirlar[h] = t.px[k];
+        satirlar[h + 1] = t.px[k + 1];
+        satirlar[h + 2] = t.px[k + 2];
+      }
+    } else {
+      Buffer.from(t.px.buffer, y * t.w * 4, t.w * 4)
+        .copy(satirlar, satirBas + 1);
+    }
   }
 
   function parca(tur, veri) {
@@ -110,8 +128,8 @@ function png(t) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(t.w, 0);
   ihdr.writeUInt32BE(t.h, 4);
-  ihdr[8] = 8;        // bit derinligi
-  ihdr[9] = 6;        // renk turu: RGBA
+  ihdr[8] = 8;                     // bit derinligi
+  ihdr[9] = alfasiz ? 2 : 6;       // renk turu: 2 = RGB, 6 = RGBA
   ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
 
   return Buffer.concat([

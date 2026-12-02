@@ -58,7 +58,10 @@
     //   'replay'  -> tur yeni bir tabla ile bastan baslar, skor degismez
     //   'longest' -> en uzun diziyi kuran turu alir (beraberlik birakmaz)
     lock: 'replay',
-    muted: false
+    muted: false,
+    // Gunluk turnuva hatirlatmasinin saati; 0 = kapali.
+    // Yalnizca uygulama surumunde kullanilir (yerel bildirim).
+    hatirlatma: 0
   };
 
   const STORE = 'fourhit.settings';
@@ -92,6 +95,7 @@
     s.name = (s.name || '').toString().trim().slice(0, 16);
     if (!PIECE_COLORS.some(c => c.id === s.color)) s.color = DEFAULTS.color;
     if (!PIECE_COLORS.some(c => c.id === s.color2)) s.color2 = DEFAULTS.color2;
+    s.hatirlatma = [0, 20, 21].includes(s.hatirlatma | 0) ? (s.hatirlatma | 0) : 0;
     return s;
   }
 

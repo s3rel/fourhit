@@ -1,0 +1,126 @@
+# FourHit - iOS derleme ve TestFlight yayini
+#
+# TETIKLEME: git ETIKETI. Dal itmesi derleme baslatmaz; yalnizca
+#   git tag ios-fourhit-1 && git push origin ios-fourhit-1
+# gibi bir etiket derleme uretir. Boylece her commit Apple'a yuklenmez.
+#
+# NEDEN CI: iOS derlemesi ve imzalama macOS + Xcode ister; gelistirme
+# Windows'ta yapiliyor. Derleme burada yapilir, cikti dogrudan
+# TestFlight'a gider.
+#
+# ILK CALISTIRMADAN ONCE Codemagic panelinde yapilacaklar:
+#   1. Depoyu bagla (github.com/s3rel/fourhit)
+#   2. Teams > Integrations > App Store Connect: "CodeMagic_ASC" adiyla
+#      API anahtarini ekle  (Issuer 5ccc1d35-4e95-4b1a-ba30-7dc8c7f0b247,
+#      Key SQZQ8LH3YP, .p8 dosyasi APPSTORE-YUKLE klasorunde)
+#   3. Code signing identities > iOS certificates: apple-dagitim.p12
+#      yuklenir (parola asmipos2026). YENI SERTIFIKA URETMEYIN - Apple'in
+#      ucluk sinirina takilir.
+#   4. App Store Connect'te uygulama kaydi ELLE acilmali; API bunu
+#      yapamiyor ("resource 'apps' does not allow CREATE").
+#      Bundle ID: com.asmipos.fourhit
+
+workflows:
+  ios-fourhit:
+    name: FourHit iOS - TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+
+    integrations:
+      app_store_connect: CodeMagic_ASC
+
+    environment:
+      vars:
+        BUNDLE_ID: "com.asmipos.fourhit"
+        XCODE_SCHEME: "App"
+        # Uygulamanin baglanacagi oyun sunucusu.
+        # ALAN ADI HAZIR OLUNCA burasi wss:// olmali; o zaman
+        # mobil/ios-ats.md icindeki gecici istisna da kalkar.
+        FOURHIT_SUNUCU: "ws://72.60.178.166:8090/ws"
+      xcode: latest
+      cocoapods: default
+      node: 20
+
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: "ios-fourhit-*"
+          include: true
+
+    scripts:
+      - name: Web varliklarini hazirla
+        script: |
+          set -e
+          cd mobil
+          npm install
+          FOURHIT_SUNUCU="$FOURHIT_SUNUCU" node hazirla.mjs
+          echo "--- www icerigi ---"
+          ls -la www | head -20
+
+      - name: iOS projesini uret
+        script: |
+          set -e
+          cd mobil
+          # ios/ klasoru depoda TUTULMAZ: uretilmis dosyalar surum
+          # gecmisini sisirir ve her Capacitor yukseltmesinde catisir.
+          # Her derlemede temiz uretilir.
+          if [ ! -d ios ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+          # Uygulama kimligi ve surumu
+          cd ios/App
+          /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName FourHit" App/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" App/Info.plist || true
+
+      - name: Uygulama ikonlarini yerlestir
+        script: |
+          set -e
+          cd mobil
+          node ikon-uret.mjs
+
+      - name: ATS istisnasi (gecici - alan adi gelince kaldirilacak)
+        script: |
+          set -e
+          cd mobil
+          node ats-uygula.mjs
+
+      - name: Imzalama
+        script: |
+          set -e
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE --create
+          keychain initialize
+          keychain add-certificates
+          xcode-project use-profiles
+
+      - name: Derle
+        script: |
+          set -e
+          cd mobil/ios/App
+          # Derleme numarasi: Apple ayni numarayi iki kez kabul etmez
+          agvtool new-version -all $(($BUILD_NUMBER + 1))
+          xcode-project build-ipa \
+            --workspace "App.xcworkspace" \
+            --scheme "$XCODE_SCHEME"
+
+    artifacts:
+      - mobil/ios/App/build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        # Dahili test grubu: kullanici kendi hesabiyla hemen deneyebilsin.
+        # Grup adi ASC'de ONCEDEN acilmis olmali.
+        beta_groups:
+          - "Ic Test"
+      email:
+        recipients:
+          - asmisoftware@gmail.com
+        notify:
+          success: true
+          failure: true

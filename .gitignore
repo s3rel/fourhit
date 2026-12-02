@@ -21,3 +21,11 @@ desktop.ini
 
 # sunucudaki oyuncu hesaplari (yayin verisi, kodla birlikte gitmez)
 server/data/
+
+# mobil sarmalayici: uretilmis dosyalar
+# www/  -> client/ klasorunun kopyasi (mobil/hazirla.mjs uretir)
+# ios/  -> Capacitor uretir; her yukseltmede catisir, surumlemeye girmez
+mobil/www/
+mobil/ios/
+mobil/android/
+mobil/node_modules/

@@ -11,6 +11,17 @@
   const C = root.CONFIG, UI = root.UI, Sfx = root.Sfx;
   const $ = UI.$;
 
+  /* Yerli kopru. Tarayicida her cagri sessizce bos doner, bu yuzden
+   * cagiran tarafta "uygulamada miyiz" diye sormaya gerek yok. */
+  const N = root.Native || {
+    yerli: false, platform: 'web',
+    titret() {}, haptikAyarla() {}, paylas() { return false; }, paylasilabilir() { return false; },
+    hatirlatmaAc() { return Promise.resolve({ ok: false }); },
+    hatirlatmaKapat() { return Promise.resolve(false); },
+    ekraniUyanikTut() {}, hazirla() { return Promise.resolve(); },
+    durumDinle() {}, geriTusu() {}
+  };
+
   const S = C.load();                                   // kalici ayarlar
   const rounds = () => C.modeFor(S.connect).rounds;     // aktif tur duzeni
   const connLabel = (n) => C.modeFor(n).label;          // "4'LU" / "6'LI"
@@ -252,6 +263,7 @@
     Sfx.play('drop');
     view.drop(col, row, player, () => {
       Sfx.play('land');
+      N.titret('tas');
       app.busy = false;
       afterMove();
     });
@@ -288,6 +300,7 @@
 
     const youWon = (app.mode === 'local') ? false : winner === app.youSeat;
     Sfx.play(app.mode === 'local' ? 'win' : (youWon ? 'win' : 'lose'));
+    N.titret(youWon || app.mode === 'local' ? 'kazan' : 'kaybet');
 
     // tek kisilikte mac bitmez, seri devam eder
     if (app.mode === 'cpu' && winner === app.youSeat) {
@@ -674,7 +687,8 @@
         // birakilmaz (bkz. finishTour).
         const adet = m.adet || root.Profile.cupCount(m.cup) || 1;
         Sfx.play('match');
-        root.Screens.cupWin(cup, adet);
+        N.titret('kupa');
+        root.Screens.cupWin(cup, adet, () => paylasKupa(cup, adet));
       } else {
         UI.toast('Turnuva bitti — sampiyon ' + (m.champion || '—'), 3600, 'info');
       }
@@ -855,6 +869,7 @@
     }
     view.drop(m.col, row, m.by, () => {
       Sfx.play('land');
+      N.titret('tas');
       app.busy = false;
       if (!g.winner) {
         view.setEnabled(true);
@@ -917,6 +932,7 @@
     closeReactKit();
     const youWon = m.winner === app.youSeat;
     Sfx.play(youWon ? 'match' : 'lose');
+    N.titret(youWon ? 'kazan' : 'kaybet');
     // Istatistik ve puan SUNUCUDA islenir; buraya 'xp' ve 'account'
     // mesajlariyla doner (bkz. ensureNet).
 
@@ -1128,6 +1144,10 @@
     });
     const warn = $('#warn-connect');
     if (warn) warn.hidden = S.connect !== 6;
+    // Hatirlatma yalnizca uygulamada anlamli: tarayicida yerel bildirim
+    // planlanamaz, bolum tumden gizlenir.
+    const hat = $('#setting-hatirlatma');
+    if (hat) hat.hidden = !N.yerli;
     const R = rounds();
     $('#menu-mode').textContent =
       'Online ve iki kisilikte ilk ' + C.WINS_TO_WIN + ' galibiyet kazanir, ' +
@@ -1163,6 +1183,26 @@
     } else if (key === 'muted') {
       S.muted = value === '1';
       Sfx.setMuted(S.muted);
+      // Ses kapaliysa titresim de kapanir: ikisi de "sessiz oyna" demek
+      N.haptikAyarla(!S.muted);
+    } else if (key === 'hatirlatma') {
+      const saat = value | 0;
+      S.hatirlatma = saat;
+      if (saat > 0) {
+        N.hatirlatmaAc(saat, 0).then(r => {
+          if (r && r.ok) UI.toast('Her gun saat ' + saat + ':00 hatirlatilacak', 2600, 'ok');
+          else {
+            // Izin verilmediyse ayari geri al: acik gorunen ama calismayan
+            // bir anahtar, kapali anahtardan kotudur.
+            S.hatirlatma = 0;
+            C.save(S);
+            renderSettings();
+            UI.toast('Bildirim izni verilmedi', 2800, 'warn');
+          }
+        });
+      } else {
+        N.hatirlatmaKapat();
+      }
     }
     C.save(S);
     renderSettings();
@@ -1265,6 +1305,15 @@
   }
 
   function renderCareer() { root.Screens.career(root.Profile.summary()); }
+
+  /* Kupa paylasimi: kazanilan kupayi disari anlatmanin yolu.
+   * Uygulamada yerli paylasim sayfasi, tarayicida Web Share API acilir;
+   * ikisi de yoksa dugme zaten gosterilmez. */
+  function paylasKupa(cup, adet) {
+    const metin = 'FourHit oyununda ' + cup.name + ' kupasini kazandim' +
+      (adet > 1 ? ' (' + adet + '. kez)' : '') + '! Gunde tek hak, bugun benimdi.';
+    N.paylas('FourHit — ' + cup.name, metin, 'http://72.60.178.166:8090/');
+  }
 
   /* ----------------------------------------------------------- hesap ekrani */
 
@@ -1644,6 +1693,13 @@
   /* ilk acilis */
   // Dugme ikonlari: HTML'de yalnizca data-ikon durur, SVG burada eklenir
   if (root.BtnIcons) root.BtnIcons.uygula();
+  // Yerli taraf: durum cubugu, acilis gorselinin kaldirilmasi
+  N.hazirla();
+  N.haptikAyarla(!S.muted);
+  // Uygulama arkaya alininca ekran kilidini birak
+  N.durumDinle((aktif) => N.ekraniUyanikTut(aktif && UI.current === 'game'));
+  // Android geri tusu: oyundayken ana menuye, menudeyken uygulamadan cikma
+  N.geriTusu(() => { if (UI.current !== 'menu') goHome(); });
   Sfx.setMuted(S.muted);
   applyArena(C.LOBBY);
   applyColors(S.color);

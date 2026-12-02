@@ -1,0 +1,140 @@
+/* FourHit mobil - web varliklarini uygulamanin icine hazirlar
+ *
+ *   node hazirla.mjs
+ *   FOURHIT_SUNUCU=wss://fourhit.ornek.com/ws node hazirla.mjs
+ *
+ * NE YAPAR: ../client klasorunu www/ altina kopyalar ve uygulamaya ozgu
+ * uc degisiklik yapar. KAYNAGA DOKUNMAZ - oyunun kendi dosyalari
+ * tarayicida calismaya aynen devam eder.
+ *
+ *   1. SUNUCU ADRESI yazilir. Tarayicida oyun sunucunun kendisinden
+ *      gelir, yani adres sayfanin adresidir. Uygulamada sayfa cihazin
+ *      icinden acilir ve location.host "localhost" olur; oraya baglanmak
+ *      hicbir yere baglanmamaktir.
+ *
+ *   2. SERVIS ISCISI cikarilir. Varliklar zaten ipa'nin icinde; ustune
+ *      bir de onbellek katmani koymak, guncelleme sonrasi eski dosyalari
+ *      servis etme riskinden baska bir sey getirmez.
+ *
+ *   3. SECIM SAYFALARI atilir (tasarim secimi icin gecici sayfalar).
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const BURASI = path.dirname(fileURLToPath(import.meta.url));
+const KAYNAK = path.resolve(BURASI, '..', 'client');
+/* Cikti dizini disaridan verilebilir: test, gercek www'yi ezmeden
+ * gecici bir dizine uretip sonucu dogrulayabilsin. */
+const HEDEF = process.env.FOURHIT_WWW
+  ? path.resolve(process.env.FOURHIT_WWW)
+  : path.resolve(BURASI, 'www');
+
+/* Uygulamanin baglanacagi sunucu.
+ *
+ * Varsayilan, bugun yayinda olan adres. Alan adi + TLS hazir olunca
+ * FOURHIT_SUNUCU ile wss:// adresi verilmeli; o zaman asagidaki ATS
+ * istisnasi da kalkar (bkz. ios-ats.md). */
+const SUNUCU = process.env.FOURHIT_SUNUCU || 'ws://72.60.178.166:8090/ws';
+
+/* www icine girmeyecek dosyalar: gecici secim sayfalari ve uretilmis
+ * ornek veri. Bunlar oyunun parcasi degil. */
+const ATILACAK = new Set([
+  'turnuva-tasarim.html',
+  'arena-tasarim.html',
+  'arena-tasarim-2.html',
+  'arena-tasarim-3.html',
+  'ornek-tablo.js',
+  'sw.js'
+]);
+
+function temizle(dizin) {
+  if (fs.existsSync(dizin)) fs.rmSync(dizin, { recursive: true, force: true });
+  fs.mkdirSync(dizin, { recursive: true });
+}
+
+function kopyala(kaynak, hedef) {
+  for (const ad of fs.readdirSync(kaynak)) {
+    if (ATILACAK.has(ad)) continue;
+    const k = path.join(kaynak, ad), h = path.join(hedef, ad);
+    const st = fs.statSync(k);
+    if (st.isDirectory()) {
+      fs.mkdirSync(h, { recursive: true });
+      kopyala(k, h);
+    } else {
+      fs.copyFileSync(k, h);
+    }
+  }
+}
+
+function sunucuDosyasi() {
+  return '/* URETILMISTIR - mobil/hazirla.mjs yazar, elle duzenleme.\n' +
+         ' * Uygulama icinde sayfa cihazdan acilir, bu yuzden sunucunun\n' +
+         ' * adresi burada acikca verilir (bkz. client/js/net.js). */\n' +
+         'window.FOURHIT_SUNUCU = ' + JSON.stringify(SUNUCU) + ';\n';
+}
+
+function indexDuzenle(dosya) {
+  let s = fs.readFileSync(dosya, 'utf8');
+
+  // 1. servis iscisi kaydini cikar (acilis yorumuyla birlikte)
+  s = s.replace(/\n<!-- Servis iscisi[\s\S]*?<\/script>\n/, '\n');
+  s = s.replace(/<script>\s*\(function \(\) \{\s*if \(!\('serviceWorker'[\s\S]*?<\/script>/, '');
+
+  // 2. manifest uygulama icinde gereksiz
+  s = s.replace(/\n\s*<link rel="manifest"[^>]*>/, '');
+
+  // 3. sunucu adresi + yerli kopru, oyun kodundan ONCE yuklenmeli
+  if (!s.includes('js/sunucu.js')) {
+    s = s.replace('<script src="js/config.js"></script>',
+      '<script src="js/sunucu.js"></script>\n<script src="js/config.js"></script>');
+  }
+  if (!s.includes('js/native.js')) {
+    s = s.replace('<script src="js/ui.js"></script>',
+      '<script src="js/native.js"></script>\n<script src="js/ui.js"></script>');
+  }
+  fs.writeFileSync(dosya, s);
+}
+
+function main() {
+  console.log('FourHit mobil varliklari hazirlaniyor');
+  console.log('  kaynak : ' + KAYNAK);
+  console.log('  hedef  : ' + HEDEF);
+  console.log('  sunucu : ' + SUNUCU);
+
+  if (!fs.existsSync(KAYNAK)) {
+    console.error('!!! client/ bulunamadi: ' + KAYNAK);
+    process.exit(1);
+  }
+
+  temizle(HEDEF);
+  kopyala(KAYNAK, HEDEF);
+  fs.writeFileSync(path.join(HEDEF, 'js', 'sunucu.js'), sunucuDosyasi());
+  indexDuzenle(path.join(HEDEF, 'index.html'));
+
+  // dogrulama: kritik dosyalar yerinde mi
+  const sart = ['index.html', 'js/main.js', 'js/sunucu.js', 'js/native.js',
+                'css/style.css', 'assets/ikon-512.png'];
+  const eksik = sart.filter(f => !fs.existsSync(path.join(HEDEF, f)));
+  if (eksik.length) {
+    console.error('!!! eksik dosyalar: ' + eksik.join(', '));
+    process.exit(1);
+  }
+  const html = fs.readFileSync(path.join(HEDEF, 'index.html'), 'utf8');
+  if (html.includes('serviceWorker')) {
+    console.error('!!! servis iscisi kaydi cikarilamadi');
+    process.exit(1);
+  }
+
+  let adet = 0;
+  (function say(d) {
+    for (const a of fs.readdirSync(d)) {
+      const p = path.join(d, a);
+      fs.statSync(p).isDirectory() ? say(p) : adet++;
+    }
+  })(HEDEF);
+
+  console.log('  bitti  : ' + adet + ' dosya');
+}
+
+main();

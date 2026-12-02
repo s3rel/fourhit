@@ -1,0 +1,26 @@
+{
+  "name": "fourhit-mobil",
+  "version": "1.0.0",
+  "description": "FourHit iOS/Android sarmalayicisi - varliklar uygulamanin icine gomulur",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "hazirla": "node hazirla.mjs",
+    "senkron": "node hazirla.mjs && npx cap sync",
+    "ios:ekle": "node hazirla.mjs && npx cap add ios",
+    "ios:ac": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/app": "^6.0.0",
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/haptics": "^6.0.1",
+    "@capacitor/ios": "^6.1.2",
+    "@capacitor/local-notifications": "^6.1.0",
+    "@capacitor/share": "^6.0.2",
+    "@capacitor/splash-screen": "^6.0.2",
+    "@capacitor/status-bar": "^6.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}

@@ -6,7 +6,23 @@
 (function (root) {
   'use strict';
 
+  /* Sunucunun adresi.
+   *
+   * Tarayicida oyun sunucunun kendisinden servis edilir, yani adres
+   * sayfanin adresidir. UYGULAMADA (iOS/Android) ise sayfa cihazin
+   * icinden acilir - location.host "localhost" olur ve oraya baglanmak
+   * hicbir yere baglanmamak demektir. Bu yuzden sarmalayici derlenirken
+   * FOURHIT_SUNUCU yazilir (bkz. mobil/hazirla.mjs) ve varsa o kazanir. */
   function url() {
+    const disaridan = root.FOURHIT_SUNUCU;
+    if (disaridan) {
+      const temiz = String(disaridan).replace(/\/+$/, '');
+      // tam ws/wss adresi verildiyse oldugu gibi, http(s) verildiyse cevrilir
+      if (/^wss?:\/\//i.test(temiz)) return temiz;
+      const p = /^https:\/\//i.test(temiz) ? 'wss://' : 'ws://';
+      return p + temiz.replace(/^https?:\/\//i, '') +
+             (root.CONFIG ? root.CONFIG.WS_PATH : '/ws');
+    }
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     return proto + '//' + location.host + (root.CONFIG ? root.CONFIG.WS_PATH : '/ws');
   }

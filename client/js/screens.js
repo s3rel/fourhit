@@ -477,7 +477,10 @@
   /* ------------------------------------------------------------- odul */
 
   /* Kazanilan kupa kartini cizer. */
-  function cupWin(cup, count) {
+  /* onPaylas verilirse ve cihaz paylasimi destekliyorsa PAYLAS dugmesi
+   * gorunur. Desteklemeyen tarayicida dugme hic cikmaz - calismayan bir
+   * dugme gostermek, dugmeyi hic gostermemekten kotudur. */
+  function cupWin(cup, count, onPaylas) {
     const cv = $('#cupwin-canvas');
     if (cv) {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -493,6 +496,12 @@
     $('#cupwin-sub').textContent = count > 1
       ? 'Bu kupadan artik ' + count + ' tane var. Koleksiyonda "x' + count + '" olarak gorunur.'
       : 'Ayin ' + cup.day + '. gununun kupasi koleksiyonuna eklendi.';
+    const pay = $('#cupwin-share');
+    if (pay) {
+      const olur = !!onPaylas && root.Native && root.Native.paylasilabilir();
+      pay.hidden = !olur;
+      pay.onclick = olur ? onPaylas : null;
+    }
     $('#cupwin').hidden = false;
   }
 
