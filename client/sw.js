@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const SURUM = 'v6';
+const SURUM = 'v7';
 const ONBELLEK = 'fourhit-' + SURUM;
 
 /* Uygulama kabugu: ilk kurulumda indirilen dosyalar. Listede olmayan bir
@@ -46,6 +46,7 @@ const KABUK = [
   './js/icons.js',
   './js/cups.js',
   './js/career.js',
+  './js/btnicons.js',
   './js/profile.js',
   './js/account.js',
   './js/reactions.js',

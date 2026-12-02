@@ -213,22 +213,75 @@
     ctx.fillRect(bb.x - 8, bb.y - 8, bb.w + 16, bb.h + 16);
 
     if (!dim) {
-      // capraz parlama: metale hacim veren tek sey bu
-      const sp = ctx.createLinearGradient(bb.x, bb.y + bb.h, bb.x + bb.w, bb.y);
-      sp.addColorStop(0.00, 'rgba(255,255,255,0)');
-      sp.addColorStop(0.42, 'rgba(255,255,255,0)');
-      sp.addColorStop(0.52, 'rgba(255,255,255,.42)');
-      sp.addColorStop(0.62, 'rgba(255,255,255,0)');
-      sp.addColorStop(1.00, 'rgba(255,255,255,0)');
-      ctx.fillStyle = sp;
-      ctx.fillRect(bb.x - 8, bb.y - 8, bb.w + 16, bb.h + 16);
+      const X = bb.x - 8, Y = bb.y - 8, W = bb.w + 16, Hh = bb.h + 16;
+
+      /* ---- CEVRE YANSIMASI ----
+       *
+       * Cilali metali metal yapan sey kendi rengi degil, CEVREYI
+       * yansitmasidir: ust yari gokyuzunu (acik), alt yari yeri (koyu)
+       * gorur ve ikisi ufuk hizasinda keskin bir sekilde ayrilir.
+       * Tek bir capraz parlama bunu veremiyordu - kupa boyali plastik
+       * gibi duruyordu. */
+      const ufuk = ctx.createLinearGradient(0, bb.y, 0, bb.y + bb.h);
+      ufuk.addColorStop(0.00, 'rgba(255,255,255,.26)');   // gok
+      ufuk.addColorStop(0.34, 'rgba(255,255,255,.10)');
+      ufuk.addColorStop(0.46, 'rgba(255,255,255,.02)');
+      ufuk.addColorStop(0.50, 'rgba(0,0,0,.20)');         // ufuk cizgisi
+      ufuk.addColorStop(0.62, 'rgba(0,0,0,.10)');
+      ufuk.addColorStop(0.86, 'rgba(255,255,255,.07)');   // yerden sekme
+      ufuk.addColorStop(1.00, 'rgba(0,0,0,.22)');
+      ctx.fillStyle = ufuk;
+      ctx.fillRect(X, Y, W, Hh);
+
+      /* ---- ANA ISIK ----
+       * Sol ustten gelen tek kaynak. Dar ve parlak: genis ve sonuk bir
+       * parlama metali degil, mat boyayi anlatir. */
+      const key = ctx.createLinearGradient(bb.x, bb.y + bb.h, bb.x + bb.w, bb.y);
+      key.addColorStop(0.00, 'rgba(255,255,255,0)');
+      key.addColorStop(0.485, 'rgba(255,255,255,0)');
+      key.addColorStop(0.525, 'rgba(255,255,255,.40)');
+      key.addColorStop(0.556, 'rgba(255,255,255,.10)');
+      key.addColorStop(0.60, 'rgba(255,255,255,0)');
+      ctx.fillStyle = key;
+      ctx.fillRect(X, Y, W, Hh);
+
+      /* ---- KENAR ISIGI (rim light) ----
+       * Ana isigin KARSI tarafindan gelen sogukca ikinci kaynak. Nesneyi
+       * arka plandan ayiran sey budur; olmadan silik duruyordu. */
+      const rim = ctx.createLinearGradient(bb.x + bb.w, bb.y + bb.h * .2, bb.x + bb.w * .45, bb.y + bb.h);
+      rim.addColorStop(0.00, 'rgba(190,220,255,.30)');
+      rim.addColorStop(0.30, 'rgba(190,220,255,.08)');
+      rim.addColorStop(0.65, 'rgba(190,220,255,0)');
+      ctx.fillStyle = rim;
+      ctx.fillRect(X, Y, W, Hh);
+
+      /* ---- SICAK NOKTA ----
+       * Ana isigin en parlak oldugu kucuk, yumusak leke. Gozun "parliyor"
+       * dedigi yer tam olarak burasi. */
+      const hx = bb.x + bb.w * 0.33, hy = bb.y + bb.h * 0.22;
+      const hot = ctx.createRadialGradient(hx, hy, 0, hx, hy, Math.max(bb.w, bb.h) * 0.30);
+      hot.addColorStop(0, 'rgba(255,255,255,.42)');
+      hot.addColorStop(0.45, 'rgba(255,255,255,.10)');
+      hot.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = hot;
+      ctx.fillRect(X, Y, W, Hh);
+
+      /* ---- DOKU ----
+       * Dokme metalde ince dikey firca izleri olur. Cok sonuk, ama duz
+       * gradyanin "dijital" duzlugunu kiran sey bu. */
+      const cizgi = Math.max(2, bb.w / 46);
+      ctx.save();
+      ctx.globalAlpha = 0.032;
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < bb.w; i += cizgi * 2) ctx.fillRect(bb.x + i, bb.y, cizgi * 0.6, bb.h);
+      ctx.restore();
 
       // tabana oturan koyu golge, kupanin havada durmasini engeller
-      const sh = ctx.createLinearGradient(0, bb.y + bb.h * 0.72, 0, bb.y + bb.h);
+      const sh = ctx.createLinearGradient(0, bb.y + bb.h * 0.70, 0, bb.y + bb.h);
       sh.addColorStop(0, 'rgba(0,0,0,0)');
-      sh.addColorStop(1, 'rgba(0,0,0,.38)');
+      sh.addColorStop(1, 'rgba(0,0,0,.45)');
       ctx.fillStyle = sh;
-      ctx.fillRect(bb.x - 8, bb.y - 8, bb.w + 16, bb.h + 16);
+      ctx.fillRect(X, Y, W, Hh);
     }
     ctx.restore();
 
@@ -274,6 +327,23 @@
     for (let i = extra; i >= 1; i--) {
       metalShape(ctx, cup.icon, cx + i * size * 0.13, cy - i * size * 0.085,
                  size * (1 - i * 0.06), pal, dim, 0.34 - (i - 1) * 0.12);
+    }
+
+    /* Yere dusen golge: kupanin bir YERDE durdugunu soyler. Olmadan
+     * nesne bosta asili duruyordu. Isik sol ustten geldigi icin golge
+     * saga ve asagi kayar. */
+    if (!dim) {
+      const gx = cx + size * 0.04, gy = cy + size * 0.44;
+      ctx.save();
+      const yg = ctx.createRadialGradient(gx, gy, 0, gx, gy, size * 0.40);
+      yg.addColorStop(0, 'rgba(0,0,0,.42)');
+      yg.addColorStop(0.55, 'rgba(0,0,0,.16)');
+      yg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = yg;
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, size * 0.40, size * 0.085, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     metalShape(ctx, cup.icon, cx, cy, size, pal, dim);

@@ -1642,6 +1642,8 @@
   });
 
   /* ilk acilis */
+  // Dugme ikonlari: HTML'de yalnizca data-ikon durur, SVG burada eklenir
+  if (root.BtnIcons) root.BtnIcons.uygula();
   Sfx.setMuted(S.muted);
   applyArena(C.LOBBY);
   applyColors(S.color);

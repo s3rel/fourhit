@@ -59,12 +59,12 @@
           <img class="btn-cup" id="menu-cup" alt="">
           <span><strong>GUNUN TURNUVASI</strong><em id="menu-tourney-note">Gunde tek hak</em></span>
         </button>
-        <button class="btn btn-primary" data-go="levels">TEK KISI</button>
-        <button class="btn" data-action="local2p">IKI KISI</button>
-        <button class="btn" data-go="online">ONLINE</button>
-        <button class="btn btn-ghost" data-go="career">KARIYER</button>
-        <button class="btn btn-ghost" data-go="history">GECMIS</button>
-        <button class="btn btn-ghost" data-go="settings">AYARLAR</button>
+        <button class="btn btn-renk btn-tek" data-ikon="tek" data-go="levels">TEK KISI</button>
+        <button class="btn btn-renk btn-iki" data-ikon="iki" data-action="local2p">IKI KISI</button>
+        <button class="btn btn-renk btn-online" data-ikon="online" data-go="online">ONLINE</button>
+        <button class="btn btn-renk btn-kariyer" data-ikon="kariyer" data-go="career">KARIYER</button>
+        <button class="btn btn-renk btn-gecmis" data-ikon="gecmis" data-go="history">GECMIS</button>
+        <button class="btn btn-renk btn-ayarlar" data-ikon="ayarlar" data-go="settings">AYARLAR</button>
       </div>
       <p class="hint">Uc arena, uc ayri tabla. Ikisini alan maci alir.</p>
       <p class="hint" id="menu-mode"></p>
@@ -73,7 +73,7 @@
 
   <!-- ====================== MAC GECMISI ====================== -->
   <section class="screen" id="screen-history">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">MAC GECMISI</h2>
       <div class="hist-sum" id="hist-sum"></div>
@@ -86,7 +86,7 @@
 
   <!-- ====================== KARIYER ====================== -->
   <section class="screen" id="screen-career">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">KARIYER</h2>
 
@@ -112,8 +112,8 @@
       </button>
 
       <div class="menu">
-        <button class="btn" data-go="board">SIRALAMA</button>
-        <button class="btn btn-ghost" data-go="account">HESABIM</button>
+        <button class="btn btn-renk btn-siralama" data-ikon="siralama" data-go="board">SIRALAMA</button>
+        <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account">HESABIM</button>
       </div>
 
       <p class="hint">
@@ -125,7 +125,7 @@
 
   <!-- ====================== HESAP ====================== -->
   <section class="screen" id="screen-account">
-    <button class="btn-back" data-go="career" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">HESABIM</h2>
 
@@ -179,7 +179,7 @@
 
   <!-- ====================== SIRALAMA ====================== -->
   <section class="screen" id="screen-board">
-    <button class="btn-back" data-go="career" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">SIRALAMA</h2>
       <p class="hint" id="board-me"></p>
@@ -190,7 +190,7 @@
 
   <!-- ====================== KUPA KOLEKSIYONU ====================== -->
   <section class="screen" id="screen-cups">
-    <button class="btn-back" data-go="career" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">KOLEKSIYON</h2>
       <p class="hint" id="cups-sum"></p>
@@ -201,7 +201,7 @@
 
   <!-- ====================== TURNUVA ====================== -->
   <section class="screen" id="screen-tourney">
-    <button class="btn-back" data-go="menu" id="tourney-back" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" id="tourney-back" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">GUNUN TURNUVASI</h2>
 
@@ -239,7 +239,7 @@
 
   <!-- ====================== AYARLAR ====================== -->
   <section class="screen" id="screen-settings">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">AYARLAR</h2>
 
@@ -302,7 +302,7 @@
         <h3 class="setting-q">Hesap ve gizlilik</h3>
         <p class="setting-note">Ilerlemen sunucudaki hesabinda durur. Hangi verilerin tutuldugunu gizlilik metninde gorebilirsin.</p>
         <div class="menu">
-          <button class="btn" data-go="account">HESABIM</button>
+          <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account">HESABIM</button>
           <a class="btn btn-ghost" href="gizlilik.html">GIZLILIK POLITIKASI</a>
         </div>
       </div>
@@ -312,7 +312,7 @@
 
   <!-- ====================== IKI KISI: RENK SECIMI ====================== -->
   <section class="screen" id="screen-colors">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">RENKLERI SECIN</h2>
       <p class="hint">Bir rengi secen oyuncu onu alir; obur oyuncu ayni rengi secemez.</p>
@@ -337,7 +337,7 @@
 
   <!-- ====================== SEVIYE ====================== -->
   <section class="screen" id="screen-levels">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">CPU ZORLUGU</h2>
       <div class="menu">
@@ -356,7 +356,7 @@
 
   <!-- ====================== ONLINE ====================== -->
   <section class="screen" id="screen-online">
-    <button class="btn-back" data-go="menu" id="online-back" aria-label="Geri"><span>←</span>GERI</button>
+    <button class="btn-back" data-go="menu" id="online-back" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
     <div class="stack">
       <h2 class="title">ONLINE</h2>
       <div class="net-state" id="net-state">Baglaniyor&hellip;</div>
@@ -387,7 +387,7 @@
   <!-- ====================== OYUN ====================== -->
   <section class="screen screen-game" id="screen-game">
     <header class="hud">
-      <button class="icon-btn" data-action="home" title="Ana menu">&#8962;</button>
+      <button class="icon-btn" data-ikon="ev" data-action="home" title="Ana menu" aria-label="Ana menu"></button>
 
       <div class="hud-center">
         <div class="round-bar">
@@ -420,8 +420,8 @@
     </div>
 
     <footer class="gamebar">
-      <button class="icon-btn" data-action="restart" id="restart-btn" title="Yeniden">&#8635;</button>
-      <button class="icon-btn" data-action="howtoOpen" id="howto-btn" title="Kazanma kaliplari">?</button>
+      <button class="icon-btn" data-ikon="yeniden" data-action="restart" id="restart-btn" title="Yeniden" aria-label="Yeniden"></button>
+      <button class="icon-btn" data-ikon="soru" data-action="howtoOpen" id="howto-btn" title="Kazanma kaliplari" aria-label="Kazanma kaliplari"></button>
       <button class="icon-btn" data-action="reactOpen" id="react-btn" title="Tepki gonder" hidden>&#9786;</button>
       <button class="btn-watchstop" data-action="watchStop" id="watch-stop" hidden>TABLOYA DON</button>
       <span class="status" id="status"></span>
@@ -550,6 +550,7 @@
 <script src="js/profile.js"></script>
 <script src="js/account.js"></script>
 <script src="js/reactions.js"></script>
+<script src="js/btnicons.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/main.js"></script>

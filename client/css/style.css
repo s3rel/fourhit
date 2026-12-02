@@ -1420,3 +1420,196 @@ a.btn {
   display: block; text-align: center; text-decoration: none;
   line-height: normal;
 }
+
+/* ================= RENKLI VE IKONLU DUGMELER =================
+ *
+ * Menu dugmeleri eskiden ayni griydi; ne yaptiklari yalnizca yaziyla
+ * anlasiliyordu. Her islevin kendi rengi ve ikonu var: goz once renge,
+ * sonra ikona, en son yaziya gidiyor.
+ *
+ * Renk tek yerden verilir (--dugme), gradyan ve golge ondan turetilir.
+ * Yeni bir dugme eklemek icin tek satir yeter.
+ */
+
+.btn-ikon {
+  width: 22px; height: 22px; flex: 0 0 auto;
+  display: block;
+  /* Cizgi kalinligi dugme boyundan bagimsiz sabit kalsin */
+  vector-effect: non-scaling-stroke;
+  opacity: .95;
+}
+
+.btn-renk {
+  display: flex; align-items: center; gap: 12px;
+  text-align: left;
+  color: #fff;
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--dugme) 42%, #0b1124) 0%,
+      color-mix(in srgb, var(--dugme) 16%, #070b1a) 100%);
+  border: 1px solid color-mix(in srgb, var(--dugme) 45%, transparent);
+  box-shadow:
+    0 4px 0 color-mix(in srgb, var(--dugme) 22%, #000),
+    0 10px 22px rgba(0, 0, 0, .40);
+}
+/* Ikon kendi renginde parlar, yazi beyaz kalir: kontrast korunur */
+.btn-renk .btn-ikon { color: var(--dugme); opacity: 1; }
+.btn-renk:hover { filter: brightness(1.12); }
+.btn-renk:active {
+  transform: translateY(4px);
+  box-shadow: 0 0 0 color-mix(in srgb, var(--dugme) 22%, #000), 0 4px 12px rgba(0, 0, 0, .36);
+}
+
+/* Sol kenarda ince bir renk seridi: liste halinde bakarken ayirt edici */
+.btn-renk::before {
+  content: ''; width: 3px; height: 22px; border-radius: 99px; flex: 0 0 auto;
+  background: var(--dugme);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--dugme) 60%, transparent);
+  margin-right: -4px;
+}
+
+.btn-tek      { --dugme: #4da3ff; }
+.btn-iki      { --dugme: #2fd0a6; }
+.btn-online   { --dugme: #a855f7; }
+.btn-kariyer  { --dugme: #ffb02e; }
+.btn-gecmis   { --dugme: #8d9ec9; }
+.btn-ayarlar  { --dugme: #9aa6c4; }
+.btn-siralama { --dugme: #22d3ee; }
+.btn-hesap    { --dugme: #2fae6b; }
+
+/* ---------------- gunun turnuvasi: vitrin dugmesi ----------------
+ *
+ * Menunun en ust sirasi ve oyunun gunluk kancasi. Digerlerinden belirgin
+ * sekilde ayrilmali: derin altin gradyan, ince altin cerceve, ustunden
+ * agir agir gecen bir parlama ve kupanin arkasinda yumusak bir hale.
+ */
+.btn-tourney {
+  position: relative;
+  overflow: hidden;
+  display: flex; align-items: center; gap: 13px; text-align: left;
+  padding: 14px 18px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(255, 201, 60, .22) 0%, transparent 55%),
+    linear-gradient(135deg, #3a2b07 0%, #241a05 45%, #2f2206 100%);
+  border: 1px solid rgba(255, 201, 60, .42);
+  box-shadow:
+    0 6px 0 #150e02,
+    0 12px 26px rgba(0, 0, 0, .45),
+    inset 0 1px 0 rgba(255, 229, 150, .22);
+}
+/* Ustunden gecen parlama. Dikkat cagirir ama dongusu uzun oldugu icin
+ * rahatsiz etmez; hareket sevmeyen icin asagida kapatiliyor. */
+.btn-tourney::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(105deg,
+    transparent 38%, rgba(255, 232, 170, .20) 48%, transparent 58%);
+  transform: translateX(-120%);
+  animation: tourney-parla 5.5s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes tourney-parla {
+  0%, 62% { transform: translateX(-120%); }
+  86%, 100% { transform: translateX(120%); }
+}
+.btn-tourney:active { box-shadow: 0 2px 0 #150e02, 0 4px 12px rgba(0, 0, 0, .36); }
+.btn-tourney strong {
+  font-size: 16.5px; letter-spacing: 1.7px;
+  background: linear-gradient(180deg, #fff2c4 0%, #ffc93c 60%, #d99a12 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.btn-cup {
+  width: 50px; height: 50px; flex: 0 0 auto; display: block;
+  filter: drop-shadow(0 3px 7px rgba(255, 190, 60, .35));
+}
+
+/* Geri dugmesindeki ok artik ikon */
+.btn-back .geri-ok { display: flex; }
+.btn-back .geri-ok .btn-ikon { width: 17px; height: 17px; }
+
+/* HUD ve oyun cubugundaki simge dugmeleri */
+.icon-btn .btn-ikon { width: 20px; height: 20px; margin: 0 auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-tourney::after { animation: none; opacity: 0; }
+}
+
+/* ===================== SEVIYE BARI =====================
+ *
+ * Eskiden duz renkli bir seritti; dolu kisim ile bos kisim ayni duzlemde
+ * duruyordu, ilerleme "okunuyor" ama hissedilmiyordu. Simdi:
+ *   - oyuk gibi duran bir yatak (ic golge)
+ *   - dereceyle ayni renkte, ustten acik alttan koyu dolgu
+ *   - dolgunun ucunda parlayan bir bas
+ *   - uzerinden agir agir gecen bir isik
+ *   - %25'lik cizgiler: sayiya bakmadan nerede oldugunu soyler
+ */
+
+.xp-bar {
+  position: relative;
+  height: 12px;
+  border-radius: 99px;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(255, 255, 255, .04));
+  border: 1px solid rgba(150, 175, 255, .16);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .55);
+  overflow: hidden;
+}
+/* ceyreklik isaretler */
+.xp-bar::after {
+  content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(90deg,
+    transparent 0 calc(25% - 1px),
+    rgba(255, 255, 255, .13) calc(25% - 1px) 25%);
+  pointer-events: none;
+}
+.xp-bar i {
+  display: block; height: 100%; width: 0;
+  border-radius: 99px;
+  position: relative;
+  /* renk JS'ten gelir (dereceye gore); burada hacim veriliyor */
+  background-image: linear-gradient(180deg,
+    rgba(255, 255, 255, .45) 0%,
+    rgba(255, 255, 255, .10) 42%,
+    rgba(0, 0, 0, .18) 100%);
+  box-shadow:
+    0 0 10px -1px currentColor,
+    inset 0 1px 0 rgba(255, 255, 255, .5);
+  transition: width .6s cubic-bezier(.2, .8, .2, 1);
+}
+/* dolgunun ucundaki parlayan bas */
+.xp-bar i::after {
+  content: ''; position: absolute; right: 0; top: 50%;
+  width: 7px; height: 7px; margin-top: -3.5px; margin-right: -1px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 8px 2px currentColor;
+  opacity: .9;
+}
+/* uzerinden gecen isik */
+.xp-bar i::before {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(100deg,
+    transparent 30%, rgba(255, 255, 255, .38) 48%, transparent 66%);
+  animation: xp-parla 3.8s ease-in-out infinite;
+}
+@keyframes xp-parla {
+  0%, 55% { transform: translateX(-110%); }
+  85%, 100% { transform: translateX(110%); }
+}
+
+/* Menudeki kucuk serit de ayni dili konussun */
+.career-chip-bar {
+  background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(255, 255, 255, .04));
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5);
+  overflow: hidden;
+}
+.career-chip-bar i {
+  background-image: linear-gradient(180deg,
+    rgba(255, 255, 255, .40), rgba(0, 0, 0, .15));
+  box-shadow: 0 0 8px -1px currentColor;
+  transition: width .6s cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-bar i::before { animation: none; opacity: 0; }
+}

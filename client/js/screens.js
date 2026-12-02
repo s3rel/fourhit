@@ -31,7 +31,11 @@
     const lv = $('#career-chip-level');
     if (lv) lv.textContent = 'SEVIYE ' + s.level;
     const fill = $('#career-chip-fill');
-    if (fill) fill.style.width = Math.round(s.pct * 100) + '%';
+    if (fill) {
+      fill.style.width = Math.round(s.pct * 100) + '%';
+      fill.style.backgroundColor = s.tier.color;
+      fill.style.color = s.tier.color;
+    }
   }
 
   /* Menudeki turnuva dugmesi: bugunun kupasi ve hak durumu. */
@@ -54,8 +58,12 @@
     const tier = $('#rank-tier');
     if (tier) { tier.textContent = s.tier.name; tier.style.color = s.tier.color; }
     $('#rank-level').textContent = 'SEVIYE ' + s.level;
-    $('#xp-fill').style.width = Math.round(s.pct * 100) + '%';
-    $('#xp-fill').style.background = s.tier.color;
+    const fill = $('#xp-fill');
+    fill.style.width = Math.round(s.pct * 100) + '%';
+    // backgroundColor: hacim veren gradyan CSS'te duruyor, renk altinda kalir.
+    // color: parlamalar currentColor kullaniyor (bkz. .xp-bar i).
+    fill.style.backgroundColor = s.tier.color;
+    fill.style.color = s.tier.color;
 
     const next = $('#rank-next');
     next.textContent = s.nextTier
