@@ -62,15 +62,50 @@ git push origin ios-fourhit-1
 
 Dal itmesi derleme baslatmaz — her commit Apple'a yuklenmesin diye.
 
-### Ilk calistirmadan once yapilacaklar
+### Durum
 
-| # | Is | Kim |
+| # | Is | Durum |
 |---|---|---|
-| 1 | App Store Connect'te uygulama kaydi (`com.asmipos.fourhit`) | **Kullanici** — API bunu yapamiyor: `resource 'apps' does not allow CREATE` |
-| 2 | TestFlight'ta "Ic Test" grubu acilmasi | Kullanici |
-| 3 | Codemagic'te depo baglantisi | Kullanici |
-| 4 | Codemagic > Integrations > App Store Connect: `CodeMagic_ASC` | Kullanici (Issuer `5ccc1d35-…`, Key `SQZQ8LH3YP`) |
-| 5 | Dagitim sertifikasi yuklenmesi: `apple-dagitim.p12` | Kullanici |
+| 1 | Bundle ID `com.asmipos.fourhit` | **ACILDI** (ASC id `PN3GCPMABS`) — `tools/asc.mjs bundle-ac` ile |
+| 2 | GitHub Actions is akisi | **HAZIR** — `.github/workflows/ios.yml` |
+| 3 | Gizli degerler (API anahtari, sertifika) | **YAZILDI** — `gh secret set` ile, 5 adet |
+| 4 | Dagitim sertifikasi | **VAR** — Apple Distribution: SEREL TATLI, 20 Agustos 2027 |
+| 5 | **ASC uygulama kaydi** | **BEKLIYOR — elle acilmali** |
+| 6 | TestFlight "Ic Test" grubu | 5 bitince API ile acilabilir |
+
+**5 neden elle:** Apple'in API'si uygulama kaydi olusturmaya izin vermiyor.
+Olculdu:
+
+```
+POST /v1/apps -> 403
+"The resource 'apps' does not allow 'CREATE'.
+ Allowed operations are: GET_COLLECTION, GET_INSTANCE, UPDATE"
+```
+
+Yani bu bir eksiklik degil, Apple'in kapattigi bir kapi. App Store Connect
+> My Apps > + > New App ile acilacak:
+
+```
+Platform      iOS
+Name          FourHit
+Primary Lang  Turkish
+Bundle ID     com.asmipos.fourhit   (listede HAZIR bekliyor)
+SKU           FOURHIT2026
+User Access   Full Access
+```
+
+### Derleme nasil baslar
+
+```bash
+git tag ios-fourhit-1
+git push origin ios-fourhit-1
+```
+
+Durumu izlemek icin: `gh run list --workflow=ios.yml`
+
+> Codemagic alternatifi `codemagic.yaml` icinde duruyor. Depo GIZLI oldugu
+> icin GitHub'da macOS dakikalari 10x sayilir (~100-150 dk/derleme);
+> siklasirsa Codemagic'in 500 dk ucretsiz macOS kotasina gecmek mantikli.
 
 > **Sertifika uretmeyin.** Apple'in uc sertifika siniri var ve daha once
 > 409 yenmis. Mevcut sertifika 20 Agustos 2027'ye kadar gecerli.

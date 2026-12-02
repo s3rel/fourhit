@@ -1,0 +1,163 @@
+# FourHit - iOS derleme ve TestFlight yayini
+#
+# TETIKLEME: git ETIKETI. Dal itmesi derleme baslatmaz; yalnizca
+#     git tag ios-fourhit-1 && git push origin ios-fourhit-1
+# gibi bir etiket derleme uretir. Boylece her commit Apple'a yuklenmez.
+# Elle de calistirilabilir (workflow_dispatch).
+#
+# NEDEN BURASI: iOS derlemesi ve imzalama macOS + Xcode ister; gelistirme
+# Windows'ta yapiliyor. Codemagic de kurulabilir (codemagic.yaml duruyor)
+# ama o bir hesap acmayi ve panelden ayar yapmayi gerektiriyordu; burasi
+# deponun kendi icinde, gizli degerler gh ile yazildi.
+#
+# MALIYET NOTU: depo GIZLI oldugu icin macOS dakikalari 10x sayilir.
+# Bir derleme ~10-15 dk -> ~100-150 faturalanan dakika. Aylik ucretsiz
+# kota buna gore planlanmali; cok siklasirsa Codemagic'in 500 dk'lik
+# ucretsiz macOS kotasina gecilebilir.
+#
+# GIZLI DEGERLER (gh secret set ile yazildi):
+#   ASC_KEY_ID        App Store Connect API anahtar kimligi
+#   ASC_ISSUER_ID     yayinci kimligi
+#   ASC_KEY_P8        .p8 anahtarinin base64 hali
+#   IOS_CERT_P12      dagitim sertifikasinin base64 hali
+#   IOS_CERT_PASSWORD .p12 parolasi
+
+name: iOS TestFlight
+
+on:
+  push:
+    tags:
+      - 'ios-fourhit-*'
+  workflow_dispatch:
+    inputs:
+      sunucu:
+        description: 'Oyun sunucusu (ws:// ya da wss://)'
+        required: false
+        default: 'ws://72.60.178.166:8090/ws'
+
+env:
+  BUNDLE_ID: com.asmipos.fourhit
+  # Alan adi + TLS hazir olunca burasi wss:// yapilmali; o zaman ATS
+  # istisnasi da kendiliginden devre disi kalir (mobil/ats-uygula.mjs).
+  FOURHIT_SUNUCU: ${{ github.event.inputs.sunucu || 'ws://72.60.178.166:8090/ws' }}
+
+jobs:
+  derle:
+    runs-on: macos-14
+    timeout-minutes: 45
+
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Web varliklarini hazirla
+        run: |
+          set -e
+          cd mobil
+          npm install --no-audit --no-fund
+          node hazirla.mjs
+          echo "--- www ---"
+          ls www | head
+
+      - name: iOS projesini uret
+        run: |
+          set -e
+          cd mobil
+          # ios/ depoda TUTULMAZ: uretilmis dosyalar surum gecmisini
+          # sisirir ve her Capacitor yukseltmesinde catisir.
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Ikon ve acilis gorseli
+        run: cd mobil && node ikon-uret.mjs
+
+      - name: ATS istisnasi (sunucu TLS'siz ise)
+        run: cd mobil && node ats-uygula.mjs
+
+      - name: Uygulama kimligi ve surum
+        run: |
+          set -e
+          cd mobil/ios/App
+          PLIST=App/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName FourHit" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string FourHit" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString 1.0.0" "$PLIST" || true
+          # Derleme numarasi benzersiz olmali: Apple ayniyi iki kez kabul etmez
+          agvtool new-version -all ${{ github.run_number }}
+
+      - name: Imzalama kimligini kur
+        env:
+          CERT_P12: ${{ secrets.IOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
+        run: |
+          set -e
+          # Gecici bir anahtar zinciri: makine paylasimli, kalici olmamali
+          ZINCIR=$RUNNER_TEMP/fourhit.keychain-db
+          PAROLA=$(openssl rand -base64 24)
+          security create-keychain -p "$PAROLA" "$ZINCIR"
+          security set-keychain-settings -lut 3600 "$ZINCIR"
+          security unlock-keychain -p "$PAROLA" "$ZINCIR"
+          echo "$CERT_P12" | base64 --decode > $RUNNER_TEMP/cert.p12
+          security import $RUNNER_TEMP/cert.p12 -k "$ZINCIR" \
+            -P "$CERT_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple:,codesign: \
+            -s -k "$PAROLA" "$ZINCIR" >/dev/null
+          security list-keychain -d user -s "$ZINCIR" login.keychain-db
+          rm -f $RUNNER_TEMP/cert.p12
+          echo "--- yuklenen kimlikler ---"
+          security find-identity -v -p codesigning "$ZINCIR"
+
+      - name: Saglama profili al
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -e
+          mkdir -p ~/private_keys
+          echo "$ASC_KEY_P8" | base64 --decode > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          pip3 install --quiet --break-system-packages codemagic-cli-tools || pip3 install --quiet codemagic-cli-tools
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --issuer-id "$ASC_ISSUER_ID" \
+            --key-id "$ASC_KEY_ID" \
+            --private-key @file:~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
+            --create
+          xcode-project use-profiles
+
+      - name: Derle
+        run: |
+          set -e
+          cd mobil/ios/App
+          xcode-project build-ipa --workspace "App.xcworkspace" --scheme "App"
+
+      - name: TestFlight'a yukle
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -e
+          IPA=$(find mobil/ios/App/build -name "*.ipa" | head -1)
+          echo "yuklenen: $IPA"
+          app-store-connect publish \
+            --path "$IPA" \
+            --issuer-id "$ASC_ISSUER_ID" \
+            --key-id "$ASC_KEY_ID" \
+            --private-key @file:~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
+            --testflight
+
+      - name: Ciktiyi sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fourhit-ipa
+          path: |
+            mobil/ios/App/build/**/*.ipa
+            /tmp/xcodebuild_*.log
+          if-no-files-found: ignore
+          retention-days: 14
