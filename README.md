@@ -248,9 +248,33 @@ oncekine benzemez. Arenalar sirayla doner; 2-2'de ise GOLD TUR acilir.
 | 3 | **ZIRVE** | mor / indigo, sahne |
 | 2-2'de | **GOLD TUR** | siyah-altin, karar oyunu |
 
-- `background.js` tam ekran canli bir zemin cizer: arenanin dikey gecisi,
-  agir agir suruklenen iki isik lekesi, yukari suzulen sonuk tas siluetleri ve
-  bir vinyet. Arena degisince renkler aniden degismez, uzerine yumusakca gecilir.
+- `background.js` tam ekran canli bir zemin cizer ve arena yalnizca RENK degil
+  **MANZARA** degistirir &mdash; adi neyse zemin onu anlatir:
+
+  | Arena | Zeminde ne doner |
+  |-------|------------------|
+  | **DERIN** | su altindan bakis: iki frekansta dalgalanan yuzey, yana salinan isik sutunlari, yukselen baloncuklar, askida suruklenen toz |
+  | **LAV** | lav golu: yatay akan kor damarlari, nabiz gibi atan ufuk, yukari ucusan ve **yukseldikce sonen** korlar, suruklenen duman |
+  | **ZIRVE** | gece zirvesi: parallax gecen bulutlar, dusen kar, nefes alan yildizlar, yavasca kayan isik perdesi |
+  | **GOLD TUR** | LAV sahnesi altin paletle: korlar altin kivilcima doner |
+  | **Menu (LOBI)** | manzara yok, soyut isik lekeleri &mdash; menude okuma ve secim var, sakinlik gerekir |
+
+  Arena degisince sahne aniden degismez: eski kare dondurulup uzerine yeni
+  sahne acilir ve donmus kare 850 ms'de sonumlenir.
+
+- **Ufuk nereye duser:** telefonda dikey ekranin ortasini tabla kaplar, geriye
+  ustte ve altta birer bant kalir. Ufuk oyun sirasinda bu bantlara oturur
+  (DERIN yuzeyi yukari, LAV ve ZIRVE asagi); menude tabla olmadigi icin manzara
+  gibi yerlesir. Gokyuzu ogeleri (ay, yildiz, isik perdesi) oyun modunda ust
+  banda sikistirilir, yoksa tam tablanin arkasinda kalirlardi.
+
+- **Hareket kenarlardadir:** her hareketli oge merkeze dogru sonumlenir
+  (`kenarAgirligi`) ve ustune merkezi sakinlestiren bir kat daha biner. Goz
+  tablada olmali, zemin yalnizca "olu degil" demeli.
+
+  Tempo uc kademede denendi ve **DENGELI** secildi. Olculen hareket siddeti
+  (1.2 saniyede piksel basina ortalama renk degisimi): sakin 3.24, **dengeli
+  6.41**, canli 10.77. Eski durgun zemin ayni yontemle 3.55 cikiyordu.
 - Tabla plakasi arenanin malzemesini alir; delikler alttan koyu golge, ustten
   ince isik alarak oyulmus durur.
 - Tas yere oturdugunda kivilcim, kazanildiginda dizilimin her hucresinden

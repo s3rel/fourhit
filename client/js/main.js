@@ -1671,5 +1671,6 @@
   }
 
   app.view = view;
+  app.bg = bg;          // zemini konsoldan denemek icin
   root.FourHit = app;   // hata ayiklama kolayligi
 })(typeof self !== 'undefined' ? self : this);
