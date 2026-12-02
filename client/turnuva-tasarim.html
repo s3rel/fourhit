@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>FourHit &mdash; Turnuva Ekrani Secimi</title>
+<link rel="icon" href="assets/ikon-32.png">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* Bu sayfa oyunun parcasi DEGILDIR: dort turnuva ekrani tasarimini ayni
+   gercek veriyle yan yana gosterip secim yaptirmak icin var. Secilen tasarim
+   oyuna alinacak, bu dosya silinecek. */
+html, body { overflow: auto; height: auto; }
+body { background: #070a18; }
+
+.t-wrap { max-width: 1400px; margin: 0 auto; padding: 26px 16px 90px; }
+.t-top { text-align: center; margin-bottom: 10px; }
+.t-top h1 { font-size: clamp(22px, 5vw, 34px); margin: 0 0 6px; letter-spacing: 3px; }
+.t-top h1 span { color: var(--p1); }
+.t-top p { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 0 auto 6px; max-width: 72ch; }
+.t-top .vurgu { color: #ffd766; }
+
+.t-grid {
+  display: grid; gap: 22px; margin-top: 26px;
+  grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+  align-items: start;
+}
+
+.t-card {
+  border: 1px solid var(--line); border-radius: 18px;
+  background: rgba(10, 14, 32, .55);
+  overflow: hidden; display: flex; flex-direction: column;
+}
+.t-card.secili { border-color: #ffd766; box-shadow: 0 0 0 2px rgba(255,215,102,.25); }
+
+.t-card-head { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+.t-card-head b { font-size: 13px; letter-spacing: 2px; color: var(--accent); display: block; }
+.t-card-head em {
+  font-style: normal; font-size: 11.5px; color: var(--muted);
+  display: block; margin-top: 4px; line-height: 1.55;
+}
+.t-kod {
+  float: right; font-size: 11px; font-weight: 900; letter-spacing: 1px;
+  background: rgba(255,255,255,.08); color: var(--ink);
+  padding: 2px 8px; border-radius: 999px;
+}
+
+/* telefon ekrani taklidi: tasarimlar dar ekranda gorunecek */
+.t-phone {
+  width: 100%; max-width: 390px; margin: 0 auto;
+  padding: 14px 12px 18px;
+  min-height: 430px;
+}
+.t-card-foot { padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+.t-sec {
+  width: 100%; padding: 11px; border-radius: 11px; border: 0; cursor: pointer;
+  font: inherit; font-weight: 900; letter-spacing: 1.4px; font-size: 13px;
+  background: rgba(122,162,255,.18); color: var(--ink);
+}
+.t-sec:hover { background: rgba(122,162,255,.3); }
+.t-card.secili .t-sec { background: #ffd766; color: #241a06; }
+
+.t-sonuc {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+  background: rgba(8,12,28,.96); border-top: 1px solid var(--line);
+  padding: 13px 16px; text-align: center;
+  font-size: 13.5px; letter-spacing: .5px;
+}
+.t-sonuc b { color: #ffd766; }
+
+/* ---------- A: mevcut (dikey kart listesi) ---------- */
+/* oyunun kendi .bracket stilleri kullaniliyor, ek stil yok */
+
+/* ---------- B: yatay eleme agaci ---------- */
+.bagac { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; font-size: 10px; }
+.bagac-sut { display: flex; flex-direction: column; justify-content: space-around; gap: 6px; }
+.bagac-bas {
+  text-align: center; font-size: 9px; letter-spacing: 1.2px; color: var(--muted);
+  font-weight: 900; margin-bottom: 4px;
+}
+.bagac-sut.now .bagac-bas { color: var(--accent); }
+.bagac-mac {
+  border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background: rgba(255,255,255,.03);
+}
+.bagac-mac.live { border-color: rgba(255,77,109,.55); }
+.bagac-mac.benim { border-color: #ffd766; }
+.bagac-kisi {
+  display: flex; align-items: center; gap: 5px; padding: 5px 6px;
+  border-bottom: 1px solid rgba(150,175,255,.10);
+}
+.bagac-kisi:last-child { border-bottom: 0; }
+.bagac-kisi b {
+  flex: 1; font-size: 10px; font-weight: 700; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.bagac-kisi.kazandi { background: rgba(47,174,107,.16); }
+.bagac-kisi.kazandi b { color: #7ae2ab; }
+.bagac-kisi.kaybetti { opacity: .45; }
+.bagac-kisi.sen b { color: #ffd766; }
+.bagac-kisi i { font-style: normal; font-size: 9px; color: var(--muted); }
+.bagac-skor { font-size: 10px; font-weight: 900; color: var(--muted); }
+.bagac-kupa { text-align: center; margin-top: 8px; }
+.bagac-kupa img { width: 54px; height: 54px; }
+.bagac-canli {
+  display: block; text-align: center; font-size: 8px; letter-spacing: 1px;
+  color: #ff8ea3; padding: 2px;
+}
+
+/* ---------- C: sahne odakli ---------- */
+.bsahne-serit { display: flex; gap: 6px; margin-bottom: 12px; }
+.bsahne-adim {
+  flex: 1; text-align: center; padding: 7px 4px; border-radius: 9px;
+  border: 1px solid var(--line); background: rgba(255,255,255,.03);
+  font-size: 9.5px; letter-spacing: 1px; font-weight: 900; color: var(--muted);
+}
+.bsahne-adim.gecti { background: rgba(47,174,107,.14); color: #7ae2ab; border-color: rgba(47,174,107,.35); }
+.bsahne-adim.simdi { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.bsahne-kart {
+  border: 1px solid #ffd766; border-radius: 16px; padding: 16px 14px;
+  background: linear-gradient(180deg, rgba(255,201,60,.10), rgba(10,14,32,.6));
+  text-align: center;
+}
+.bsahne-etiket { font-size: 10px; letter-spacing: 2px; color: #ffd766; font-weight: 900; }
+.bsahne-vs { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 14px 0 10px; }
+.bsahne-kisi { flex: 1; }
+.bsahne-kisi b { display: block; font-size: 15px; }
+.bsahne-kisi span { font-size: 10px; color: var(--muted); }
+.bsahne-orta { font-size: 11px; font-weight: 900; color: var(--muted); }
+.bsahne-skor { font-size: 26px; font-weight: 900; letter-spacing: 2px; }
+.bsahne-not { font-size: 11px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; }
+.bsahne-diger { margin-top: 14px; }
+.bsahne-diger-bas { font-size: 9.5px; letter-spacing: 1.4px; color: var(--muted); margin-bottom: 6px; }
+.bsahne-sat {
+  display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+  border: 1px solid var(--line); border-radius: 9px; margin-bottom: 5px;
+  background: rgba(255,255,255,.03); font-size: 11px;
+}
+.bsahne-sat span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bsahne-izle {
+  border: 0; background: rgba(255,77,109,.2); color: #ff8ea3; cursor: pointer;
+  font: inherit; font-size: 9px; font-weight: 900; letter-spacing: 1px;
+  padding: 4px 8px; border-radius: 999px;
+}
+
+/* ---------- D: yol haritasi ---------- */
+.byol { position: relative; padding-left: 30px; }
+.byol::before {
+  content: ''; position: absolute; left: 11px; top: 8px; bottom: 8px; width: 2px;
+  background: linear-gradient(180deg, rgba(47,174,107,.6), rgba(150,175,255,.25), rgba(255,215,102,.5));
+}
+.byol-adim { position: relative; margin-bottom: 14px; }
+.byol-nokta {
+  position: absolute; left: -24px; top: 10px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #0a0e20; border: 2px solid var(--line);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 8px; font-weight: 900;
+}
+.byol-adim.gecti .byol-nokta { border-color: #2fae6b; background: #2fae6b; color: #04140b; }
+.byol-adim.simdi .byol-nokta { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.byol-kutu {
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  background: rgba(255,255,255,.03);
+}
+.byol-adim.simdi .byol-kutu { border-color: var(--accent); background: rgba(122,162,255,.10); }
+.byol-adim.gecti .byol-kutu { border-color: rgba(47,174,107,.3); }
+.byol-bas {
+  display: flex; justify-content: space-between; align-items: baseline;
+  font-size: 9.5px; letter-spacing: 1.2px; color: var(--muted); font-weight: 900;
+}
+.byol-rakip { font-size: 14px; font-weight: 800; margin: 5px 0 2px; }
+.byol-alt { font-size: 10.5px; color: var(--muted); }
+.byol-sonuc { font-size: 11px; font-weight: 900; color: #7ae2ab; }
+.byol-odul { display: flex; align-items: center; gap: 10px; }
+.byol-odul img { width: 42px; height: 42px; }
+</style>
+</head>
+<body>
+<div class="t-wrap">
+
+  <div class="t-top">
+    <h1>TURNUVA <span>EKRANI</span></h1>
+    <p>
+      Dort tasarim, <b>ayni gercek veriyle</b> cizildi: ceyrek final bitmis,
+      yari final oynaniyor, sen yari finaldesin. Hepsi telefon genisliginde
+      (390 px) gosteriliyor.
+    </p>
+    <p class="vurgu">Begendiginin altindaki dugmeye bas, hangisi oldugunu bana soyle.</p>
+  </div>
+
+  <div class="t-grid" id="grid"></div>
+</div>
+
+<div class="t-sonuc" id="sonuc">Henuz secim yapilmadi &mdash; bir tasarima tikla.</div>
+
+<script src="js/icons.js"></script>
+<script src="js/cups.js"></script>
+<script src="ornek-tablo.js"></script>
+<script>
+(function () {
+  'use strict';
+  const V = window.ORNEK_TABLO;
+  const Cups = window.Cups;
+
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+  function ad(i) { return i >= 0 && V.entrants[i] ? V.entrants[i].name : '—'; }
+  function benMi(i) { return i === V.you; }
+
+  /* ---------------------------------------------------- A: mevcut tasarim */
+  function tasarimA(kok) {
+    // Oyunun kendi bracket cizimini kullanmak icin basit bir kopya:
+    // (screens.js'i oldugu gibi cagirmak sayfaya tum oyunu yuklemeyi
+    //  gerektirirdi; burada ayni DOM yapisi elle kuruluyor)
+    const box = el('div', 'bracket');
+    const head = el('div', 'bracket-head');
+    head.appendChild(el('b', null, V.cupName));
+    head.appendChild(el('span', null, 'ayin ' + V.cupDay + '. gunu'));
+    box.appendChild(head);
+
+    V.rounds.forEach((ms, si) => {
+      const st = V.stages[si];
+      const sec = el('div', 'bracket-stage' + (si === V.stage ? ' now' : ''));
+      const t = el('div', 'bracket-stage-head');
+      t.appendChild(el('span', 'bs-step', String(si + 1)));
+      t.appendChild(el('span', 'bs-name', st.name));
+      t.appendChild(el('span', 'bs-wins', 'ilk ' + st.wins + ' galibiyet'));
+      sec.appendChild(t);
+
+      ms.forEach(m => {
+        const card = el('div', 'bmatch' + (m.live ? ' live' : '') + (m.done ? ' done' : ''));
+        const bar = el('div', 'bmatch-head');
+        if (m.done && m.winner >= 0) {
+          bar.classList.add('won');
+          bar.appendChild(el('span', null, ad(m.winner) + ' KAZANDI'));
+          bar.appendChild(el('span', 'bmatch-score', m.score[0] + ' - ' + m.score[1]));
+        } else if (m.live) {
+          bar.classList.add('onair');
+          bar.appendChild(el('span', null, 'CANLI'));
+          bar.appendChild(el('span', 'bmatch-score', m.score[0] + ' - ' + m.score[1]));
+        } else {
+          bar.appendChild(el('span', null, 'BASLAMADI'));
+        }
+        card.appendChild(bar);
+        const body = el('div', 'bmatch-body');
+        body.appendChild(kisi(m.a, m));
+        body.appendChild(el('span', 'bvs', 'VS'));
+        body.appendChild(kisi(m.b, m));
+        card.appendChild(body);
+        sec.appendChild(card);
+      });
+      box.appendChild(sec);
+    });
+    kok.appendChild(box);
+
+    function kisi(i, m) {
+      const s = el('div', 'bslot');
+      if (m.done) s.classList.add(m.winner === i ? 'win' : 'lose');
+      if (benMi(i)) s.classList.add('me');
+      s.appendChild(el('span', 'bname', ad(i)));
+      if (i >= 0) s.appendChild(el('span', 'blevel', 'SV ' + V.entrants[i].level));
+      return s;
+    }
+  }
+
+  /* ------------------------------------------------- B: yatay eleme agaci */
+  function tasarimB(kok) {
+    const agac = el('div', 'bagac');
+    V.rounds.forEach((ms, si) => {
+      const sut = el('div', 'bagac-sut' + (si === V.stage ? ' now' : ''));
+      sut.appendChild(el('div', 'bagac-bas', V.stages[si].short));
+      ms.forEach(m => {
+        const mac = el('div', 'bagac-mac' +
+          (m.live ? ' live' : '') + ((benMi(m.a) || benMi(m.b)) ? ' benim' : ''));
+        if (m.live) mac.appendChild(el('span', 'bagac-canli', 'CANLI ' + m.score[0] + '-' + m.score[1]));
+        [m.a, m.b].forEach((i, k) => {
+          const k2 = el('div', 'bagac-kisi' +
+            (m.done ? (m.winner === i ? ' kazandi' : ' kaybetti') : '') +
+            (benMi(i) ? ' sen' : ''));
+          k2.appendChild(el('b', null, ad(i)));
+          if (i >= 0) k2.appendChild(el('i', null, 'sv' + V.entrants[i].level));
+          if (m.done) k2.appendChild(el('span', 'bagac-skor', String(m.score[k])));
+          mac.appendChild(k2);
+        });
+        sut.appendChild(mac);
+      });
+      agac.appendChild(sut);
+    });
+    kok.appendChild(agac);
+
+    const kupa = el('div', 'bagac-kupa');
+    const img = document.createElement('img');
+    img.src = Cups.sprite(Cups.byId[V.cup] || Cups.forDay(V.cupDay), 54);
+    kupa.appendChild(img);
+    kupa.appendChild(el('div', 'bagac-bas', V.cupName + ' — FINALI KAZANANIN'));
+    kok.appendChild(kupa);
+  }
+
+  /* --------------------------------------------------- C: sahne odakli */
+  function tasarimC(kok) {
+    const serit = el('div', 'bsahne-serit');
+    V.stages.forEach((st, si) => {
+      serit.appendChild(el('div', 'bsahne-adim' +
+        (si < V.stage ? ' gecti' : si === V.stage ? ' simdi' : ''), st.short));
+    });
+    kok.appendChild(serit);
+
+    // oyuncunun kendi maci one cikar
+    const ms = V.rounds[V.stage];
+    const benim = ms.find(m => benMi(m.a) || benMi(m.b)) || ms[0];
+    const rakipIdx = benMi(benim.a) ? benim.b : benim.a;
+
+    const kart = el('div', 'bsahne-kart');
+    kart.appendChild(el('div', 'bsahne-etiket', V.stages[V.stage].name + ' — SENIN MACIN'));
+    const vs = el('div', 'bsahne-vs');
+    const sol = el('div', 'bsahne-kisi');
+    sol.appendChild(el('b', null, 'SEN'));
+    sol.appendChild(el('span', null, 'SEVIYE ' + V.entrants[V.you].level));
+    const skor = el('div', 'bsahne-orta');
+    skor.appendChild(el('div', 'bsahne-skor', benim.score[0] + ' - ' + benim.score[1]));
+    skor.appendChild(el('div', null, 'ilk ' + V.stages[V.stage].wins));
+    const sag = el('div', 'bsahne-kisi');
+    sag.appendChild(el('b', null, ad(rakipIdx)));
+    sag.appendChild(el('span', null, 'SEVIYE ' + (V.entrants[rakipIdx] || {}).level));
+    vs.appendChild(sol); vs.appendChild(skor); vs.appendChild(sag);
+    kart.appendChild(vs);
+    kart.appendChild(el('p', 'bsahne-not', 'Macin suruyor. Kazanirsan finale cikarsin.'));
+    kok.appendChild(kart);
+
+    const diger = el('div', 'bsahne-diger');
+    diger.appendChild(el('div', 'bsahne-diger-bas', 'AYNI TURDAKI DIGER MAC'));
+    ms.filter(m => m !== benim).forEach(m => {
+      const sat = el('div', 'bsahne-sat');
+      sat.appendChild(el('span', null, ad(m.a) + '  vs  ' + ad(m.b)));
+      if (m.live) {
+        sat.appendChild(el('b', null, m.score[0] + '-' + m.score[1]));
+        const b = el('button', 'bsahne-izle', 'IZLE');
+        sat.appendChild(b);
+      }
+      diger.appendChild(sat);
+    });
+    kok.appendChild(diger);
+  }
+
+  /* --------------------------------------------------- D: yol haritasi */
+  function tasarimD(kok) {
+    const yol = el('div', 'byol');
+    V.rounds.forEach((ms, si) => {
+      const benim = ms.find(m => benMi(m.a) || benMi(m.b));
+      const durum = si < V.stage ? 'gecti' : si === V.stage ? 'simdi' : 'gelecek';
+      const adim = el('div', 'byol-adim ' + durum);
+      adim.appendChild(el('div', 'byol-nokta', si < V.stage ? '✓' : String(si + 1)));
+
+      const kutu = el('div', 'byol-kutu');
+      const bas = el('div', 'byol-bas');
+      bas.appendChild(el('span', null, V.stages[si].name));
+      bas.appendChild(el('span', null, 'ilk ' + V.stages[si].wins));
+      kutu.appendChild(bas);
+
+      if (benim) {
+        const rakip = benMi(benim.a) ? benim.b : benim.a;
+        kutu.appendChild(el('div', 'byol-rakip', ad(rakip)));
+        if (benim.done) {
+          kutu.appendChild(el('div', 'byol-sonuc',
+            (benim.winner === V.you ? 'KAZANDIN  ' : 'KAYBETTIN  ') +
+            benim.score[0] + '-' + benim.score[1]));
+        } else if (benim.live) {
+          kutu.appendChild(el('div', 'byol-alt', 'CANLI — ' + benim.score[0] + '-' + benim.score[1]));
+        } else {
+          kutu.appendChild(el('div', 'byol-alt', 'Baslamadi'));
+        }
+      } else {
+        kutu.appendChild(el('div', 'byol-rakip', 'Rakibin belli degil'));
+        kutu.appendChild(el('div', 'byol-alt',
+          'Diger maclarin sonucu belirleyecek — istersen canli izle.'));
+      }
+      adim.appendChild(kutu);
+      yol.appendChild(adim);
+    });
+
+    // son durak: kupa
+    const son = el('div', 'byol-adim');
+    son.appendChild(el('div', 'byol-nokta', '★'));
+    const kutu = el('div', 'byol-kutu byol-odul');
+    const img = document.createElement('img');
+    img.src = Cups.sprite(Cups.byId[V.cup] || Cups.forDay(V.cupDay), 42);
+    kutu.appendChild(img);
+    const met = el('div');
+    met.appendChild(el('div', 'byol-rakip', V.cupName));
+    met.appendChild(el('div', 'byol-alt', 'Finali kazanan alir + 2 seviye'));
+    kutu.appendChild(met);
+    son.appendChild(kutu);
+    yol.appendChild(son);
+
+    kok.appendChild(yol);
+  }
+
+  /* --------------------------------------------------------------- kur */
+  const TASARIMLAR = [
+    {
+      kod: 'A', ad: 'MEVCUT — DIKEY KART LISTESI',
+      not: 'Su an oyunda olan tasarim. Her tur alt alta, her mac bir kart. ' +
+           'Bilgi tam ama telefonda cok kaydirma gerektiriyor.',
+      ciz: tasarimA
+    },
+    {
+      kod: 'B', ad: 'YATAY ELEME AGACI',
+      not: 'Klasik turnuva agaci: ceyrek / yari / final yan yana. Tablonun ' +
+           'tamami tek bakista gorunur, kim kime karsi hemen okunur. ' +
+           'Yazilar kucuk kalir.',
+      ciz: tasarimB
+    },
+    {
+      kod: 'C', ad: 'SAHNE ODAKLI — SENIN MACIN BUYUK',
+      not: 'Ustte ilerleme seridi, ortada yalnizca SENIN macin buyuk ve ' +
+           'net. Diger maclar altta kucuk satirlar halinde, izleme dugmesiyle. ' +
+           'En az bilgi, en yuksek odak.',
+      ciz: tasarimC
+    },
+    {
+      kod: 'D', ad: 'YOL HARITASI — KUPAYA GIDEN YOL',
+      not: 'Dikey bir yol: her durak bir tur, son durak kupa. Oyuncunun ' +
+           'kendi yolculugunu anlatir, "bir tur daha" hissini en cok veren ' +
+           'tasarim. Diger maclar ikinci planda.',
+      ciz: tasarimD
+    }
+  ];
+
+  const grid = document.getElementById('grid');
+  const sonuc = document.getElementById('sonuc');
+
+  TASARIMLAR.forEach(t => {
+    const kart = el('div', 't-card');
+    const head = el('div', 't-card-head');
+    const kod = el('span', 't-kod', t.kod);
+    head.appendChild(kod);
+    head.appendChild(el('b', null, t.ad));
+    head.appendChild(el('em', null, t.not));
+    kart.appendChild(head);
+
+    const tel = el('div', 't-phone');
+    t.ciz(tel);
+    kart.appendChild(tel);
+
+    const foot = el('div', 't-card-foot');
+    const btn = el('button', 't-sec', 'BUNU SEC  (' + t.kod + ')');
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.t-card').forEach(c => c.classList.remove('secili'));
+      kart.classList.add('secili');
+      sonuc.innerHTML = '';
+      sonuc.appendChild(document.createTextNode('Sectigin tasarim: '));
+      const b = document.createElement('b');
+      b.textContent = t.kod + ' — ' + t.ad;
+      sonuc.appendChild(b);
+      sonuc.appendChild(document.createTextNode('   ·   Bana "' + t.kod + '" yazman yeterli.'));
+    });
+    foot.appendChild(btn);
+    kart.appendChild(foot);
+
+    grid.appendChild(kart);
+  });
+})();
+</script>
+</body>
+</html>

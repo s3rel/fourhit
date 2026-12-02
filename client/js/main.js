@@ -306,17 +306,35 @@
           ? '2-2. Siradaki oyun GOLD TUR — kazanani belirler.'
           : 'Siradaki oyun: yeni tabla, yeni arena.'),
         score: app.score,
-        actions: [{
-          label: nextGateLabel(), primary: true, onClick: () => {
-            goNextGame(() => {
-              app.roundIndex++;
-              app.lastDraw = false;
-              startRound(false);
-            });
-          }
-        }]
+        actions: [
+          {
+            label: nextGateLabel(), primary: true, onClick: () => {
+              goNextGame(() => {
+                app.roundIndex++;
+                app.lastDraw = false;
+                startRound(false);
+              });
+            }
+          },
+          // Kapatma yolu HER overlay'de olmali: overlay HUD'un uzerini
+          // ortuyor, yani buradaki dugmeler yoksa oyuncunun cikisi kalmiyor.
+          cikisAksiyonu()
+        ]
       });
     }, 1500);
+  }
+
+  /* Oyun sonu panellerindeki cikis dugmesi.
+   *
+   * Tek kisilik mod bir SERIDIR ve kendiliginden bitmez; iki kisilik modda da
+   * oyuncular yarida birakmak isteyebilir. Panel tum ekrani kapattigi icin
+   * HUD'daki ana menu simgesine erisilemiyordu - cikis buraya kondu. */
+  function cikisAksiyonu() {
+    return {
+      label: app.mode === 'cpu' ? 'SERIYI BITIR' : 'ANA MENU',
+      ghost: true,
+      onClick: goHome
+    };
   }
 
   function onRoundDead() {
@@ -341,17 +359,20 @@
         sub: 'Kimse ' + connLabel(S.connect) + ' yapamadi. Skor degismiyor, ' +
              'bir oyun daha oynanir.',
         score: app.score,
-        actions: [{
-          label: nextGateLabel(), primary: true, onClick: () => {
-            goNextGame(() => {
-              // skor aynen kalir, siradaki tabla ve arena ile bir oyun daha
-              app.roundIndex++;
-              app.lastDraw = true;
-              app.lastWinner = 0;      // kaybeden yok -> baslayan taraf degisir
-              startRound(false);
-            });
-          }
-        }]
+        actions: [
+          {
+            label: nextGateLabel(), primary: true, onClick: () => {
+              goNextGame(() => {
+                // skor aynen kalir, siradaki tabla ve arena ile bir oyun daha
+                app.roundIndex++;
+                app.lastDraw = true;
+                app.lastWinner = 0;    // kaybeden yok -> baslayan taraf degisir
+                startRound(false);
+              });
+            }
+          },
+          cikisAksiyonu()
+        ]
       });
     }, 900);
   }
