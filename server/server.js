@@ -754,7 +754,9 @@ function maybeBotMove(room) {
   if (!bot) return;
 
   const stamp = ++room.botSeq;
-  const target = Bot.delayMs();
+  // Odada hic insan OYUNCU yoksa bu bir izleme macidir: gecikme kisalir.
+  const izlemeMaci = room.players.every(p => p.isBot);
+  const target = Bot.delayMs(izlemeMaci);
   const t0 = Date.now();
   const stale = () => !rooms.has(room.code) || room.botSeq !== stamp ||
                       !room.game || room.game.winner || room.game.turn !== bot.seat;
@@ -928,8 +930,31 @@ function pushBracket(b) {
 }
 
 /* Bu tabloda hala oynayacak insan var mi? */
-function anyHumanAlive(b) {
-  return b.entrants.some((e, i) => e.token && players.has(e.token) && !Tour.isOut(b, i));
+/* Tabloyu IZLEYEN insan var mi?
+ *
+ * Elenen oyuncu tablodan atilmaz (bkz. onTourMatchEnd): kalan maclari
+ * izleyebilsin diye turnuvada kalir. Bu yuzden tablonun oynanmaya devam
+ * edip etmeyecegine "yarisan insan var mi" degil, "bakan insan var mi"
+ * sorusu karar verir. Herkes cikinca tablo hemen sonuclanir. */
+function anyHumanWatching(b) {
+  for (const tok of b.watchers || []) {
+    const p = players.get(tok);
+    if (isOnline(p) && p.tour === b.id) return true;
+  }
+  return false;
+}
+
+/* Tabloda, artik yarismayan ama hala bakan bir insan var mi?
+ * Varsa kalan maclar benzetilmez, GERCEKTEN oynanir - yoksa izlenecek
+ * bir sey kalmaz. */
+function elenenIzleyiciVar(b) {
+  for (const tok of b.watchers || []) {
+    const p = players.get(tok);
+    if (!isOnline(p) || p.tour !== b.id) continue;
+    const idx = Tour.indexOfToken(b, tok);
+    if (idx >= 0 && Tour.isOut(b, idx)) return true;
+  }
+  return false;
 }
 
 /* Bir insan macinin odasini acar. Taraflardan biri ayrilmissa hukmen
@@ -1014,9 +1039,8 @@ function openTourRoom(b, f) {
  * kadro-kadro maclari eskisi gibi benzetilir. Tur basina en fazla BIR fazladan
  * yapay zeka maci demek - sunucu yuku bununla sinirli kalir.
  */
-function isWatchable(b, stage, i) {
-  if (stage >= b.rounds.length - 1) return false;      // finalden sonrasi yok
-  const sib = b.rounds[stage][i ^ 1];
+function kardesteInsanVar(b, stage, i) {
+  const sib = b.rounds[stage] && b.rounds[stage][i ^ 1];
   if (!sib) return false;
   for (const idx of [sib.a, sib.b]) {
     const e = Tour.entrant(b, idx);
@@ -1025,15 +1049,47 @@ function isWatchable(b, stage, i) {
   return false;
 }
 
+/* Ayni anda acik tutulabilecek en fazla yapay zeka maci.
+ *
+ * Butun bot aramalari TEK bir is parcaciginda siraya girer (bkz.
+ * server/bot.js: tek Worker). Yani fazladan oda fazladan cekirdek demek
+ * degil, daha uzun sira demektir. Ucte tuttuk: elenen oyuncunun izleyecek
+ * maci olur ama hala oynayan insanin rakibi sirada beklemez. */
+const CANLI_BOT_MAX = 3;
+
+/* Bu mac benzetilmek yerine GERCEKTEN oynatilsin mi?
+ *
+ * Iki sebep var:
+ *   1. KARDES MAC - oyuncunun siradaki rakibini belirler. Kendi macini
+ *      erken bitiren oyuncu bos ekrana bakmak yerine rakibinin kim
+ *      olacagini canli gorsun.
+ *   2. ELENEN IZLEYICI - turnuvadan dusen oyuncu tabloda kilitli kalmasin.
+ *      Onun icin turnuvanin geri kalani da sahada oynanir; final dahil.
+ *
+ * Benzetilen mac izlenemez: izlemek icin ortada bir oda olmasi gerekir. */
+function isWatchable(b, stage, i) {
+  if (kardesteInsanVar(b, stage, i)) return true;
+  return elenenIzleyiciVar(b);
+}
+
 /* Iki kadro oyuncusu arasindaki maci GERCEKTEN oynatir (izlenebilsin diye).
  * Odada insan yoktur; iki taraf da sunucudaki arama ile oynar. Her bot kendi
  * gucune gore oynar, boylece tablodaki guc farki sahaya yansir. */
-function openBotRoom(b, f) {
+function openBotRoom(b, f, esZamanli) {
   const stage = b.stage, info = Tour.stageInfo(stage);
   const ea = Tour.entrant(b, f.m.a), eb = Tour.entrant(b, f.m.b);
   if (!ea || !eb) return false;
 
-  const base = Tour.foeOpts(stage);
+  /* Dusunme suresi acik oda sayisina bolunur. Hepsi ayni is parcaciginda
+   * siraya girdigi icin bu bolme olmazsa uc mac birbirini bekletir ve
+   * izleyen oyuncu hamleler arasinda saniyelerce bos ekrana bakar. */
+  const pay = Math.max(1, esZamanli || 1);
+  const ham = Tour.foeOpts(stage);
+  const base = {
+    depth: ham.depth,
+    randomness: ham.randomness,
+    timeMs: Math.max(220, Math.round(ham.timeMs / pay))
+  };
   const mk = (ent, seat, color) => ({
     id: uid(6), token: 'bot-' + uid(10), name: ent.name,
     ws: null, room: null, seat, graceTimer: null, color,
@@ -1080,8 +1136,8 @@ function startStage(b) {
   if (!brackets.has(b.id)) return;
   if (b.done) return finishTour(b);
 
-  if (!anyHumanAlive(b)) {
-    // izleyen insan kalmadi: tabloyu hemen bitir, bosa zamanlayici tutma
+  if (!anyHumanWatching(b)) {
+    // bakan insan kalmadi: tabloyu hemen bitir, bosa zamanlayici tutma
     Tour.finish(b);
     return finishTour(b);
   }
@@ -1090,10 +1146,19 @@ function startStage(b) {
   for (const f of Tour.humanMatches(b, stage)) openTourRoom(b, f);
 
   const lo = CONFIG.TOURNEY.SIM_MS[0], hi = CONFIG.TOURNEY.SIM_MS[1];
-  for (const f of Tour.botMatches(b, stage)) {
-    // Oyuncunun siradaki rakibini belirleyecek mac: gercekten oynanir ki
-    // oyuncu bos beklemek yerine izleyebilsin.
-    if (isWatchable(b, stage, f.i) && openBotRoom(b, f)) continue;
+  const botlar = Tour.botMatches(b, stage);
+  // Kac tanesi canli oynanacak: sinirin altinda kalmak icin onceden sayilir,
+  // boylece bot dusunme suresi bastan paylastirilabilir.
+  const canliSayisi = Math.min(
+    CANLI_BOT_MAX,
+    botlar.filter(f => isWatchable(b, stage, f.i)).length);
+  let acilan = 0;
+
+  for (const f of botlar) {
+    // Oyuncunun siradaki rakibini belirleyecek mac ve elenen oyuncunun
+    // izleyecegi maclar: benzetilmez, gercekten oynanir.
+    if (acilan < canliSayisi && isWatchable(b, stage, f.i) &&
+        openBotRoom(b, f, canliSayisi)) { acilan++; continue; }
 
     setTimeout(() => {
       if (!brackets.has(b.id) || b.stage !== stage || f.m.done) return;
@@ -1135,12 +1200,17 @@ function onTourMatchEnd(room, winner) {
     if (!e || !e.token || idx === widx) continue;
     const p = players.get(e.token);
     if (!p) continue;
-    p.tour = null;
+    /* p.tour KORUNUR. Eskiden burada sifirlaniyordu ve elenen oyuncu
+     * turnuva sayfasinda kilitli kaliyordu: startWatching "turnuvan yok"
+     * diyip her izleme istegini geri ceviriyordu. Artik oyuncu tabloda
+     * kalir, yalnizca yarismayi birakir. Tablodan tamamen cikmak
+     * istediginde tourLeave calisir. */
     send(p, {
       t: 'tourOut',
       bracket: Tour.view(b, e.token),
       placement: Tour.placement(b, idx),
-      stage: t.stage
+      stage: t.stage,
+      izlenebilir: true
     });
   }
   pushBracket(b);
@@ -1166,6 +1236,15 @@ function finishTour(b) {
   if (!brackets.has(b.id)) return;
   brackets.delete(b.id);
   const champ = Tour.entrant(b, b.champion);
+
+  /* Bu tabloya ait hala acik duran yapay zeka odalarini kapat. Tablo bitti,
+   * izlenecek bir sey kalmadi; kapatilmazsa iki bot bos bir odada oynamaya
+   * devam eder. Once odalar kapanir (izleyiciye 'watchEnd' gider), sonra
+   * 'tourEnd' yollanir - boylece istemci once tabloya, sonra kutlamaya
+   * gecer. */
+  for (const r of Array.from(rooms.values())) {
+    if (r.tour && r.tour.id === b.id) closeRoom(r, 'turnuva bitti');
+  }
 
   for (const tok of b.watchers || []) {
     const p = players.get(tok);
@@ -1408,16 +1487,23 @@ wss.on('connection', (ws, req) => {
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         player.pref = { connect: m.connect === 6 ? 6 : 4, lock: m.lock === 'longest' ? 'longest' : 'replay' };
         if (!queue.includes(player.token)) queue.push(player.token);
-        send(player, { t: 'queued', size: queue.length, waitMs: CONFIG.MATCH_WAIT_MS });
+
+        /* Bekleme suresi HER ARAMADA YENIDEN secilir (6-12 sn). Sabit bir
+         * sure, rakibin yapay oldugunu sayarak anlasilir hale getiriyordu.
+         * Secilen sure istemciye de bildirilir ki ekrandaki geri sayim
+         * gercekten olacak seyi gostersin. */
+        const bekle = Bot.matchWaitMs();
+        send(player, { t: 'queued', size: queue.length, waitMs: bekle });
         tryQuickMatch();
-        // Once MATCH_WAIT_MS boyunca gercek rakip aranir; cikmazsa kisa bir
-        // bekleme daha olur (o arada gercek biri gelirse yine o onceliklidir)
-        // ve ardindan yapay rakip atanir.
+
+        // Surenin son parcasi yapay rakibin odaya girisine ayrilir; o ana
+        // kadar gercek bir oyuncu gelirse yine o onceliklidir.
         if (!player.room && CONFIG.BOT_ENABLED) {
           clearWait(player);
+          const ara = Math.max(800, bekle - CONFIG.BOT_JOIN_DELAY_MS);
           player.waitTimer = setTimeout(() => {
             player.waitTimer = setTimeout(() => startBotMatch(player), CONFIG.BOT_JOIN_DELAY_MS);
-          }, CONFIG.MATCH_WAIT_MS);
+          }, ara);
         }
         break;
       }

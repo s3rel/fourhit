@@ -1,0 +1,660 @@
+/* FourHit - diller
+ *
+ * ANA DIL INGILIZCEDIR. Oyun dort dilde konusur: en, tr, de, es.
+ * Ingilizce hem varsayilan hem de YEDEK: baska bir dilde eksik kalan
+ * anahtar sessizce Ingilizcesiyle doldurulur, ekranda bos yazi cikmaz.
+ *
+ * ILK ACILISTA DIL NASIL SECILIR
+ *   1. oyuncu daha once sectiyse o                 (localStorage)
+ *   2. cihazin dili  (navigator.languages)         "tr-TR" -> tr
+ *   3. cihazin saat dilimi  (Europe/Istanbul -> tr) - magazadan Turkiye'de
+ *      indirilen cihazlarda dil Ingilizce birakilmis olsa bile ulkeyi yakalar
+ *   4. hicbiri tutmazsa Ingilizce
+ *
+ * BUYUK HARF TUZAGI: CSS'te text-transform: uppercase var. Turkcede 'i'
+ * harfinin buyugu 'İ'dir, 'I' degil. Tarayici bunu ancak <html lang="tr">
+ * yazarsa dogru yapar - bu yuzden dil degisince lang da degisir (bkz. uygula).
+ *
+ * KULLANIM
+ *   HTML : <b data-i18n="menu.career">KARIYER</b>
+ *          <input data-i18n-ph="name.placeholder">
+ *   JS   : T('tour.waiting', { kisi: 3, hedef: 8 })
+ */
+(function (root) {
+  'use strict';
+
+  const ANAHTAR = 'fourhit.dil';
+  const VARSAYILAN = 'en';
+
+  const DILLER = [
+    { kod: 'en', ad: 'English',  bayrak: 'EN' },
+    { kod: 'tr', ad: 'Türkçe',   bayrak: 'TR' },
+    { kod: 'de', ad: 'Deutsch',  bayrak: 'DE' },
+    { kod: 'es', ad: 'Español',  bayrak: 'ES' }
+  ];
+
+  /* Saat dilimi -> dil. Yalnizca ULKE ipucu olarak kullanilir; cihaz dili
+   * varsa o kazanir. Listede olmayan her yer Ingilizceye duser. */
+  const BOLGE = {
+    'Europe/Istanbul': 'tr',
+    'Europe/Berlin': 'de', 'Europe/Vienna': 'de', 'Europe/Zurich': 'de',
+    'Europe/Madrid': 'es', 'America/Mexico_City': 'es', 'America/Bogota': 'es',
+    'America/Argentina/Buenos_Aires': 'es', 'America/Lima': 'es',
+    'America/Santiago': 'es', 'Europe/+Madrid': 'es'
+  };
+
+  const M = {
+    /* ================= ORTAK ================= */
+    'ortak.geri':      { en: 'BACK',     tr: 'GERİ',     de: 'ZURÜCK',   es: 'ATRÁS' },
+    'ortak.devam':     { en: 'CONTINUE', tr: 'DEVAM',    de: 'WEITER',   es: 'CONTINUAR' },
+    'ortak.basla':     { en: 'START',    tr: 'BAŞLA',    de: 'STARTEN',  es: 'EMPEZAR' },
+    'ortak.vazgec':    { en: 'CANCEL',   tr: 'VAZGEÇ',   de: 'ABBRECHEN',es: 'CANCELAR' },
+    'ortak.kapat':     { en: 'CLOSE',    tr: 'KAPAT',    de: 'SCHLIESSEN', es: 'CERRAR' },
+    'ortak.anamenu':   { en: 'MAIN MENU',tr: 'ANA MENÜ', de: 'HAUPTMENÜ',es: 'MENÚ PRINCIPAL' },
+    'ortak.acik':      { en: 'ON',       tr: 'AÇIK',     de: 'AN',       es: 'SÍ' },
+    'ortak.kapali':    { en: 'OFF',      tr: 'KAPALI',   de: 'AUS',      es: 'NO' },
+    'ortak.seviye':    { en: 'LEVEL',    tr: 'SEVİYE',   de: 'STUFE',    es: 'NIVEL' },
+    'ortak.puan':      { en: 'points',   tr: 'puan',     de: 'Punkte',   es: 'puntos' },
+    'ortak.kupa':      { en: 'cup',      tr: 'kupa',     de: 'Pokal',    es: 'copa' },
+
+    /* ================= AD EKRANI ================= */
+    'ad.baslik':       { en: 'WHAT IS YOUR NAME?', tr: 'ADINIZ NE?',
+                         de: 'WIE HEISSEN SIE?',   es: '¿CÓMO TE LLAMAS?' },
+    'ad.aciklama':     { en: 'Opponents will see you by this name. Asked once, then saved.',
+                         tr: 'Rakipleriniz sizi bu adla görür. Bir kez sorulur, sonra kaydedilir.',
+                         de: 'Gegner sehen Sie unter diesem Namen. Wird einmal gefragt und gespeichert.',
+                         es: 'Tus rivales te verán con este nombre. Se pregunta una vez y se guarda.' },
+    'ad.placeholder':  { en: 'Your name', tr: 'Adınız', de: 'Ihr Name', es: 'Tu nombre' },
+    'ad.uyari':        { en: 'Write at least 2 letters.', tr: 'En az 2 harf yazın.',
+                         de: 'Mindestens 2 Buchstaben.',  es: 'Escribe al menos 2 letras.' },
+    'ad.dil':          { en: 'Language', tr: 'Dil', de: 'Sprache', es: 'Idioma' },
+
+    /* ================= MENU ================= */
+    'menu.slogan':     { en: 'Line up four pieces. Horizontal, vertical, diagonal — any way counts.',
+                         tr: 'Dört taşı yan yana dizin. Yatay, dikey, çapraz — fark etmez.',
+                         de: 'Bringe vier Steine in eine Reihe. Waagerecht, senkrecht, diagonal.',
+                         es: 'Alinea cuatro fichas. Horizontal, vertical o diagonal.' },
+    'menu.turnuva':    { en: "TODAY'S TOURNAMENT", tr: 'GÜNÜN TURNUVASI',
+                         de: 'TURNIER DES TAGES',  es: 'TORNEO DEL DÍA' },
+    'menu.turnuvaNot': { en: 'One entry per day', tr: 'Günde tek hak',
+                         de: 'Ein Versuch pro Tag', es: 'Una entrada al día' },
+    'menu.tek':        { en: 'SINGLE PLAYER', tr: 'TEK KİŞİ', de: 'EINZELSPIELER', es: 'UN JUGADOR' },
+    'menu.iki':        { en: 'TWO PLAYERS',   tr: 'İKİ KİŞİ', de: 'ZWEI SPIELER',  es: 'DOS JUGADORES' },
+    'menu.online':     { en: 'ONLINE',        tr: 'ONLINE',   de: 'ONLINE',        es: 'EN LÍNEA' },
+    'menu.kariyer':    { en: 'CAREER',        tr: 'KARİYER',  de: 'KARRIERE',      es: 'CARRERA' },
+    'menu.gecmis':     { en: 'HISTORY',       tr: 'GEÇMİŞ',   de: 'VERLAUF',       es: 'HISTORIAL' },
+    'menu.ayarlar':    { en: 'SETTINGS',      tr: 'AYARLAR',  de: 'EINSTELLUNGEN', es: 'AJUSTES' },
+    'menu.alt':        { en: 'Three arenas, three boards. First to two takes the match.',
+                         tr: 'Üç arena, üç ayrı tabla. İkisini alan maçı alır.',
+                         de: 'Drei Arenen, drei Bretter. Wer zwei gewinnt, gewinnt das Match.',
+                         es: 'Tres arenas, tres tableros. Quien gane dos gana el partido.' },
+
+    /* ================= TURNUVA ================= */
+    'tour.baslik':     { en: "TODAY'S TOURNAMENT", tr: 'GÜNÜN TURNUVASI',
+                         de: 'TURNIER DES TAGES',  es: 'TORNEO DEL DÍA' },
+    'tour.katil':      { en: 'JOIN TOURNAMENT', tr: 'TURNUVAYA KATIL',
+                         de: 'AM TURNIER TEILNEHMEN', es: 'UNIRSE AL TORNEO' },
+    'tour.yarin':      { en: 'COME BACK TOMORROW', tr: 'YARIN TEKRAR GELİN',
+                         de: 'KOMM MORGEN WIEDER',   es: 'VUELVE MAÑANA' },
+    'tour.kural':      { en: 'Eight players, single elimination: QUARTER-FINAL → SEMI-FINAL → FINAL. ' +
+                             'The winner takes the cup of the day. One entry per day; if you lose, ' +
+                             'you can try this cup again on the same day next month.',
+                         tr: 'Sekiz kişi, tek eleme: ÇEYREK FİNAL → YARI FİNAL → FİNAL. ' +
+                             'Kazanan günün kupasını alır. Günde tek hak; kaybederseniz bu kupayı ' +
+                             'gelecek ayın aynı gününde yeniden deneyebilirsiniz.',
+                         de: 'Acht Spieler, K.-o.-System: VIERTELFINALE → HALBFINALE → FINALE. ' +
+                             'Der Sieger erhält den Pokal des Tages. Ein Versuch pro Tag; bei einer ' +
+                             'Niederlage gibt es diesen Pokal erst am gleichen Tag im nächsten Monat.',
+                         es: 'Ocho jugadores, eliminación directa: CUARTOS → SEMIFINAL → FINAL. ' +
+                             'El ganador se lleva la copa del día. Una entrada al día; si pierdes, ' +
+                             'podrás intentar esta copa el mismo día del próximo mes.' },
+    'tour.toplaniyor': { en: 'Gathering opponents… {kisi} / {hedef} players',
+                         tr: 'Rakipler toplanıyor… {kisi} / {hedef} oyuncu',
+                         de: 'Gegner werden gesucht… {kisi} / {hedef} Spieler',
+                         es: 'Buscando rivales… {kisi} / {hedef} jugadores' },
+    'tour.toplaniyorNot': { en: 'When the time runs out, the strongest opponents fill the empty seats and the tournament begins.',
+                         tr: 'Süre dolunca boş koltuklara en güçlü rakipler oturur ve turnuva başlar.',
+                         de: 'Nach Ablauf der Zeit füllen die stärksten Gegner die freien Plätze und das Turnier startet.',
+                         es: 'Cuando acabe el tiempo, los rivales más fuertes ocuparán los asientos libres y empezará el torneo.' },
+    'tour.kuruluyor':  { en: 'Building the bracket…', tr: 'Tablo kuruluyor…',
+                         de: 'Turnierbaum wird erstellt…', es: 'Creando el cuadro…' },
+    'tour.eslesmeler': { en: 'Making the pairings.', tr: 'Eşleşmeler yapılıyor.',
+                         de: 'Paarungen werden gebildet.', es: 'Formando los emparejamientos.' },
+    'tour.ceyrek':     { en: 'QUARTER-FINAL', tr: 'ÇEYREK FİNAL', de: 'VIERTELFINALE', es: 'CUARTOS DE FINAL' },
+    'tour.yari':       { en: 'SEMI-FINAL',    tr: 'YARI FİNAL',   de: 'HALBFINALE',    es: 'SEMIFINAL' },
+    'tour.final':      { en: 'FINAL',         tr: 'FİNAL',        de: 'FINALE',        es: 'FINAL' },
+    'tour.ceyrekKisa': { en: 'QF',   tr: 'ÇEYREK', de: 'VF',    es: 'CF' },
+    'tour.yariKisa':   { en: 'SF',   tr: 'YARI',   de: 'HF',    es: 'SF' },
+    'tour.finalKisa':  { en: 'F',    tr: 'FİNAL',  de: 'F',     es: 'F' },
+    'tour.ilkGalibiyet': { en: 'first to {n} wins', tr: 'ilk {n} galibiyet',
+                         de: 'erster mit {n} Siegen', es: 'primero en ganar {n}' },
+    'tour.canli':      { en: 'LIVE',     tr: 'CANLI',    de: 'LIVE',      es: 'EN VIVO' },
+    'tour.izle':       { en: 'WATCH LIVE', tr: 'CANLI İZLE', de: 'LIVE ANSEHEN', es: 'VER EN VIVO' },
+    'tour.tabloyaDon': { en: 'BACK TO BRACKET', tr: 'TABLOYA DÖN',
+                         de: 'ZURÜCK ZUM BAUM',  es: 'VOLVER AL CUADRO' },
+    'tour.baslamadi':  { en: 'NOT STARTED', tr: 'BAŞLAMADI', de: 'NICHT GESTARTET', es: 'SIN EMPEZAR' },
+    'tour.rakipBekleniyor': { en: 'WAITING FOR OPPONENT', tr: 'RAKİP BEKLENİYOR',
+                         de: 'WARTET AUF GEGNER', es: 'ESPERANDO RIVAL' },
+    'tour.kazandi':    { en: '{ad} WON', tr: '{ad} KAZANDI', de: '{ad} GEWINNT', es: '{ad} GANÓ' },
+    'tour.gunu':       { en: 'day {n} of the month', tr: 'ayın {n}. günü',
+                         de: '{n}. Tag des Monats',  es: 'día {n} del mes' },
+    'tour.yokKoleksiyon': { en: 'Not in your collection — today is your only chance to win it',
+                         tr: 'Koleksiyonunuzda yok — kazanmak için tek şansınız bugün',
+                         de: 'Nicht in deiner Sammlung — heute ist deine einzige Chance',
+                         es: 'No está en tu colección — hoy es tu única oportunidad' },
+    'tour.varKoleksiyon': { en: 'You have {n} of this cup — win and it becomes x{sonra}',
+                         tr: 'Bu kupadan {n} tane var — kazanırsanız x{sonra} olur',
+                         de: 'Du hast {n} davon — gewinne und es wird x{sonra}',
+                         es: 'Tienes {n} de esta copa — gana y será x{sonra}' },
+    'tour.hakBitti':   { en: 'No entries left today — next tournament in {sure}',
+                         tr: 'Bugünlük hakkınız bitti — yeni turnuva {sure} sonra',
+                         de: 'Heute keine Versuche mehr — nächstes Turnier in {sure}',
+                         es: 'No te quedan entradas hoy — próximo torneo en {sure}' },
+    'tour.bugunGirdin': { en: 'You already entered today. New cup, new chance tomorrow.',
+                         tr: 'Bugün turnuvaya zaten girdiniz. Yarın yeni kupa, yeni şans.',
+                         de: 'Du hast heute schon teilgenommen. Morgen neuer Pokal, neue Chance.',
+                         es: 'Ya participaste hoy. Mañana, nueva copa y nueva oportunidad.' },
+    'tour.elendin':    { en: 'You were knocked out — {asama}. The bracket continues.',
+                         tr: 'Turnuvadan elendiniz — {asama}. Tablo oynanmaya devam ediyor.',
+                         de: 'Du bist ausgeschieden — {asama}. Das Turnier läuft weiter.',
+                         es: 'Has sido eliminado — {asama}. El cuadro continúa.' },
+    'tour.bitti':      { en: 'Tournament over — champion {ad}', tr: 'Turnuva bitti — şampiyon {ad}',
+                         de: 'Turnier beendet — Sieger {ad}',   es: 'Torneo terminado — campeón {ad}' },
+    'tour.odul':       { en: 'Winner of the final takes it  ·  +2 levels',
+                         tr: 'Finali kazanan alır  ·  +2 seviye',
+                         de: 'Der Finalsieger erhält ihn  ·  +2 Stufen',
+                         es: 'Se la lleva quien gane la final  ·  +2 niveles' },
+
+    /* ---- turnuvada bekleme ve izleme ---- */
+    'tour.macinHazir': { en: 'Your match is being prepared.', tr: 'Maçınız hazırlanıyor.',
+                         de: 'Dein Match wird vorbereitet.',  es: 'Tu partida se está preparando.' },
+    'tour.macinBasladi': { en: 'Your match has started.', tr: 'Maçınız başladı.',
+                         de: 'Dein Match hat begonnen.',  es: 'Tu partida ha empezado.' },
+    'tour.rakipBelliDegil': { en: 'You passed the {tur}. Your opponent will come out of {n} ongoing match(es) — watch them live if you like.',
+                         tr: '{tur} turunu geçtiniz. Rakibiniz, devam eden {n} maçın sonucundan belli olacak — isterseniz canlı izleyin.',
+                         de: 'Du hast das {tur} überstanden. Dein Gegner ergibt sich aus {n} laufenden Match(es) — sieh live zu.',
+                         es: 'Pasaste {tur}. Tu rival saldrá de {n} partida(s) en curso — puedes verlas en vivo.' },
+    'tour.turTamam':   { en: 'Round complete, next pairing opening…',
+                         tr: 'Tur tamamlandı, sıradaki eşleşme açılıyor…',
+                         de: 'Runde beendet, nächste Paarung wird geöffnet…',
+                         es: 'Ronda completa, abriendo el siguiente emparejamiento…' },
+    'tour.izlemeBitti': { en: 'The match you were watching ended', tr: 'İzlediğiniz maç bitti',
+                         de: 'Das Match, das du gesehen hast, ist beendet', es: 'La partida que veías ha terminado' },
+    'tour.onceKendi':  { en: 'Finish your own match first — then you can watch the others.',
+                         tr: 'Önce kendi maçınızı bitirin — sonra diğer maçları izleyebilirsiniz.',
+                         de: 'Beende zuerst dein eigenes Match — danach kannst du zuschauen.',
+                         es: 'Termina tu partida primero — después podrás ver las demás.' },
+    'tour.izliyorsun': { en: 'WATCHING — {ad} to move', tr: 'İZLİYORSUNUZ — {ad} oynuyor',
+                         de: 'ZUSCHAUEN — {ad} ist am Zug', es: 'VIENDO — juega {ad}' },
+
+    /* ================= KARIYER ================= */
+    'kariyer.baslik':  { en: 'CAREER', tr: 'KARİYER', de: 'KARRIERE', es: 'CARRERA' },
+    'kariyer.koleksiyon': { en: 'CUP COLLECTION', tr: 'KUPA KOLEKSİYONU',
+                         de: 'POKALSAMMLUNG', es: 'COLECCIÓN DE COPAS' },
+    'kariyer.tumunuGor': { en: 'SEE ALL →', tr: 'TÜMÜNÜ GÖR →', de: 'ALLE ANSEHEN →', es: 'VER TODO →' },
+    'kariyer.siralama': { en: 'LEADERBOARD', tr: 'SIRALAMA', de: 'RANGLISTE', es: 'CLASIFICACIÓN' },
+    'kariyer.hesabim': { en: 'MY ACCOUNT', tr: 'HESABIM', de: 'MEIN KONTO', es: 'MI CUENTA' },
+    'kariyer.alt':     { en: 'Every match earns levels. Every 5 levels you gain a rank. Cups come only from winning the tournament of the day.',
+                         tr: 'Her maç seviye kazandırır. Her 5 seviyede bir derece atlarsınız. Kupalar yalnızca günün turnuvasını kazanarak gelir.',
+                         de: 'Jedes Match bringt Stufen. Alle 5 Stufen steigst du einen Rang auf. Pokale gibt es nur durch den Turniersieg des Tages.',
+                         es: 'Cada partida da niveles. Cada 5 niveles subes de rango. Las copas solo se ganan en el torneo del día.' },
+    'kariyer.mac':     { en: 'MATCHES',  tr: 'MAÇ',       de: 'MATCHES',  es: 'PARTIDAS' },
+    'kariyer.galip':   { en: 'WINS',     tr: 'GALİBİYET', de: 'SIEGE',    es: 'VICTORIAS' },
+    'kariyer.oran':    { en: 'WIN RATE', tr: 'KAZANMA',   de: 'SIEGQUOTE',es: 'RATIO' },
+    'kariyer.turnuva': { en: 'TOURNAMENTS', tr: 'TURNUVA', de: 'TURNIERE', es: 'TORNEOS' },
+    'kariyer.sampiyon':{ en: 'TITLES',   tr: 'ŞAMPİYONLUK', de: 'TITEL',  es: 'TÍTULOS' },
+    'kariyer.seri':    { en: 'BEST STREAK', tr: 'EN İYİ SERİ', de: 'BESTE SERIE', es: 'MEJOR RACHA' },
+    'kariyer.sonraki': { en: '{puan} points to level {seviye}  ·  {n} levels to {derece}',
+                         tr: '{puan} puan sonra seviye {seviye}  ·  {n} seviye sonra {derece}',
+                         de: 'Noch {puan} Punkte bis Stufe {seviye}  ·  {n} Stufen bis {derece}',
+                         es: '{puan} puntos para el nivel {seviye}  ·  {n} niveles para {derece}' },
+    'kariyer.enUst':   { en: '{puan} points to level {seviye}  ·  highest rank',
+                         tr: '{puan} puan sonra seviye {seviye}  ·  en üst derece',
+                         de: 'Noch {puan} Punkte bis Stufe {seviye}  ·  höchster Rang',
+                         es: '{puan} puntos para el nivel {seviye}  ·  rango máximo' },
+
+    /* ================= KOLEKSIYON ================= */
+    'kol.baslik':      { en: 'COLLECTION', tr: 'KOLEKSİYON', de: 'SAMMLUNG', es: 'COLECCIÓN' },
+    'kol.ozet':        { en: '{farkli} / {toplam} cups  ·  a different cup every day, again every month',
+                         tr: '{farkli} / {toplam} kupa  ·  her gün ayrı bir kupa, her ay yeniden',
+                         de: '{farkli} / {toplam} Pokale  ·  jeden Tag ein anderer, jeden Monat erneut',
+                         es: '{farkli} / {toplam} copas  ·  una copa distinta cada día, cada mes de nuevo' },
+    'kol.fazladan':    { en: '{n} extra', tr: '{n} fazladan', de: '{n} zusätzlich', es: '{n} extra' },
+    'kol.bos':         { en: 'No cups yet — win the tournament of the day',
+                         tr: 'Henüz kupanız yok — günün turnuvasını kazanın',
+                         de: 'Noch keine Pokale — gewinne das Turnier des Tages',
+                         es: 'Aún no tienes copas — gana el torneo del día' },
+    'kol.sende':       { en: '{ad} — you have {n} of these', tr: '{ad} — koleksiyonunuzda {n} tane',
+                         de: '{ad} — du hast {n} davon',     es: '{ad} — tienes {n} de estas' },
+    'kol.bugun':       { en: "{ad} — today's tournament cup, win it and it's yours",
+                         tr: '{ad} — bugünkü turnuvanın kupası, kazanırsanız sizin',
+                         de: '{ad} — der Pokal des heutigen Turniers, gewinne ihn',
+                         es: '{ad} — la copa del torneo de hoy, gánala y es tuya' },
+    'kol.siradaki':    { en: '{ad} — next chance {tarih}', tr: '{ad} — sıradaki şans {tarih}',
+                         de: '{ad} — nächste Chance {tarih}', es: '{ad} — próxima oportunidad {tarih}' },
+
+    /* ================= AYARLAR ================= */
+    'ayar.baslik':     { en: 'SETTINGS', tr: 'AYARLAR', de: 'EINSTELLUNGEN', es: 'AJUSTES' },
+    'ayar.dil':        { en: 'Language', tr: 'Dil', de: 'Sprache', es: 'Idioma' },
+    'ayar.dilNot':     { en: 'The whole game switches to the language you pick.',
+                         tr: 'Seçtiğiniz dile göre oyunun tamamı değişir.',
+                         de: 'Das ganze Spiel wechselt in die gewählte Sprache.',
+                         es: 'Todo el juego cambia al idioma que elijas.' },
+    'ayar.renk':       { en: 'Your piece colour', tr: 'Taş renginiz',
+                         de: 'Deine Steinfarbe',  es: 'Tu color de ficha' },
+    'ayar.renkNot':    { en: 'Your opponent always gets the opposite colour.',
+                         tr: 'Rakip her zaman bunun tam karşıtını alır.',
+                         de: 'Der Gegner erhält immer die Gegenfarbe.',
+                         es: 'El rival siempre recibe el color opuesto.' },
+    'ayar.kilit':      { en: 'What happens if the board locks up?',
+                         tr: 'Tabla kilitlenirse ne olsun?',
+                         de: 'Was passiert, wenn das Brett blockiert ist?',
+                         es: '¿Qué pasa si el tablero se bloquea?' },
+    'ayar.kilitNot':   { en: 'When neither side can reach the target. On a draw the score stays and one more game is played.',
+                         tr: 'İki taraf da hedefe ulaşamaz hale geldiğinde. Beraberlikte skor değişmez, bir oyun daha oynanır.',
+                         de: 'Wenn keine Seite das Ziel erreichen kann. Bei einem Remis bleibt der Stand und es folgt ein weiteres Spiel.',
+                         es: 'Cuando ningún lado puede alcanzar el objetivo. En empate el marcador no cambia y se juega otra partida.' },
+    'ayar.beraberlik': { en: 'DRAW', tr: 'BERABERLİK', de: 'REMIS', es: 'EMPATE' },
+    'ayar.enUzun':     { en: 'LONGEST LINE', tr: 'EN UZUN DİZİ', de: 'LÄNGSTE REIHE', es: 'LÍNEA MÁS LARGA' },
+    'ayar.ses':        { en: 'Sound', tr: 'Ses', de: 'Ton', es: 'Sonido' },
+    'ayar.hatirlatma': { en: 'Daily tournament reminder', tr: 'Günlük turnuva hatırlatması',
+                         de: 'Tägliche Turnier-Erinnerung', es: 'Recordatorio diario del torneo' },
+    'ayar.hatirlatmaNot': { en: 'The tournament gives one entry a day and resets at midnight. We can remind you at the same time every day.',
+                         tr: 'Turnuva günde tek hak verir ve gece yarısı yenilenir. İsterseniz her gün aynı saatte hatırlatalım.',
+                         de: 'Das Turnier erlaubt einen Versuch pro Tag und wird um Mitternacht zurückgesetzt. Wir erinnern dich täglich zur selben Zeit.',
+                         es: 'El torneo da una entrada al día y se reinicia a medianoche. Podemos recordártelo cada día a la misma hora.' },
+    'ayar.hatirlatmaAcildi': { en: 'You will be reminded daily at {saat}:00',
+                         tr: 'Her gün saat {saat}:00 hatırlatılacak',
+                         de: 'Tägliche Erinnerung um {saat}:00 Uhr',
+                         es: 'Te avisaremos cada día a las {saat}:00' },
+    'ayar.izinYok':    { en: 'Notification permission denied', tr: 'Bildirim izni verilmedi',
+                         de: 'Benachrichtigungen nicht erlaubt', es: 'Permiso de notificaciones denegado' },
+    'ayar.gizlilik':   { en: 'Account and privacy', tr: 'Hesap ve gizlilik',
+                         de: 'Konto und Datenschutz', es: 'Cuenta y privacidad' },
+    'ayar.gizlilikNot':{ en: 'Your progress lives in your account on the server. The privacy notice lists exactly what is stored.',
+                         tr: 'İlerlemeniz sunucudaki hesabınızda durur. Hangi verilerin tutulduğunu gizlilik metninde görebilirsiniz.',
+                         de: 'Dein Fortschritt liegt in deinem Konto auf dem Server. Die Datenschutzerklärung listet alles auf.',
+                         es: 'Tu progreso vive en tu cuenta del servidor. El aviso de privacidad detalla qué se guarda.' },
+    'ayar.gizlilikBtn':{ en: 'PRIVACY POLICY', tr: 'GİZLİLİK POLİTİKASI',
+                         de: 'DATENSCHUTZ',    es: 'POLÍTICA DE PRIVACIDAD' },
+    'ayar.adKaydedildi': { en: 'Your name is saved', tr: 'Adınız kaydedildi',
+                         de: 'Name gespeichert', es: 'Nombre guardado' },
+
+    /* ================= CPU / SEVIYE ================= */
+    'cpu.baslik':      { en: 'CPU DIFFICULTY', tr: 'CPU ZORLUĞU', de: 'CPU-SCHWIERIGKEIT', es: 'DIFICULTAD CPU' },
+    'cpu.kolay':       { en: 'EASY',   tr: 'KOLAY',  de: 'LEICHT', es: 'FÁCIL' },
+    'cpu.kolayNot':    { en: 'For beginners', tr: 'Yeni başlayanlar için',
+                         de: 'Für Anfänger',  es: 'Para principiantes' },
+    'cpu.orta':        { en: 'MEDIUM', tr: 'ORTA',   de: 'MITTEL', es: 'MEDIO' },
+    'cpu.ortaNot':     { en: 'You need to pay attention', tr: 'Dikkatli oynamak gerek',
+                         de: 'Hier musst du aufpassen',   es: 'Hay que prestar atención' },
+    'cpu.zor':         { en: 'HARD',   tr: 'ZOR',    de: 'SCHWER', es: 'DIFÍCIL' },
+    'cpu.zorNot':      { en: 'Full-strength search — forgives nothing',
+                         tr: 'Tam güç arama — hata affetmez',
+                         de: 'Suche mit voller Stärke — verzeiht nichts',
+                         es: 'Búsqueda a máxima potencia — no perdona' },
+
+    /* ================= ONLINE ================= */
+    'online.baglaniyor': { en: 'Connecting…', tr: 'Bağlanıyor…', de: 'Verbinden…', es: 'Conectando…' },
+    'online.bagli':    { en: 'Connected to server', tr: 'Sunucuya bağlandınız',
+                         de: 'Mit Server verbunden', es: 'Conectado al servidor' },
+    'online.koptu':    { en: 'Connection lost, retrying…', tr: 'Bağlantı koptu, yeniden deneniyor…',
+                         de: 'Verbindung verloren, neuer Versuch…', es: 'Conexión perdida, reintentando…' },
+    'online.yok':      { en: 'No connection', tr: 'Bağlantı yok', de: 'Keine Verbindung', es: 'Sin conexión' },
+    'online.ulasilamadi': { en: 'Could not reach the server', tr: 'Sunucuya ulaşılamadı',
+                         de: 'Server nicht erreichbar', es: 'No se pudo conectar al servidor' },
+    'online.hizli':    { en: 'QUICK MATCH', tr: 'HIZLI EŞLEŞME', de: 'SCHNELLES SPIEL', es: 'PARTIDA RÁPIDA' },
+    'online.odaKur':   { en: 'CREATE ROOM', tr: 'ODA KUR', de: 'RAUM ERSTELLEN', es: 'CREAR SALA' },
+    'online.katil':    { en: 'JOIN', tr: 'KATIL', de: 'BEITRETEN', es: 'ENTRAR' },
+    'online.odaKodu':  { en: 'ROOM CODE', tr: 'ODA KODU', de: 'RAUMCODE', es: 'CÓDIGO DE SALA' },
+    'online.kopyala':  { en: 'COPY', tr: 'KOPYALA', de: 'KOPIEREN', es: 'COPIAR' },
+    'online.rakipAraniyor': { en: 'Looking for an opponent…', tr: 'Rakip aranıyor…',
+                         de: 'Suche nach Gegner…', es: 'Buscando rival…' },
+    'online.odaKuruluyor': { en: 'Creating room…', tr: 'Oda kuruluyor…',
+                         de: 'Raum wird erstellt…', es: 'Creando sala…' },
+
+    /* ================= OYUN ================= */
+    'oyun.tur':        { en: 'GAME {n}', tr: 'OYUN {n}', de: 'SPIEL {n}', es: 'JUEGO {n}' },
+    'oyun.sen':        { en: 'YOU', tr: 'SİZ', de: 'DU', es: 'TÚ' },
+    'oyun.cpu':        { en: 'CPU', tr: 'CPU', de: 'CPU', es: 'CPU' },
+    'oyun.siraSende':  { en: 'YOUR TURN', tr: 'SIRA SİZDE', de: 'DU BIST DRAN', es: 'TU TURNO' },
+    'oyun.cpuDusunuyor': { en: 'CPU IS THINKING…', tr: 'CPU DÜŞÜNÜYOR…',
+                         de: 'CPU DENKT NACH…', es: 'LA CPU ESTÁ PENSANDO…' },
+    'oyun.rakipOynuyor': { en: 'OPPONENT IS PLAYING…', tr: 'RAKİP OYNUYOR…',
+                         de: 'GEGNER IST AM ZUG…', es: 'EL RIVAL ESTÁ JUGANDO…' },
+    'oyun.sira':       { en: 'TURN: {ad}', tr: 'SIRA: {ad}', de: 'ZUG: {ad}', es: 'TURNO: {ad}' },
+    'oyun.nasil':      { en: 'HOW TO WIN', tr: 'NASIL KAZANILIR', de: 'SO GEWINNST DU', es: 'CÓMO GANAR' },
+    'oyun.anladim':    { en: 'GOT IT, START', tr: 'ANLADIM, BAŞLA', de: 'VERSTANDEN, LOS', es: 'ENTENDIDO, EMPEZAR' },
+    'oyun.tepki':      { en: 'SEND A REACTION', tr: 'TEPKİ GÖNDER', de: 'REAKTION SENDEN', es: 'ENVIAR REACCIÓN' },
+    'oyun.sureDoldu':  { en: 'Time is up — an automatic move was played',
+                         tr: 'Süre doldu — otomatik hamle oynandı',
+                         de: 'Zeit abgelaufen — automatischer Zug',
+                         es: 'Se acabó el tiempo — jugada automática' },
+
+    /* ---- oyun sonu ---- */
+    'son.oyunSenAldin':{ en: 'YOU TOOK THE GAME', tr: 'OYUNU SİZ ALDINIZ',
+                         de: 'DU HAST DAS SPIEL', es: 'GANASTE EL JUEGO' },
+    'son.oyunCpuAldi': { en: 'CPU TOOK THE GAME', tr: 'OYUNU CPU ALDI',
+                         de: 'CPU HAT DAS SPIEL', es: 'LA CPU GANÓ EL JUEGO' },
+    'son.oyunRakipAldi': { en: 'OPPONENT TOOK THE GAME', tr: 'OYUNU RAKİP ALDI',
+                         de: 'GEGNER HAT DAS SPIEL', es: 'EL RIVAL GANÓ EL JUEGO' },
+    'son.oyunAldi':    { en: '{ad} TOOK THE GAME', tr: 'OYUNU {ad} ALDI',
+                         de: '{ad} HAT DAS SPIEL', es: '{ad} GANÓ EL JUEGO' },
+    'son.macKazandin': { en: 'YOU WON THE MATCH', tr: 'MAÇI KAZANDINIZ',
+                         de: 'DU HAST DAS MATCH GEWONNEN', es: 'GANASTE EL PARTIDO' },
+    'son.macKaybettin':{ en: 'YOU LOST THE MATCH', tr: 'MAÇI KAYBETTİNİZ',
+                         de: 'DU HAST DAS MATCH VERLOREN', es: 'PERDISTE EL PARTIDO' },
+    'son.kazandi':     { en: '{ad} WON', tr: '{ad} KAZANDI', de: '{ad} GEWINNT', es: '{ad} GANÓ' },
+    'son.berabere':    { en: 'DRAW', tr: 'BERABERE', de: 'UNENTSCHIEDEN', es: 'EMPATE' },
+    'son.siradaki':    { en: 'Next game: new board, new arena.',
+                         tr: 'Sıradaki oyun: yeni tabla, yeni arena.',
+                         de: 'Nächstes Spiel: neues Brett, neue Arena.',
+                         es: 'Siguiente juego: nuevo tablero, nueva arena.' },
+    'son.gold':        { en: '{skor}. The next game is the GOLD ROUND — it decides the winner.',
+                         tr: '{skor}. Sıradaki oyun GOLD TUR — kazananı belirler.',
+                         de: '{skor}. Das nächste Spiel ist die GOLD-RUNDE — sie entscheidet.',
+                         es: '{skor}. El siguiente juego es la RONDA DORADA — decide al ganador.' },
+    'son.ilkGalibiyet':{ en: 'First to {n} wins takes the match.',
+                         tr: 'İlk {n} galibiyete ulaşan kazandı.',
+                         de: 'Wer zuerst {n} Siege hat, gewinnt.',
+                         es: 'El primero en ganar {n} se lleva el partido.' },
+    'son.rakipAyrildi':{ en: 'The opponent left the game.', tr: 'Rakip oyundan ayrıldı.',
+                         de: 'Der Gegner hat das Spiel verlassen.', es: 'El rival abandonó la partida.' },
+    'son.beraberlikAciklama': { en: 'Nobody could make {n} in a row. The score stays, one more game is played.',
+                         tr: 'Kimse {n} taşı yan yana dizemedi. Skor değişmiyor, bir oyun daha oynanır.',
+                         de: 'Niemand konnte {n} in eine Reihe bringen. Der Stand bleibt, ein weiteres Spiel folgt.',
+                         es: 'Nadie pudo alinear {n}. El marcador no cambia, se juega otra partida.' },
+    'son.devam':       { en: 'CONTINUE', tr: 'DEVAM', de: 'WEITER', es: 'CONTINUAR' },
+    'son.devamReklam': { en: 'CONTINUE (WATCH AD)', tr: 'DEVAM (REKLAM İZLE)',
+                         de: 'WEITER (WERBUNG ANSEHEN)', es: 'CONTINUAR (VER ANUNCIO)' },
+    'son.seriyiBitir': { en: 'END THE RUN', tr: 'SERİYİ BİTİR', de: 'LAUF BEENDEN', es: 'TERMINAR LA RACHA' },
+    'son.tekrarOyna':  { en: 'PLAY AGAIN', tr: 'TEKRAR OYNA', de: 'NOCHMAL SPIELEN', es: 'JUGAR OTRA VEZ' },
+    'son.rovans':      { en: 'REMATCH (WATCH AD)', tr: 'ROVANŞ (REKLAM İZLE)',
+                         de: 'REVANCHE (WERBUNG)', es: 'REVANCHA (VER ANUNCIO)' },
+    'son.yeniRakip':   { en: 'FIND A NEW OPPONENT', tr: 'YENİ RAKİP ARA',
+                         de: 'NEUEN GEGNER SUCHEN', es: 'BUSCAR NUEVO RIVAL' },
+    'son.tabloyaDon':  { en: 'Returning to the bracket — you can watch the match that decides your opponent.',
+                         tr: 'Tabloya dönülüyor — rakibinizi belirleyecek maçı izleyebilirsiniz.',
+                         de: 'Zurück zum Turnierbaum — sieh dir das Match an, das deinen Gegner bestimmt.',
+                         es: 'Volviendo al cuadro — puedes ver la partida que decide tu rival.' },
+    'son.asamaSenin':  { en: '{asama} IS YOURS', tr: '{asama} SİZİN', de: '{asama} GEHÖRT DIR', es: '{asama} ES TUYO' },
+    'son.elendin':     { en: 'KNOCKED OUT', tr: 'ELENDİNİZ', de: 'AUSGESCHIEDEN', es: 'ELIMINADO' },
+    'son.tabloDevam':  { en: 'The bracket keeps playing.', tr: 'Tablo oynanmaya devam ediyor.',
+                         de: 'Das Turnier läuft weiter.',  es: 'El cuadro sigue jugándose.' },
+
+    /* ================= ODULLER ================= */
+    'odul.sampiyon':   { en: "TODAY'S CHAMPION", tr: 'GÜNÜN ŞAMPİYONU',
+                         de: 'CHAMPION DES TAGES', es: 'CAMPEÓN DEL DÍA' },
+    'odul.koleksiyonaEkle': { en: 'ADD TO COLLECTION', tr: 'KOLEKSİYONA EKLE',
+                         de: 'ZUR SAMMLUNG HINZUFÜGEN', es: 'AÑADIR A LA COLECCIÓN' },
+    'odul.paylas':     { en: 'SHARE', tr: 'PAYLAŞ', de: 'TEILEN', es: 'COMPARTIR' },
+    'odul.kupaAlindi': { en: 'The cup for day {gun} of the month has been added to your collection.',
+                         tr: 'Ayın {gun}. gününün kupası koleksiyonunuza eklendi.',
+                         de: 'Der Pokal für Tag {gun} des Monats wurde deiner Sammlung hinzugefügt.',
+                         es: 'La copa del día {gun} del mes se añadió a tu colección.' },
+    'odul.kupaTekrar': { en: 'You now have {n} of this cup. It shows as "x{n}" in the collection.',
+                         tr: 'Bu kupadan artık {n} tane var. Koleksiyonda "x{n}" olarak görünür.',
+                         de: 'Du hast jetzt {n} davon. In der Sammlung steht "x{n}".',
+                         es: 'Ahora tienes {n} de esta copa. Aparece como "x{n}" en la colección.' },
+    'odul.seviyeAtladin': { en: 'LEVEL UP', tr: 'SEVİYE ATLADINIZ', de: 'STUFENAUFSTIEG', es: 'SUBISTE DE NIVEL' },
+    'odul.dereceAtladin': { en: 'RANK UP', tr: 'DERECE ATLADINIZ', de: 'RANGAUFSTIEG', es: 'SUBISTE DE RANGO' },
+    'odul.dereceOldun':{ en: 'You are now {derece} — level {seviye}.',
+                         tr: 'Artık {derece} derecesindesiniz — seviye {seviye}.',
+                         de: 'Du bist jetzt {derece} — Stufe {seviye}.',
+                         es: 'Ahora eres {derece} — nivel {seviye}.' },
+    'odul.sonrakiDerece': { en: 'Next rank in {n} levels.', tr: 'Sıradaki derece {n} seviye sonra.',
+                         de: 'Nächster Rang in {n} Stufen.', es: 'Siguiente rango en {n} niveles.' },
+    'odul.puanKazandin': { en: '+{n} points — {sebep}', tr: '+{n} puan — {sebep}',
+                         de: '+{n} Punkte — {sebep}', es: '+{n} puntos — {sebep}' },
+
+    /* puan sebepleri */
+    'sebep.oyun':      { en: 'game won',        tr: 'oyun kazandınız',   de: 'Spiel gewonnen',   es: 'juego ganado' },
+    'sebep.cpu':       { en: 'CPU win',         tr: 'CPU galibiyeti',    de: 'Sieg gegen CPU',   es: 'victoria contra la CPU' },
+    'sebep.onlineKazan': { en: 'online win',    tr: 'online galibiyet',  de: 'Online-Sieg',      es: 'victoria en línea' },
+    'sebep.onlineKayip': { en: 'online match',  tr: 'online maç',        de: 'Online-Match',     es: 'partida en línea' },
+    'sebep.turnuvaKatil': { en: 'tournament entry', tr: 'turnuvaya katılım', de: 'Turnierteilnahme', es: 'entrada al torneo' },
+    'sebep.turnuvaCeyrek': { en: 'quarter-final', tr: 'çeyrek final',    de: 'Viertelfinale',    es: 'cuartos de final' },
+    'sebep.turnuvaYari': { en: 'semi-final',    tr: 'yarı final',        de: 'Halbfinale',       es: 'semifinal' },
+    'sebep.turnuvaSampiyon': { en: 'THE TITLE', tr: 'ŞAMPİYONLUK',       de: 'DER TITEL',        es: 'EL TÍTULO' },
+
+    /* ================= HESAP ================= */
+    'hesap.baslik':    { en: 'MY ACCOUNT', tr: 'HESABIM', de: 'MEIN KONTO', es: 'MI CUENTA' },
+    'hesap.konuk':     { en: 'GUEST ACCOUNT', tr: 'KONUK HESAP', de: 'GASTKONTO', es: 'CUENTA DE INVITADO' },
+    'hesap.korumali':  { en: 'PROTECTED', tr: 'KORUMALI', de: 'GESCHÜTZT', es: 'PROTEGIDA' },
+    'hesap.korumasiz': { en: 'UNPROTECTED', tr: 'KORUMASIZ', de: 'UNGESCHÜTZT', es: 'SIN PROTEGER' },
+    'hesap.korumaliHesap': { en: 'PROTECTED ACCOUNT', tr: 'KORUMALI HESAP',
+                         de: 'GESCHÜTZTES KONTO', es: 'CUENTA PROTEGIDA' },
+    'hesap.konukNot':  { en: 'Your progress is on the server but tied to this device only. Set a username and password and it survives a new phone.',
+                         tr: 'İlerlemeniz sunucuda duruyor ama yalnızca bu cihaza bağlı. Bir kullanıcı adı ve şifre belirlerseniz telefonunuzu değiştirseniz de kaybolmaz.',
+                         de: 'Dein Fortschritt liegt auf dem Server, ist aber nur an dieses Gerät gebunden. Mit Benutzername und Passwort übersteht er einen Gerätewechsel.',
+                         es: 'Tu progreso está en el servidor pero ligado solo a este dispositivo. Con usuario y contraseña sobrevive a un cambio de teléfono.' },
+    'hesap.korumaliNot': { en: 'Your progress is tied to this username. Sign in on another device and your career and collection come with you.',
+                         tr: 'İlerlemeniz bu kullanıcı adına bağlı. Başka bir cihazda kullanıcı adınız ve şifrenizle girerseniz kariyeriniz ve koleksiyonunuz sizinle gelir.',
+                         de: 'Dein Fortschritt hängt an diesem Benutzernamen. Melde dich auf einem anderen Gerät an und alles kommt mit.',
+                         es: 'Tu progreso está ligado a este usuario. Inicia sesión en otro dispositivo y tu carrera y colección te acompañan.' },
+    'hesap.koru':      { en: 'PROTECT YOUR ACCOUNT', tr: 'HESABINIZI KORUYUN',
+                         de: 'KONTO SCHÜTZEN', es: 'PROTEGE TU CUENTA' },
+    'hesap.koruNot':   { en: 'So your career and collection come with you even if you change phones.',
+                         tr: 'Telefonunuzu değiştirseniz bile kariyeriniz ve koleksiyonunuz sizinle gelsin.',
+                         de: 'Damit Karriere und Sammlung auch nach einem Gerätewechsel erhalten bleiben.',
+                         es: 'Para que tu carrera y colección te acompañen aunque cambies de teléfono.' },
+    'hesap.kullanici': { en: 'Username', tr: 'Kullanıcı adı', de: 'Benutzername', es: 'Usuario' },
+    'hesap.sifre':     { en: 'Password (at least 4)', tr: 'Şifre (en az 4)',
+                         de: 'Passwort (mind. 4)', es: 'Contraseña (mínimo 4)' },
+    'hesap.sifreKisa': { en: 'Password', tr: 'Şifre', de: 'Passwort', es: 'Contraseña' },
+    'hesap.eskiSifre': { en: 'Old password', tr: 'Eski şifre', de: 'Altes Passwort', es: 'Contraseña actual' },
+    'hesap.yeniSifre': { en: 'New password', tr: 'Yeni şifre', de: 'Neues Passwort', es: 'Nueva contraseña' },
+    'hesap.kaydet':    { en: 'SAVE', tr: 'KAYDET', de: 'SPEICHERN', es: 'GUARDAR' },
+    'hesap.sifreDegistir': { en: 'CHANGE YOUR PASSWORD', tr: 'ŞİFRENİZİ DEĞİŞTİRİN',
+                         de: 'PASSWORT ÄNDERN', es: 'CAMBIA TU CONTRASEÑA' },
+    'hesap.degistir':  { en: 'CHANGE', tr: 'DEĞİŞTİR', de: 'ÄNDERN', es: 'CAMBIAR' },
+    'hesap.cikis':     { en: 'SIGN OUT ON THIS DEVICE', tr: 'BU CİHAZDAN ÇIK',
+                         de: 'AUF DIESEM GERÄT ABMELDEN', es: 'CERRAR SESIÓN EN ESTE DISPOSITIVO' },
+    'hesap.baskaCihaz':{ en: 'MY ACCOUNT ON ANOTHER DEVICE', tr: 'BAŞKA CİHAZDAKİ HESABIM',
+                         de: 'MEIN KONTO AUF EINEM ANDEREN GERÄT', es: 'MI CUENTA EN OTRO DISPOSITIVO' },
+    'hesap.baskaCihazNot': { en: 'If you created an account before, sign in here. The guest progress on this device stays separate.',
+                         tr: 'Daha önce bir hesap açtıysanız buradan girin. Bu cihazdaki konuk ilerleme ayrı kalır, hesaba karışmaz.',
+                         de: 'Wenn du schon ein Konto hast, melde dich hier an. Der Gastfortschritt bleibt getrennt.',
+                         es: 'Si ya creaste una cuenta, inicia sesión aquí. El progreso de invitado queda aparte.' },
+    'hesap.giris':     { en: 'SIGN IN', tr: 'GİRİŞ YAP', de: 'ANMELDEN', es: 'INICIAR SESIÓN' },
+    'hesap.gizlilikNot': { en: 'Your password is never stored as plain text. The account only keeps your game progress; no e-mail or phone number is asked.',
+                         tr: 'Şifreniz sunucuda düz metin olarak tutulmaz. Hesap yalnızca oyun ilerlemenizi saklar; e-posta ya da telefon istenmez.',
+                         de: 'Dein Passwort wird nie im Klartext gespeichert. Das Konto speichert nur deinen Spielfortschritt.',
+                         es: 'Tu contraseña nunca se guarda en texto plano. La cuenta solo guarda tu progreso; no se pide correo ni teléfono.' },
+    'hesap.korundu':   { en: 'Your account is protected. You can now sign in from another device.',
+                         tr: 'Hesabınız korundu. Artık başka cihazdan da girebilirsiniz.',
+                         de: 'Dein Konto ist geschützt. Du kannst dich jetzt auch anderswo anmelden.',
+                         es: 'Tu cuenta está protegida. Ya puedes entrar desde otro dispositivo.' },
+    'hesap.girildi':   { en: 'Signed in — welcome {ad}.', tr: 'Hesabınıza girildi — hoş geldiniz {ad}.',
+                         de: 'Angemeldet — willkommen {ad}.', es: 'Sesión iniciada — bienvenido {ad}.' },
+    'hesap.sifreDegisti': { en: 'Your password was changed.', tr: 'Şifreniz değiştirildi.',
+                         de: 'Dein Passwort wurde geändert.', es: 'Tu contraseña ha cambiado.' },
+    'hesap.cikildi':   { en: 'Signed out. A new guest account was created on this device.',
+                         tr: 'Çıkış yapıldı. Bu cihazda yeni bir konuk hesap açıldı.',
+                         de: 'Abgemeldet. Auf diesem Gerät wurde ein neues Gastkonto erstellt.',
+                         es: 'Sesión cerrada. Se creó una cuenta de invitado en este dispositivo.' },
+    'hesap.cikisOnay': { en: 'Sign out on this device? Your progress stays in the account; you will need your username and password to return.',
+                         tr: 'Bu cihazdan çıkılsın mı? İlerlemeniz hesapta kalır, geri girmek için kullanıcı adınız ve şifreniz gerekir.',
+                         de: 'Auf diesem Gerät abmelden? Dein Fortschritt bleibt im Konto; zum Zurückkehren brauchst du Benutzername und Passwort.',
+                         es: '¿Cerrar sesión en este dispositivo? Tu progreso queda en la cuenta; necesitarás usuario y contraseña para volver.' },
+    'hesap.konukCikis':{ en: 'A guest account cannot be signed out of', tr: 'Konuk hesaptan çıkış yapılmaz',
+                         de: 'Von einem Gastkonto kann man sich nicht abmelden', es: 'No se puede cerrar sesión en una cuenta de invitado' },
+    'hesap.adGerek':   { en: 'Username must be at least 3 characters', tr: 'Kullanıcı adı en az 3 karakter olmalı',
+                         de: 'Benutzername braucht mindestens 3 Zeichen', es: 'El usuario debe tener al menos 3 caracteres' },
+    'hesap.sifreGerek':{ en: 'Password must be at least 4 characters', tr: 'Şifre en az 4 karakter olmalı',
+                         de: 'Passwort braucht mindestens 4 Zeichen', es: 'La contraseña debe tener al menos 4 caracteres' },
+    'hesap.ikisiGerek':{ en: 'Username and password are required', tr: 'Kullanıcı adı ve şifre gerekli',
+                         de: 'Benutzername und Passwort erforderlich', es: 'Se requieren usuario y contraseña' },
+    'hesap.sifreIkisi':{ en: 'Old password and a new one of at least 4 characters are required',
+                         tr: 'Eski şifre ve en az 4 karakterlik yeni şifre gerekli',
+                         de: 'Altes Passwort und ein neues mit mindestens 4 Zeichen erforderlich',
+                         es: 'Se requiere la contraseña actual y una nueva de al menos 4 caracteres' },
+    'hesap.yukleniyor':{ en: 'CONNECTING TO SERVER', tr: 'SUNUCUYA BAĞLANILIYOR',
+                         de: 'VERBINDUNG ZUM SERVER', es: 'CONECTANDO AL SERVIDOR' },
+    'hesap.yukleniyorNot': { en: 'Your account will appear here once it loads.',
+                         tr: 'Hesabınız yüklenince burada görünecek.',
+                         de: 'Dein Konto erscheint hier, sobald es geladen ist.',
+                         es: 'Tu cuenta aparecerá aquí cuando cargue.' },
+    'hesap.siralamaYok': { en: 'SEEDING', tr: 'SIRALAMA', de: 'RANG', es: 'PUESTO' },
+
+    /* hesap hatalari */
+    'hata.kullanici':  { en: 'Username must be 3-16 characters: letters, digits, dot and underscore.',
+                         tr: 'Kullanıcı adı 3-16 karakter olmalı; harf, rakam, nokta ve alt çizgi.',
+                         de: 'Benutzername 3-16 Zeichen: Buchstaben, Ziffern, Punkt und Unterstrich.',
+                         es: 'El usuario debe tener 3-16 caracteres: letras, números, punto y guion bajo.' },
+    'hata.sifre':      { en: 'Password must be at least 4 characters.', tr: 'Şifre en az 4 karakter olmalı.',
+                         de: 'Passwort braucht mindestens 4 Zeichen.', es: 'La contraseña debe tener al menos 4 caracteres.' },
+    'hata.dolu':       { en: 'That username is taken. Try another one.', tr: 'Bu kullanıcı adı alınmış. Başka bir tane deneyin.',
+                         de: 'Dieser Benutzername ist vergeben. Versuche einen anderen.', es: 'Ese usuario ya existe. Prueba con otro.' },
+    'hata.zaten':      { en: 'This account is already protected.', tr: 'Bu hesap zaten korumalı.',
+                         de: 'Dieses Konto ist bereits geschützt.', es: 'Esta cuenta ya está protegida.' },
+    'hata.hatali':     { en: 'Wrong username or password.', tr: 'Kullanıcı adı ya da şifre hatalı.',
+                         de: 'Benutzername oder Passwort falsch.', es: 'Usuario o contraseña incorrectos.' },
+    'hata.korumasiz':  { en: 'Protect your account first, then you can change the password.',
+                         tr: 'Önce hesabınızı koruyun, sonra şifrenizi değiştirebilirsiniz.',
+                         de: 'Schütze zuerst dein Konto, dann kannst du das Passwort ändern.',
+                         es: 'Protege primero tu cuenta y luego podrás cambiar la contraseña.' },
+    'hata.macta':      { en: 'Leave the match or tournament first.', tr: 'Önce maçtan ya da turnuvadan çıkın.',
+                         de: 'Verlasse zuerst das Match oder Turnier.', es: 'Sal primero de la partida o del torneo.' },
+    'hata.cokHizli':   { en: 'Too many attempts. Wait a moment.', tr: 'Çok fazla deneme. Biraz bekleyin.',
+                         de: 'Zu viele Versuche. Warte kurz.', es: 'Demasiados intentos. Espera un momento.' },
+    'hata.genel':      { en: 'The action could not be completed.', tr: 'İşlem tamamlanamadı.',
+                         de: 'Die Aktion konnte nicht ausgeführt werden.', es: 'No se pudo completar la acción.' },
+
+    /* ================= SIRALAMA ================= */
+    'sira.baslik':     { en: 'LEADERBOARD', tr: 'SIRALAMA', de: 'RANGLISTE', es: 'CLASIFICACIÓN' },
+    'sira.benim':      { en: 'Your position: #{n}', tr: 'Sıralamanız: #{n}',
+                         de: 'Deine Position: #{n}', es: 'Tu posición: #{n}' },
+    'sira.yok':        { en: 'You are not ranked yet — one win is enough.',
+                         tr: 'Henüz sıralamada değilsiniz — bir maç kazanmak yeter.',
+                         de: 'Noch nicht platziert — ein Sieg genügt.',
+                         es: 'Aún no estás en la clasificación — basta una victoria.' },
+    'sira.bos':        { en: 'Nobody has scored yet. Be the first.',
+                         tr: 'Henüz kimse puan toplamamış. İlk siz olun.',
+                         de: 'Noch keine Punkte. Sei der Erste.',
+                         es: 'Todavía nadie tiene puntos. Sé el primero.' },
+    'sira.alt':        { en: 'Top 50 players. Points rise with every match; the tournament pays the most.',
+                         tr: 'En yüksek puanlı 50 oyuncu. Puan her maçta artar, turnuva en çok kazandırır.',
+                         de: 'Die besten 50 Spieler. Punkte steigen mit jedem Match; das Turnier bringt am meisten.',
+                         es: 'Los 50 mejores. Los puntos suben en cada partida; el torneo da más.' },
+    'sira.kupaSayi':   { en: '{n} cups', tr: '{n} kupa', de: '{n} Pokale', es: '{n} copas' },
+    'sira.turnuvaSayi':{ en: '{n} tournaments', tr: '{n} turnuva', de: '{n} Turniere', es: '{n} torneos' },
+
+    /* ================= GECMIS ================= */
+    'gecmis.baslik':   { en: 'MATCH HISTORY', tr: 'MAÇ GEÇMİŞİ', de: 'SPIELVERLAUF', es: 'HISTORIAL' },
+    'gecmis.sil':      { en: 'CLEAR HISTORY', tr: 'GEÇMİŞİ SİL', de: 'VERLAUF LÖSCHEN', es: 'BORRAR HISTORIAL' },
+    'gecmis.silindi':  { en: 'History cleared', tr: 'Geçmiş silindi', de: 'Verlauf gelöscht', es: 'Historial borrado' },
+
+    /* ================= RENK SECIMI ================= */
+    'renk.baslik':     { en: 'PICK YOUR COLOURS', tr: 'RENKLERİ SEÇİN',
+                         de: 'FARBEN WÄHLEN', es: 'ELIGE LOS COLORES' },
+    'renk.not':        { en: 'Whoever picks a colour takes it; the other player cannot choose the same one.',
+                         tr: 'Bir rengi seçen oyuncu onu alır; öbür oyuncu aynı rengi seçemez.',
+                         de: 'Wer eine Farbe wählt, bekommt sie; der andere Spieler kann sie nicht nehmen.',
+                         es: 'Quien elige un color se lo queda; el otro jugador no puede elegir el mismo.' },
+    'renk.oyuncu1':    { en: 'Player 1', tr: 'Oyuncu 1', de: 'Spieler 1', es: 'Jugador 1' },
+    'renk.oyuncu2':    { en: 'Player 2', tr: 'Oyuncu 2', de: 'Spieler 2', es: 'Jugador 2' },
+
+    /* ================= ROVANS / REKLAM ================= */
+    'rovans.baslik':   { en: 'REMATCH REQUEST', tr: 'ROVANŞ İSTEĞİ', de: 'REVANCHE-ANFRAGE', es: 'PETICIÓN DE REVANCHA' },
+    'rovans.kabul':    { en: 'ACCEPT', tr: 'KABUL ET', de: 'ANNEHMEN', es: 'ACEPTAR' },
+    'rovans.simdiDegil': { en: 'NOT NOW', tr: 'ŞİMDİ DEĞİL', de: 'JETZT NICHT', es: 'AHORA NO' },
+    'rovans.gonderildi': { en: 'Rematch request sent', tr: 'Rovanş isteği gönderildi',
+                         de: 'Revanche-Anfrage gesendet', es: 'Petición de revancha enviada' },
+    'reklam.baslik':   { en: 'AD', tr: 'REKLAM', de: 'WERBUNG', es: 'ANUNCIO' },
+    'reklam.not':      { en: 'You can continue when the ad finishes.',
+                         tr: 'Reklam bitince devam edebilirsiniz.',
+                         de: 'Nach der Werbung geht es weiter.',
+                         es: 'Podrás continuar cuando termine el anuncio.' },
+
+    /* ================= SURE ================= */
+    'sure.saatDk':     { en: '{s} h {d} min', tr: '{s} saat {d} dk', de: '{s} Std {d} Min', es: '{s} h {d} min' },
+    'sure.dk':         { en: '{d} min', tr: '{d} dk', de: '{d} Min', es: '{d} min' }
+  };
+
+  /* --------------------------------------------------------------- durum */
+
+  let dil = VARSAYILAN;
+  const dinleyiciler = [];
+
+  function destekli(kod) {
+    return DILLER.some(d => d.kod === kod) ? kod : null;
+  }
+
+  /* Cihazin dilinden ve bolgesinden en uygun dili secer. */
+  function algila() {
+    try {
+      const kayitli = destekli(localStorage.getItem(ANAHTAR));
+      if (kayitli) return kayitli;
+    } catch (e) { /* depolama kapali olabilir */ }
+
+    const adaylar = (root.navigator && (navigator.languages || [navigator.language])) || [];
+    for (const a of adaylar) {
+      const k = destekli(String(a || '').slice(0, 2).toLowerCase());
+      if (k) return k;
+    }
+
+    /* Cihaz dili Ingilizce birakilmis olabilir ama kullanici Turkiye'de
+     * olabilir; saat dilimi ulkeyi ele veriyor. */
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (BOLGE[tz]) return BOLGE[tz];
+    } catch (e) {}
+
+    return VARSAYILAN;
+  }
+
+  /* Metni getirir. Eksik anahtar Ingilizceye duser; o da yoksa anahtarin
+   * kendisi doner - ekranda bos bir alan kalmaz, eksik de gorunur olur. */
+  function T(anahtar, degerler) {
+    const satir = M[anahtar];
+    let metin = satir ? (satir[dil] || satir[VARSAYILAN]) : null;
+    if (metin === null || metin === undefined) return anahtar;
+    if (degerler) {
+      metin = metin.replace(/\{(\w+)\}/g, (tam, ad) =>
+        (degerler[ad] === undefined ? tam : degerler[ad]));
+    }
+    return metin;
+  }
+
+  /* Sayfadaki isaretli ogeleri doldurur. */
+  function uygula(kok) {
+    const alan = kok || document;
+    alan.querySelectorAll('[data-i18n]').forEach(el => {
+      el.textContent = T(el.getAttribute('data-i18n'));
+    });
+    alan.querySelectorAll('[data-i18n-ph]').forEach(el => {
+      el.setAttribute('placeholder', T(el.getAttribute('data-i18n-ph')));
+    });
+    alan.querySelectorAll('[data-i18n-title]').forEach(el => {
+      const m = T(el.getAttribute('data-i18n-title'));
+      el.setAttribute('title', m);
+      el.setAttribute('aria-label', m);
+    });
+    /* BUYUK HARF TUZAGI: CSS text-transform: uppercase kullaniyor ve
+     * Turkcede 'i' -> 'İ' olmali. Tarayici bunu ancak dogru lang ile yapar. */
+    if (document.documentElement) document.documentElement.lang = dil;
+  }
+
+  function sec(kod, kaydet) {
+    const k = destekli(kod);
+    if (!k) return dil;
+    dil = k;
+    if (kaydet !== false) { try { localStorage.setItem(ANAHTAR, k); } catch (e) {} }
+    uygula();
+    for (const f of dinleyiciler) { try { f(dil); } catch (e) {} }
+    return dil;
+  }
+
+  function kur() { dil = algila(); uygula(); return dil; }
+  function degisince(fn) { if (typeof fn === 'function') dinleyiciler.push(fn); }
+
+  root.I18N = {
+    DILLER, VARSAYILAN,
+    T, sec, kur, uygula, algila, degisince,
+    get dil() { return dil; },
+    /* bir anahtarin tanimli olup olmadigi (gelistirme kolayligi) */
+    var: (a) => !!M[a]
+  };
+  root.T = T;
+})(typeof self !== 'undefined' ? self : this);

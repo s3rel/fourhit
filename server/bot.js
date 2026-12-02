@@ -86,9 +86,23 @@ function think(board, moves, starter, need, opts, cb) {
   w.postMessage({ id, board, moves, starter, need, opts: use });
 }
 
-function delayMs() {
-  const [lo, hi] = CONFIG.BOT_DELAY_MS;
+/* Hamlenin gonderilmesinden once beklenecek sure.
+ *
+ * izleme=true ise oda iki bottan ibarettir ve karsisinda oynayan degil,
+ * IZLEYEN biri vardir: insan taklidi gecikmesi orada yalnizca olu zamandir.
+ * Bir turnuva tablosu bu yuzden dakikalarca suruyordu. */
+function delayMs(izleme) {
+  const [lo, hi] = izleme ? CONFIG.WATCH_DELAY_MS : CONFIG.BOT_DELAY_MS;
   return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
-module.exports = { randomName, think, delayMs, defaultOpts };
+/* Hizli eslesmede gercek rakibin aranacagi sure. Sabit degil: bkz.
+ * CONFIG.MATCH_WAIT_MS. Eski surumlerle uyum icin tek sayi da kabul edilir. */
+function matchWaitMs() {
+  const w = CONFIG.MATCH_WAIT_MS;
+  if (!Array.isArray(w)) return w;
+  const [lo, hi] = w;
+  return lo + Math.floor(Math.random() * (hi - lo + 1));
+}
+
+module.exports = { randomName, think, delayMs, matchWaitMs, defaultOpts };

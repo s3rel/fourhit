@@ -626,9 +626,15 @@
 
     net.on('watchEnd', (m) => {
       if (!app.watching) {
+        /* Izlemiyorduk: bu, reddedilen bir izleme istegi. Sebebi soylenmezse
+         * dugme tiklanmamis gibi gorunur. */
         if (m && m.reason === 'macinSuruyor') {
           UI.toast('Once kendi macini bitir — sonra diger maclari izleyebilirsin.',
                    3000, 'warn');
+        } else if (m && m.reason === 'bitti') {
+          UI.toast('O mac bitti — tabloda baska bir canli mac sec.', 2600, 'warn');
+        } else if (m && m.reason === 'yok') {
+          UI.toast('Turnuva tablosu kapandi.', 2600, 'warn');
         }
         return;
       }
@@ -671,8 +677,9 @@
       UI.show('tourney');
       renderTourney();
       Sfx.play('lose');
-      UI.toast('Turnuvadan elendin — ' + stageName(m.stage) + '. Tablo oynanmaya devam ediyor.',
-               3600, 'bad');
+      UI.toast('Turnuvadan elendin — ' + stageName(m.stage) +
+               '. Tabloda kaldin: kalan maclari canli izleyebilirsin.',
+               4200, 'bad');
     });
 
     net.on('tourEnd', (m) => {
@@ -970,7 +977,7 @@
         tone: youWon ? 'win' : 'lose',
         sub: youWon
           ? 'Tabloya donuluyor — rakibini belirleyecek maci izleyebilirsin.'
-          : 'Tablo oynanmaya devam ediyor.',
+          : 'Tabloya donuluyor — kalan maclari canli izleyebilirsin.',
         score: m.score || app.score,
         actions: []
       });
@@ -1444,10 +1451,14 @@
       const ms = v.rounds[st] || [];
       for (const m of ms) {
         if ((m.a === me || m.b === me) && m.done && m.winner !== me) {
-          // Son insan elendiginde sunucu tabloyu hemen sonuclandirir (bos
-          // yere yapay zeka maci oynatmanin anlami yok), bu yuzden burada
-          // "izleyebilirsin" demek yaniltici olurdu.
-          return 'Elendin. Tablo sonuclaniyor — sampiyon birazdan belli olacak.';
+          /* Elenen oyuncu tabloda KALIR. Sunucu, bakan bir insan oldugu
+           * surece kalan maclari benzetmek yerine gercekten oynatir
+           * (bkz. server.js/isWatchable), yani izlenecek mac vardir. */
+          const canli = (v.rounds[v.stage] || []).filter(x => x.live).length;
+          return canli > 0
+            ? 'Elendin ama tablo senin: devam eden ' + canli +
+              ' maci canli izleyebilirsin.'
+            : 'Elendin. Siradaki maclar aciliyor — hepsini canli izleyebilirsin.';
         }
       }
     }

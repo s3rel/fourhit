@@ -947,7 +947,7 @@ body.is-gold .board-name {
   background: rgba(10, 14, 32, .45); padding: 10px 11px; display: flex;
   flex-direction: column; gap: 9px; text-align: left;
 }
-.bracket-stage.now { border-color: var(--accent); background: rgba(16, 24, 52, .62); }
+.bracket-stage.now { background: rgba(16, 24, 52, .62); }
 .bracket-stage-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .bs-name { font-size: 11.5px; font-weight: 900; letter-spacing: 1.5px; }
 .bracket-stage.now .bs-name { color: var(--accent); }
@@ -1637,4 +1637,104 @@ a.btn {
 .bekle-not {
   font-size: 11.5px; color: var(--muted); line-height: 1.5;
   max-width: 30ch; text-align: center; margin-top: 2px;
+}
+
+/* ================= ELEME TABLOSU: MADEN CERCEVELERI =================
+ *
+ * Her tur kendi madenini tasir: CEYREK bakir, YARI gumus, FINAL altin.
+ * Sus degil, yon duygusu: oyuncu finale yaklastikca cercevenin
+ * degerlendigini gorur, "ne icin oynuyorum" sorusu renge bakinca
+ * cevaplanir.
+ *
+ * Gradyan cerceve iki katmanli arka planla yapiliyor - kartin kendi zemini
+ * padding-box'a, maden gradyani border-box'a cizilir. border-image
+ * kullanilmadi, cunku o kose yuvarlamasini yok sayiyor.
+ */
+.maden-bakir { --mad: #c57b3f; --mad-isik: #f3b47e; --mad-koyu: #4a2810; --mad-cam: rgba(197, 123, 63, .13); }
+.maden-gumus { --mad: #c6cdd9; --mad-isik: #ffffff; --mad-koyu: #525a66; --mad-cam: rgba(198, 205, 217, .14); }
+.maden-altin { --mad: #ffc93c; --mad-isik: #fff4c4; --mad-koyu: #70500a; --mad-cam: rgba(255, 201, 60, .15); }
+
+.bracket-stage.maden-bakir,
+.bracket-stage.maden-gumus,
+.bracket-stage.maden-altin {
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(180deg, rgba(12, 16, 36, .72), rgba(8, 11, 26, .50)) padding-box,
+    linear-gradient(140deg,
+      var(--mad-koyu) 0%, var(--mad-isik) 20%, var(--mad) 42%,
+      var(--mad-koyu) 62%, var(--mad) 84%, var(--mad-isik) 100%) border-box;
+}
+/* "now" durumu da cerceveyi kendi madeninde birakir. */
+.bracket-stage.maden-bakir.now,
+.bracket-stage.maden-gumus.now,
+.bracket-stage.maden-altin.now { border-color: transparent; }
+
+/* Parlaklik finale dogru artar: kazancin buyudugu hissi. */
+.bracket-stage.maden-bakir { box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.bracket-stage.maden-gumus { box-shadow: 0 2px 14px rgba(0, 0, 0, .40), 0 0 16px rgba(198, 205, 217, .10); }
+.bracket-stage.maden-altin { box-shadow: 0 3px 20px rgba(0, 0, 0, .45), 0 0 26px rgba(255, 201, 60, .18); }
+
+/* Asama adi madeninin renginde ve okunur buyuklukte. Bunlar "YARI FINAL",
+ * "FINAL" ibareleri: tabloda kaybolmamalari gerekiyor. */
+.bracket-stage.maden-bakir > .bracket-stage-head > .bs-name,
+.bracket-stage.maden-gumus > .bracket-stage-head > .bs-name,
+.bracket-stage.maden-altin > .bracket-stage-head > .bs-name {
+  font-size: 13px; letter-spacing: 2px; color: var(--mad-isik);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, .55);
+  margin-right: auto;
+}
+.bracket-stage.maden-altin > .bracket-stage-head > .bs-name { font-size: 14.5px; }
+
+/* Asama numarasi: madeninden dovulmus kucuk bir disk. */
+.bracket-stage.maden-bakir .bs-step,
+.bracket-stage.maden-gumus .bs-step,
+.bracket-stage.maden-altin .bs-step {
+  width: 19px; height: 19px;
+  background: linear-gradient(150deg, var(--mad-isik), var(--mad) 45%, var(--mad-koyu));
+  color: #1a1206; font-size: 10px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .5), inset 0 1px 0 rgba(255, 255, 255, .5);
+}
+.bracket-stage.maden-bakir.now .bs-step,
+.bracket-stage.maden-gumus.now .bs-step,
+.bracket-stage.maden-altin.now .bs-step { color: #1a1206; }
+
+/* Mac kartlari asamanin madenini daha sakin bir tonda tekrar eder. */
+.bmatch.maden-bakir,
+.bmatch.maden-gumus,
+.bmatch.maden-altin { border-color: var(--mad-cam); }
+.bmatch.maden-bakir.done,
+.bmatch.maden-gumus.done,
+.bmatch.maden-altin.done {
+  border-color: color-mix(in srgb, var(--mad) 42%, transparent);
+}
+.bmatch.maden-bakir .bmatch-head.won,
+.bmatch.maden-gumus .bmatch-head.won,
+.bmatch.maden-altin .bmatch-head.won { color: var(--mad-isik); background: var(--mad-cam); }
+
+/* FINAL: cerceve uzerinde cok yavas gezen bir isik. Altinin "canli" durmasi
+ * icin yeterli, goz yormayacak kadar yavas. Hareketi kapatan kullanicida
+ * tamamen durur. */
+.bracket-stage.maden-altin { background-size: auto, 220% 220%; animation: madenIsik 9s ease-in-out infinite; }
+@keyframes madenIsik {
+  0%, 100% { background-position: 0 0, 0% 50%; }
+  50%      { background-position: 0 0, 100% 50%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bracket-stage.maden-altin { animation: none; }
+}
+
+/* Turlar arasi ok, gecilen turun madenini alir. */
+.bstage-join.passed .bstage-arrow { color: #ffd766; }
+
+/* Izleme dugmesi de karti tasiyan madene uyar. */
+.bmatch.maden-bakir .bs-watch,
+.bmatch.maden-gumus .bs-watch,
+.bmatch.maden-altin .bs-watch {
+  background: var(--mad-cam); color: var(--mad-isik);
+  border-top: 1px solid var(--mad-cam);
+}
+.bmatch.maden-bakir .bs-watch:hover,
+.bmatch.maden-gumus .bs-watch:hover,
+.bmatch.maden-altin .bs-watch:hover {
+  background: color-mix(in srgb, var(--mad) 30%, transparent); color: #fff;
 }

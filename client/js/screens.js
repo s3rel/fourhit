@@ -254,6 +254,14 @@
     return d;
   }
 
+  /* Asamanin madeni. SONDAN sayilir: son tur her zaman ALTIN, ondan onceki
+   * GUMUS, geri kalani BAKIR. Tur sayisi degisirse de kural bozulmaz -
+   * final daima en degerli cerceveyi tasir. */
+  const MADEN = ['bakir', 'gumus', 'altin'];
+  function madenOf(si, toplam) {
+    return MADEN[Math.max(0, MADEN.length - (toplam - si))];
+  }
+
   function bracket(v, target, opts) {
     const box = target || $('#bracket');
     if (!box) return;
@@ -268,10 +276,18 @@
 
     v.rounds.forEach((ms, si) => {
       const st = v.stages[si];
-      const sec = el('div', 'bracket-stage' + (si === v.stage && !v.done ? ' now' : ''));
+      const maden = madenOf(si, v.rounds.length);
+      const sec = el('div', 'bracket-stage maden-' + maden +
+        (si === v.stage && !v.done ? ' now' : '') +
+        (si < v.stage || v.done ? ' gecildi' : ''));
+
+      /* Asama basligi: ad BUYUK ve madeninin renginde. "YARI FINAL",
+       * "FINAL" gibi ibarelerin tabloda kaybolmamasi gerekiyor - oyuncunun
+       * nerede oldugunu soyleyen tek satir bu. */
       const t = el('div', 'bracket-stage-head');
       t.appendChild(el('span', 'bs-step', String(si + 1)));
-      t.appendChild(el('span', 'bs-name', st.name));
+      const ad = el('span', 'bs-name', st.name);
+      t.appendChild(ad);
       t.appendChild(el('span', 'bs-wins', 'ilk ' + st.wins + ' galibiyet'));
       sec.appendChild(t);
 
@@ -281,7 +297,8 @@
       const kart = (m, mi) => {
         const ea = m.a >= 0 ? v.entrants[m.a] : null;
         const eb = m.b >= 0 ? v.entrants[m.b] : null;
-        const card = el('div', 'bmatch' + (m.live ? ' live' : '') + (m.done ? ' done' : ''));
+        const card = el('div', 'bmatch maden-' + maden +
+          (m.live ? ' live' : '') + (m.done ? ' done' : ''));
 
         // ust serit: kazanan / canli / bekliyor
         const bar = el('div', 'bmatch-head');

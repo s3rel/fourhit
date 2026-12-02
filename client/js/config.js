@@ -122,16 +122,29 @@
     LOSS_STREAK_AD: 2,        // tek kisilikte ust uste bu kadar yenilince reklam
     REMATCH_TTL_MS: 300000,   // rovans istegi 5 dk sonra duser
 
-    /* Hizli eslesme: once MATCH_WAIT_MS boyunca gercek rakip aranir. Bulunamazsa
-     * BOT_JOIN_DELAY_MS kadar daha beklenir (bu arada gercek biri gelirse yine
-     * o onceliklidir) ve ardindan en zor seviyede bir yapay rakip atanir.
-     * 10 sn arama + 2 sn = 12. saniyede rakip hazir. */
-    MATCH_WAIT_MS: 10000,
-    BOT_JOIN_DELAY_MS: 2000,
+    /* Hizli eslesme: gercek rakip aranir, bulunamazsa EN ZOR seviyede bir
+     * yapay rakip atanir.
+     *
+     * Bekleme suresi SABIT DEGIL. Her maci tam 12. saniyede bulmak, rakibin
+     * nereden geldigini ele veriyordu: gercek eslesmeler duzenli araliklarla
+     * olmaz. Simdi sure her aramada 6-12 saniye arasindan rastgele secilir.
+     *
+     * Secilen sure RAKIBIN HAZIR OLDUGU ana kadar olan TOPLAM suredir; son
+     * BOT_JOIN_DELAY_MS'i yapay rakibin odaya girisine ayrilir. Boylece
+     * tavan her kosulda 12 saniyedir. Arama bitmeden gercek bir oyuncu
+     * gelirse yine o onceliklidir. */
+    MATCH_WAIT_MS: [6000, 12000],
+    BOT_JOIN_DELAY_MS: 900,
     BOT_ENABLED: true,
     BOT_LEVEL: 'hard',
     BOT_THINK_MS: 800,        // sunucudaki arama butcesi
     BOT_DELAY_MS: [1200, 3400],   // hamleyi gonderme gecikmesi (insan hissi)
+
+    /* IKI BOTUN oynadigi mac (elenen oyuncunun izledigi tablo maci) baska
+     * bir sey: orada "insan gibi dursun" diye beklemenin anlami yok, izleyen
+     * biri var ve o bekliyor. Gecikme bu yuzden kisa tutulur - yine de
+     * hamleler birbirine girmesin diye sifir degil. */
+    WATCH_DELAY_MS: [320, 760],
 
     /* ------------------------------------------------------------ turnuva
      *
