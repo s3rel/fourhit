@@ -314,6 +314,34 @@ ORTA         vs  KOLAY             27 -  2   (30 mac)
 KOLAY        vs  rastgele oynayan  39 -  1   (40 mac)
 ```
 
+### Cozulen hata: derinlik arttikca zayiflama
+
+Bir donem arama derinligi arttikca CPU **daha kotu** oynuyordu; derinlik 60,
+derinlik 10'a %18 ile kaybediyordu. Sebep kokteydi: her hamle
+`(-sonsuz, -alfa)` penceresiyle araniyor, daraltilmis pencerenin dondurdugu
+**sinir** degeri kesin skor saniliyordu. Bu sinirlar "esit skorlu hamleler"
+listesine girince, listeden rastgele secim yapan kok, buldugu en iyi hamleyi
+atip daha kotu bir kardesini oynayabiliyordu - testteki bir konumda zorunlu
+kazanma bile birakildi.
+
+Cozum kokte **temel varyasyon aramasi** (PVS): ilk hamle tam pencereyle
+aranir, sonrakiler once tek genislikli pencereyle sinanir, yalnizca sinavi
+gecenler tam pencereyle yeniden aranip kesin deger kazanir. Sinir degerli
+hamleler karsilastirmaya hic girmez.
+
+```
+ayni derinlikte (12) yeni motor vs eski motor   19 - 1   (%95)
+derinlik 14  vs  derinlik 10                    14 - 6   (%70)
+arama maliyeti                                  %11 azaldi
+```
+
+Onemli olan son satirdan once gelen: **derinlik artik gucu artiriyor.** Hata
+duruyorken derinlik 12, derinlik 10'a %35 ile kaybediyordu.
+
+Hatanin geri gelmemesi icin `test/ai.test.js`, aramayi hicbir hizlandirmasi
+olmayan sade bir negamax ile karsilastirir: ayni derinlikte ayni degeri
+vermek zorundadir.
+
 Taktik dogrulamasi:
 
 - 4'lu: kazanma hamlesini alma ve rakibinkini kapatma &mdash; gecti.
