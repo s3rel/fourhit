@@ -351,14 +351,49 @@
 
       for (const c of ordered) {
         doMove(ctx, c);
-        let v;
-        if (g.winner === me) v = WIN - 1;
-        else if (g.winner === 3) v = 0;
-        else v = -negamax(ctx, depth - 1, -Infinity, -alpha, 1);
+
+        /* KOKTE DEGER YA KESINDIR YA DA HIC SAYILMAZ.
+         *
+         * Alfa-beta penceresi daraltilmis bir arama, hamlenin GERCEK degerini
+         * degil bir SINIRINI dondurur. Eskiden bu sinir kesin skor sanilip
+         * "esit skorlu hamleler" listesine giriyordu; liste icinden rastgele
+         * secim yapildigi icin arama, buldugu en iyi hamleyi atip daha kotu
+         * bir kardesini oynayabiliyordu. Derinlik arttikca bu daha sik oldu
+         * ve "derin arama daha zayif oynuyor" belirtisini uretti - oyle ki
+         * zorunlu kazanmalar bile kaciriliyordu.
+         *
+         * Cozum, kokte temel varyasyon aramasi (PVS):
+         *   - ilk hamle TAM pencereyle aranir, degeri kesindir
+         *   - sonrakiler once DAR pencereyle sinanir (ucuz)
+         *   - yalnizca sinavi gecenler (alfadan iyi cikanlar) tam pencereyle
+         *     yeniden aranir ve kesin deger kazanir
+         * Sinavi gecemeyen hamle zaten en iyi olamaz; degeri sinir oldugu
+         * icin karsilastirmaya hic sokulmaz.
+         */
+        let v, kesin;
+        if (g.winner === me) { v = WIN - 1; kesin = true; }
+        else if (g.winner === 3) { v = 0; kesin = true; }
+        else {
+          if (localMove >= 0) {
+            // sinama: "bu hamle alfadan iyi mi?" - tek genislikli pencere, ucuz
+            v = -negamax(ctx, depth - 1, -alpha - 1, -alpha, 1);
+            kesin = false;
+          }
+          if (localMove < 0 || (!ctx.aborted && v > alpha)) {
+            // Kesin deger. Kokun betasi sonsuz oldugu icin cocugun ust siniri
+            // -alfa'dir; sonsuz pencereyle aramak gereksiz is olurdu.
+            v = -negamax(ctx, depth - 1, -Infinity, -alpha, 1);
+            kesin = true;
+          }
+        }
+
         undoMove(ctx, c);
         if (ctx.aborted) break;
-        if (v > localBest) { localBest = v; localMove = c; ties.length = 0; ties.push(c); }
-        else if (v === localBest) ties.push(c);
+
+        if (kesin) {
+          if (v > localBest) { localBest = v; localMove = c; ties.length = 0; ties.push(c); }
+          else if (v === localBest) ties.push(c);
+        }
         if (v > alpha) alpha = v;
       }
 

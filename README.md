@@ -136,7 +136,7 @@ Ana menu &rarr; **AYARLAR**. Secimler tarayicida saklanir.
 | Adin | ilk aciliste bir kez sorulur, sonra buradan degistirilebilir |
 | Kac tas yan yana gelsin | **4'LU** (varsayilan) / 6'LI |
 | Tas rengin | ALTIN / OKYANUS / MERCAN / YOSUN / MOR / GUMUS |
-| (iki kisilik) her oyuncu kendi rengini secer | maç oncesi renk ekrani |
+| (iki kisilik) her oyuncu kendi rengini secer | mac oncesi renk ekrani |
 | Tabla kilitlenirse | **BERABERLIK** / EN UZUN DIZI |
 | Ses | ACIK / KAPALI |
 
@@ -597,8 +597,13 @@ seviye 3 -> 4 : 2.000     (her basamakta +500)
 | **Sampiyonluk** | **tam 2 seviye** |
 
 Sampiyonluk odulu sabit degildir, oyuncunun o anki ilerlemesinden hesaplanir
-(`Profile.championXp`). Sabit bir sayi vermek yanlis olurdu: 1. seviyede
+(`Career.championXp`). Sabit bir sayi vermek yanlis olurdu: 1. seviyede
 buyuk gorunen rakam 30. seviyede hicbir sey ifade etmez.
+
+**Puani sunucu verir.** Istemci "su kadar puan ekle" diyemez, yalnizca olayin
+ADINI soyleyebilir; miktari `client/js/career.js` belirler. Online ve turnuva
+puanlarini zaten sunucu kendiliginden isler. Cevrimdisi oynanan tek kisilik
+oyunlarin puani cihazda kuyruga girer ve baglanti kurulunca gonderilir.
 
 ### Derece
 
@@ -611,7 +616,45 @@ CIRAK  ACEMI  OYUNCU  USTA ADAYI  USTA  KIDEMLI USTA  SAMPIYON  EFSANE
 
 ---
 
-## 10. Tepki kiti
+## 10. Oyuncu hesabi
+
+Kariyer, koleksiyon ve "gunde tek turnuva hakki" **sunucuda** durur
+(`server/accounts.js`). Daha once yalnizca `localStorage`'daydi: tarayici
+verisi silinince oyuncu her seyini kaybediyor, gunluk hak da yenileniyordu.
+
+Kayit **iki asamali** ve ilk asamada oyuncuya hicbir sey sorulmaz:
+
+| Asama | Ne olur |
+| --- | --- |
+| **Konuk hesap** (otomatik) | Ilk baglantida sunucu hesap acar ve bir anahtar verir. Anahtar cihazda durur. Ilerleme ilk andan itibaren sunucuda birikir. |
+| **Hesabi koruma** (istege bagli) | Oyuncu kullanici adi + sifre belirler. Ayni hesaba baska cihazdan da girilebilir. |
+
+Ekran: **KARIYER &rarr; HESABIM** (ayrica AYARLAR icinde).
+
+```
+anahtar  : 32 bayt rastgele, sunucuda yalnizca SHA-256 ozeti durur
+sifre    : scrypt ile tuzlanip yavaslatilir, duz metin hic tutulmaz
+cikis    : yalnizca O CIHAZIN anahtarini dusurur, hesap yerinde kalir
+```
+
+Hesap dosyasi **kod dizininin disindadir** (`/var/lib/fourhit/accounts.json`):
+yayinlama kod dizinini ezer, oyuncu hesaplarini degil. Yazma once `.tmp`
+dosyasina yapilir, sonra `rename` edilir; surec ortasinda olse bile dosya
+yarim kalmaz. Her yayinlamadan once otomatik yedek alinir.
+
+### Siralama
+
+**KARIYER &rarr; SIRALAMA**: en yuksek puanli 50 oyuncu. Ayni liste
+`GET /api/board` ucundan da okunabilir (kimlik istemez, salt okunur).
+
+### Gunluk turnuva hakki
+
+Hak artik hesaba baglidir: uygulamayi silmek, tarayici verisini temizlemek ya
+da ikinci bir sekme acmak yeni hak kazandirmaz.
+
+---
+
+## 11. Tepki kiti
 
 Oyunda **sohbet yoktur**. Serbest metin moderasyon ister ve iki yabancinin
 arasinda cogu zaman hakarete doner. Yerine kapali bir kit var:
@@ -634,15 +677,19 @@ hissinin buyuk kismi bundan gelir.
 
 ---
 
-## 11. Dosya duzeni
+## 12. Dosya duzeni
 
 ```
 fourhit/
   client/
     index.html
     vitrin.html       kupa / madalya / tablo vitrini
+    gizlilik.html     gizlilik politikasi (magazalarin istedigi metin)
+    manifest.webmanifest   kurulabilir uygulama tanimi
+    sw.js             servis iscisi: cevrimdisi acilis ve hizli yukleme
     assets/
       IKON-LISANS.md  ikon kaynagi ve CC BY 3.0 atfi
+      ikon-*.png      uygulama ikonlari (tools/ikon.js uretir)
     css/style.css
     js/
       config.js       tur/tabla/seviye/ayar tanimlari
@@ -656,7 +703,9 @@ fourhit/
       history.js      mac gecmisi (localStorage)
       icons.js        kupa/madalya siluetleri (uretilmis, CC BY 3.0)
       cups.js         30 turnuva kupasi + 8 derece madalyasi     (sunucu ile ortak)
-      profile.js      kariyer: seviye, derece, koleksiyon, gunluk hak
+      career.js       seviye esikleri, derece ve puan tablosu     (sunucu ile ortak)
+      profile.js      kariyerin cihazdaki kopyasi (cevrimdisi oynamak icin)
+      account.js      hesap anahtari ve sunucuyla eslestirme
       reactions.js    tepki kiti (6 emoji + 6 yazili)            (sunucu ile ortak)
       screens.js      kariyer / koleksiyon / tablo / tepki cizimi
       vitrin.js       vitrin sayfasinin icerigi
@@ -671,20 +720,29 @@ fourhit/
     names.js          500 adlik havuz (400 Turkce + 100 yabanci)
     roster.js         500 kisilik SABIT kadro (addan turetilen tohum)
     tournament.js     eleme tablosu: kurulum, ilerleme, benzetim
+    accounts.js       oyuncu hesaplari (dosya destekli kalici kayit)
     ai-worker.js      aramayi ayri is parcaciginda calistirir
     package.json
+  test/
+    accounts.test.js  hesap deposu
+    online.test.js    gercek WebSocket ile uctan uca online akis
+    ai.test.js        aramanin dogrulugu (sade negamax ile karsilastirma)
+  tools/
+    ikon.js           uygulama ikonlarini ve acilis gorselini uretir
   deploy/
-    nginx.conf
+    kurulum.sh        sunucuda BIR KEZ calisan kurulum
+    deploy.sh         yayinlama (once hesap yedegi alir)
+    nginx.conf        alan adi alindiginda kullanilir
     ecosystem.config.js
 ```
 
-`config.js`, `boards.js`, `engine.js`, `cups.js`, `icons.js` ve `reactions.js`
+`config.js`, `boards.js`, `engine.js`, `cups.js`, `icons.js`, `career.js` ve `reactions.js`
 hem tarayicida hem Node'da calisir; kurallar tek yerde tanimlidir, istemci ile
 sunucu ayrisamaz. Gunun kupasini ve tepkinin gecerliligini **sunucu** belirler.
 
 ---
 
-## 12. Kapasite (olculen)
+## 13. Kapasite (olculen)
 
 `GET /health` sunucu durumunu verir:
 `{rooms, liveRooms, botRooms, players, sockets, queue, rematches, rssMB, heapMB, uptime}`
@@ -726,49 +784,72 @@ Bot kapasitesini artirmak icin, etki sirasiyla:
 
 ---
 
-## 13. Calistirma
+## 14. Calistirma
 
 **Yerel**
 
 ```bash
 cd server
 npm install
-node server.js          # http://localhost:8080
+node server.js          # http://localhost:8090
+npm test                # hesap, online akis ve arama testleri
 ```
 
 Sunucu hem `client/` klasorunu servis eder hem WebSocket'i karsilar, yani
 gelistirirken nginx gerekmez.
 
-**VPS**
+**VPS - ilk kurulum (bir kez)**
 
 ```bash
-sudo mkdir -p /var/www/fourhit /var/log/fourhit
-# projeyi /var/www/fourhit altina kopyalayin (client/ ve server/)
-
-cd /var/www/fourhit/server
-npm install --omit=dev
-
-sudo npm install -g pm2
-pm2 start /var/www/fourhit/deploy/ecosystem.config.js
-pm2 save && pm2 startup
-
-sudo cp /var/www/fourhit/deploy/nginx.conf /etc/nginx/sites-available/fourhit
-sudo ln -s /etc/nginx/sites-available/fourhit /etc/nginx/sites-enabled/
-# nginx.conf icindeki server_name ve root yollarini kendi alan adiniza gore duzenleyin
-sudo nginx -t && sudo systemctl reload nginx
-
-sudo certbot --nginx -d oyun.ornek.com    # HTTPS; istemci otomatik wss:// kullanir
+ssh kullanici@sunucu 'bash -s' < deploy/kurulum.sh
 ```
+
+Betik sunucuda yalnizca FourHit'e ait dizinleri acar; node ve pm2 zaten
+kuruluysa dokunmaz, **nginx'e hic dokunmaz**. Ayni sunucuda baska projeler
+varsa guvenlidir.
+
+**VPS - yayinlama (her seferinde)**
+
+```bash
+./deploy/deploy.sh kullanici@sunucu
+```
+
+Once oyuncu hesaplarini yedekler, sonra dosyalari gonderir, bagimliliklari
+kurar, pm2 surecini yeniler ve saglik ucunu dogrular. Istemci dosyalarini
+degistirdiyseniz `client/sw.js` icindeki `SURUM` degerini artirin; yoksa
+oyuncularin tarayicisi eski dosyalari onbellekten vermeye devam eder.
+
+Oyun adresi: `http://SUNUCU_IP:8090`
+
+**HTTPS (magaza surumu icin ZORUNLU)**
+
+Android ve iOS WebView'i `ws://` kabul etmez. Alan adi aldiktan sonra
+`deploy/nginx.conf` kullanilir. Alan adi satin almadan denemek icin sslip.io
+yeterlidir:
+
+```bash
+# IP'si 91.98.122.95 olan sunucu icin
+server_name 91-98-122-95.sslip.io;
+certbot --nginx -d 91-98-122-95.sslip.io
+```
+
+HTTPS olmadan servis iscisi de calismaz: oyun cevrimdisi acilmaz ve telefona
+kurulamaz.
 
 > **Onemli:** oda durumu sunucunun belleginde tutulur, bu yuzden PM2
 > `instances: 1` / `fork` modunda calismalidir. Birden fazla surece dagitmak
 > gerekirse odalarin paylasilan bir depoya (Redis) tasinmasi gerekir.
 
-Saglik kontrolu: `GET /health` &rarr; `{"ok":true,"rooms":N,"players":N,"uptime":N}`
+Saglik kontrolu: `GET /health` &rarr;
+`{"ok":true,"rooms":N,"players":N,"accounts":{...},"uptime":N}`
+
+> **Hesap dosyasi** `/var/lib/fourhit/accounts.json` yolundadir, yani kod
+> dizininin disinda. Yayinlama kodu ezer, hesaplari ezmez. Yedekler
+> `/var/lib/fourhit/yedek/` altinda birikir (son 20 tanesi tutulur).
 
 ---
 
-## 14. Kontroller
+## 15. Kontroller
 
 | | |
 |---|---|
