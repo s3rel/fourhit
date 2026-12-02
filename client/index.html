@@ -29,13 +29,14 @@
   <section class="screen" id="screen-name">
     <div class="stack">
       <h1 class="logo">FOUR<span>HIT</span></h1>
-      <h2 class="title">ADIN NE?</h2>
-      <p class="hint">Rakiplerin seni bu adla gorur. Bir kez sorulur, sonra kaydedilir.</p>
-      <input class="name-input" id="name-input" maxlength="16" placeholder="Adin"
+      <div class="dil-sec" id="dil-ad" role="group" aria-label="Language"></div>
+      <h2 class="title" data-i18n="ad.baslik">ADIN NE?</h2>
+      <p class="hint" data-i18n="ad.aciklama">Rakiplerin seni bu adla gorur. Bir kez sorulur, sonra kaydedilir.</p>
+      <input class="name-input" id="name-input" maxlength="16" data-i18n-ph="ad.placeholder" placeholder="Adin"
              autocomplete="nickname" spellcheck="false">
-      <p class="name-warn" id="name-warn" hidden>En az 2 harf yaz.</p>
+      <p class="name-warn" id="name-warn" hidden data-i18n="ad.uyari">En az 2 harf yaz.</p>
       <div class="menu">
-        <button class="btn btn-primary" data-action="saveName">DEVAM</button>
+        <button class="btn btn-primary" data-action="saveName" data-i18n="ortak.devam">DEVAM</button>
       </div>
     </div>
   </section>
@@ -44,7 +45,7 @@
   <section class="screen is-active" id="screen-menu">
     <div class="stack">
       <h1 class="logo">FOUR<span>HIT</span></h1>
-      <p class="tagline">Dort tasi yan yana diz. Yatay, dikey, capraz &mdash; fark etmez.</p>
+      <p class="tagline" data-i18n="menu.slogan">Dort tasi yan yana diz. Yatay, dikey, capraz &mdash; fark etmez.</p>
       <button class="career-chip" data-go="career" id="career-chip">
         <img class="career-chip-medal" id="career-chip-medal" alt="">
         <span class="career-chip-text">
@@ -57,38 +58,38 @@
       <div class="menu">
         <button class="btn btn-tourney" data-go="tourney">
           <img class="btn-cup" id="menu-cup" alt="">
-          <span><strong>GUNUN TURNUVASI</strong><em id="menu-tourney-note">Gunde tek hak</em></span>
+          <span><strong data-i18n="menu.turnuva">GUNUN TURNUVASI</strong><em id="menu-tourney-note" data-i18n="menu.turnuvaNot">Gunde tek hak</em></span>
         </button>
-        <button class="btn btn-renk btn-tek" data-ikon="tek" data-go="levels">TEK KISI</button>
-        <button class="btn btn-renk btn-iki" data-ikon="iki" data-action="local2p">IKI KISI</button>
-        <button class="btn btn-renk btn-online" data-ikon="online" data-go="online">ONLINE</button>
-        <button class="btn btn-renk btn-kariyer" data-ikon="kariyer" data-go="career">KARIYER</button>
-        <button class="btn btn-renk btn-gecmis" data-ikon="gecmis" data-go="history">GECMIS</button>
-        <button class="btn btn-renk btn-ayarlar" data-ikon="ayarlar" data-go="settings">AYARLAR</button>
+        <button class="btn btn-renk btn-tek" data-ikon="tek" data-go="levels" data-i18n="menu.tek">TEK KISI</button>
+        <button class="btn btn-renk btn-iki" data-ikon="iki" data-action="local2p" data-i18n="menu.iki">IKI KISI</button>
+        <button class="btn btn-renk btn-online" data-ikon="online" data-go="online" data-i18n="menu.online">ONLINE</button>
+        <button class="btn btn-renk btn-kariyer" data-ikon="kariyer" data-go="career" data-i18n="menu.kariyer">KARIYER</button>
+        <button class="btn btn-renk btn-gecmis" data-ikon="gecmis" data-go="history" data-i18n="menu.gecmis">GECMIS</button>
+        <button class="btn btn-renk btn-ayarlar" data-ikon="ayarlar" data-go="settings" data-i18n="menu.ayarlar">AYARLAR</button>
       </div>
-      <p class="hint">Uc arena, uc ayri tabla. Ikisini alan maci alir.</p>
+      <p class="hint" data-i18n="menu.alt">Uc arena, uc ayri tabla. Ikisini alan maci alir.</p>
       <p class="hint" id="menu-mode"></p>
     </div>
   </section>
 
   <!-- ====================== MAC GECMISI ====================== -->
   <section class="screen" id="screen-history">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">MAC GECMISI</h2>
+      <h2 class="title" data-i18n="gecmis.baslik">MAC GECMISI</h2>
       <div class="hist-sum" id="hist-sum"></div>
       <div class="hist-list" id="hist-list"></div>
       <div class="menu">
-        <button class="btn btn-ghost" data-action="clearHistory" id="hist-clear">GECMISI SIL</button>
+        <button class="btn btn-ghost" data-action="clearHistory" id="hist-clear" data-i18n="gecmis.sil">GECMISI SIL</button>
       </div>
     </div>
   </section>
 
   <!-- ====================== KARIYER ====================== -->
   <section class="screen" id="screen-career">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">KARIYER</h2>
+      <h2 class="title" data-i18n="kariyer.baslik">KARIYER</h2>
 
       <div class="rank-card">
         <img class="rank-medal" id="rank-medal" alt="">
@@ -105,18 +106,18 @@
       <button class="coll-strip" data-go="cups">
         <span class="coll-strip-head">
           <b id="coll-count">0 / 30</b>
-          <em>KUPA KOLEKSIYONU</em>
+          <em data-i18n="kariyer.koleksiyon">KUPA KOLEKSIYONU</em>
         </span>
         <span class="coll-strip-row" id="coll-strip-row"></span>
-        <span class="coll-strip-go">TUMUNU GOR →</span>
+        <span class="coll-strip-go" data-i18n="kariyer.tumunuGor">TUMUNU GOR →</span>
       </button>
 
       <div class="menu">
-        <button class="btn btn-renk btn-siralama" data-ikon="siralama" data-go="board">SIRALAMA</button>
-        <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account">HESABIM</button>
+        <button class="btn btn-renk btn-siralama" data-ikon="siralama" data-go="board" data-i18n="kariyer.siralama">SIRALAMA</button>
+        <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account" data-i18n="kariyer.hesabim">HESABIM</button>
       </div>
 
-      <p class="hint">
+      <p class="hint" data-i18n="kariyer.alt">
         Her mac seviye kazandirir. Her 5 seviyede bir derece atlarsin.
         Kupalar yalnizca gunun turnuvasini kazanarak gelir.
       </p>
@@ -125,13 +126,13 @@
 
   <!-- ====================== HESAP ====================== -->
   <section class="screen" id="screen-account">
-    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">HESABIM</h2>
+      <h2 class="title" data-i18n="hesap.baslik">HESABIM</h2>
 
       <div class="acc-head">
-        <b id="acc-state">KONUK HESAP</b>
-        <span class="acc-badge warn" id="acc-badge">KORUMASIZ</span>
+        <b id="acc-state" data-i18n="hesap.konuk">KONUK HESAP</b>
+        <span class="acc-badge warn" id="acc-badge" data-i18n="hesap.korumasiz">KORUMASIZ</span>
       </div>
       <p class="hint" id="acc-note"></p>
 
@@ -139,38 +140,38 @@
 
       <!-- konuk hesap: kullanici adi + sifre belirle -->
       <form class="acc-box" id="acc-guest" hidden onsubmit="return false">
-        <h3 class="acc-title">HESABINI KORU</h3>
-        <p class="hint">Telefonunu degistirsen bile kariyerin ve koleksiyonun seninle gelsin.</p>
-        <input class="name-input small" id="acc-user" maxlength="16" placeholder="Kullanici adi"
+        <h3 class="acc-title" data-i18n="hesap.koru">HESABINI KORU</h3>
+        <p class="hint" data-i18n="hesap.koruNot">Telefonunu degistirsen bile kariyerin ve koleksiyonun seninle gelsin.</p>
+        <input class="name-input small" id="acc-user" maxlength="16" data-i18n-ph="hesap.kullanici" placeholder="Kullanici adi"
                autocomplete="username" spellcheck="false" autocapitalize="none">
         <input class="name-input small" id="acc-pass" maxlength="64" type="password"
-               placeholder="Sifre (en az 4)" autocomplete="new-password">
-        <button class="btn btn-primary" data-action="accClaim" id="acc-claim-btn">KAYDET</button>
+               data-i18n-ph="hesap.sifre" placeholder="Sifre (en az 4)" autocomplete="new-password">
+        <button class="btn btn-primary" data-action="accClaim" id="acc-claim-btn" data-i18n="hesap.kaydet">KAYDET</button>
       </form>
 
       <!-- korumali hesap: sifre degistir / cikis -->
       <form class="acc-box" id="acc-safe" hidden onsubmit="return false">
-        <h3 class="acc-title">SIFRENI DEGISTIR</h3>
+        <h3 class="acc-title" data-i18n="hesap.sifreDegistir">SIFRENI DEGISTIR</h3>
         <input class="name-input small" id="acc-old" maxlength="64" type="password"
-               placeholder="Eski sifre" autocomplete="current-password">
+               data-i18n-ph="hesap.eskiSifre" placeholder="Eski sifre" autocomplete="current-password">
         <input class="name-input small" id="acc-new" maxlength="64" type="password"
-               placeholder="Yeni sifre" autocomplete="new-password">
-        <button class="btn" data-action="accPass" id="acc-pass-btn">DEGISTIR</button>
-        <button class="btn btn-ghost" data-action="accLogout" id="acc-logout-btn">BU CIHAZDAN CIK</button>
+               data-i18n-ph="hesap.yeniSifre" placeholder="Yeni sifre" autocomplete="new-password">
+        <button class="btn" data-action="accPass" id="acc-pass-btn" data-i18n="hesap.degistir">DEGISTIR</button>
+        <button class="btn btn-ghost" data-action="accLogout" id="acc-logout-btn" data-i18n="hesap.cikis">BU CIHAZDAN CIK</button>
       </form>
 
       <!-- baska cihazdaki hesaba gir -->
       <form class="acc-box" id="acc-login" hidden onsubmit="return false">
-        <h3 class="acc-title">BASKA CIHAZDAKI HESABIM</h3>
-        <p class="hint">Daha once bir hesap actiysan buradan gir. Bu cihazdaki konuk ilerleme kalir, hesaba karismaz.</p>
-        <input class="name-input small" id="acc-luser" maxlength="16" placeholder="Kullanici adi"
+        <h3 class="acc-title" data-i18n="hesap.baskaCihaz">BASKA CIHAZDAKI HESABIM</h3>
+        <p class="hint" data-i18n="hesap.baskaCihazNot">Daha once bir hesap actiysan buradan gir. Bu cihazdaki konuk ilerleme kalir, hesaba karismaz.</p>
+        <input class="name-input small" id="acc-luser" maxlength="16" data-i18n-ph="hesap.kullanici" placeholder="Kullanici adi"
                autocomplete="username" spellcheck="false" autocapitalize="none">
         <input class="name-input small" id="acc-lpass" maxlength="64" type="password"
-               placeholder="Sifre" autocomplete="current-password">
-        <button class="btn" data-action="accLogin" id="acc-login-btn">GIRIS YAP</button>
+               data-i18n-ph="hesap.sifreKisa" placeholder="Sifre" autocomplete="current-password">
+        <button class="btn" data-action="accLogin" id="acc-login-btn" data-i18n="hesap.giris">GIRIS YAP</button>
       </form>
 
-      <p class="credit">
+      <p class="credit" data-i18n="hesap.gizlilikNot">
         Sifren sunucuda duz metin olarak tutulmaz. Hesap yalnizca oyun
         ilerlemeni saklar; e-posta ya da telefon istenmez.
       </p>
@@ -179,20 +180,20 @@
 
   <!-- ====================== SIRALAMA ====================== -->
   <section class="screen" id="screen-board">
-    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">SIRALAMA</h2>
+      <h2 class="title" data-i18n="sira.baslik">SIRALAMA</h2>
       <p class="hint" id="board-me"></p>
       <div class="board-list" id="board-list"></div>
-      <p class="credit">En yuksek puanli 50 oyuncu. Puan her macta artar, turnuva en cok kazandirir.</p>
+      <p class="credit" data-i18n="sira.alt">En yuksek puanli 50 oyuncu. Puan her macta artar, turnuva en cok kazandirir.</p>
     </div>
   </section>
 
   <!-- ====================== KUPA KOLEKSIYONU ====================== -->
   <section class="screen" id="screen-cups">
-    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="career" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">KOLEKSIYON</h2>
+      <h2 class="title" data-i18n="kol.baslik">KOLEKSIYON</h2>
       <p class="hint" id="cups-sum"></p>
       <div class="cup-grid" id="cup-grid"></div>
       <p class="credit" id="cup-credit"></p>
@@ -201,9 +202,9 @@
 
   <!-- ====================== TURNUVA ====================== -->
   <section class="screen" id="screen-tourney">
-    <button class="btn-back" data-go="menu" id="tourney-back" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" id="tourney-back" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">GUNUN TURNUVASI</h2>
+      <h2 class="title" data-i18n="tour.baslik">GUNUN TURNUVASI</h2>
 
       <!-- giris karti: bugunku kupa ve katilim durumu -->
       <div class="today" id="tourney-today">
@@ -216,9 +217,9 @@
       </div>
 
       <div class="menu" id="tourney-menu">
-        <button class="btn btn-primary" data-action="tourJoin" id="tourney-join">TURNUVAYA KATIL</button>
-        <p class="hint">
-          Sekiz kisi, tek eleme: <strong>CEYREK FINAL → YARI FINAL → FINAL</strong>.
+        <button class="btn btn-primary" data-action="tourJoin" id="tourney-join" data-i18n="tour.katil">TURNUVAYA KATIL</button>
+        <p class="hint" data-i18n="tour.kural">
+          Sekiz kisi, tek eleme: CEYREK FINAL → YARI FINAL → FINAL.
           Kazanan gunun kupasini alir. Gunde tek hak; kaybedersen bu kupayi
           gelecek ay ayni gun yeniden deneyebilirsin.
         </p>
@@ -226,7 +227,7 @@
 
       <div class="waiting" id="tourney-waiting" hidden>
         <div class="spinner"></div>
-        <p id="tourney-waiting-text">Tablo kuruluyor…</p>
+        <p id="tourney-waiting-text" data-i18n="tour.kuruluyor">Tablo kuruluyor…</p>
       </div>
 
       <!-- tur arasi durum: "rakibini bekliyorsun" gibi -->
@@ -239,27 +240,33 @@
 
   <!-- ====================== AYARLAR ====================== -->
   <section class="screen" id="screen-settings">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">AYARLAR</h2>
+      <h2 class="title" data-i18n="ayar.baslik">AYARLAR</h2>
 
       <div class="setting">
-        <h3 class="setting-q">Adin</h3>
+        <h3 class="setting-q" data-i18n="ayar.dil">Dil</h3>
+        <div class="dil-sec" id="dil-ayar" role="group" aria-label="Language"></div>
+        <p class="setting-note" data-i18n="ayar.dilNot">Sectigin dile gore oyunun tamami degisir.</p>
+      </div>
+
+      <div class="setting">
+        <h3 class="setting-q" data-i18n="ayar.ad">Adin</h3>
         <div class="join-row">
-          <input class="name-input small" id="settings-name" maxlength="16" placeholder="Adin"
+          <input class="name-input small" id="settings-name" maxlength="16" data-i18n-ph="ad.placeholder" placeholder="Adin"
                  autocomplete="nickname" spellcheck="false">
-          <button class="btn btn-small" data-action="renameMe">KAYDET</button>
+          <button class="btn btn-small" data-action="renameMe" data-i18n="hesap.kaydet">KAYDET</button>
         </div>
       </div>
 
       <div class="setting">
-        <h3 class="setting-q">Kac tas yan yana gelsin?</h3>
+        <h3 class="setting-q" data-i18n="ayar.tas">Kac tas yan yana gelsin?</h3>
         <div class="seg" id="seg-connect">
-          <button class="seg-btn" data-set="connect" data-value="4">4'LU</button>
-          <button class="seg-btn" data-set="connect" data-value="6">6'LI</button>
+          <button class="seg-btn" data-conn-label="4" data-set="connect" data-value="4">4</button>
+          <button class="seg-btn" data-conn-label="6" data-set="connect" data-value="6">6</button>
         </div>
         <p class="setting-warn" id="warn-connect" hidden>
-          6'li modda duz dizilimin yani sira <strong>BLOK, L ve T</strong>
+          6'li modda duz dizilimin yani sira <strong data-i18n="ayar.kalip">BLOK, L ve T</strong>
           sekilleri de kazandirir &mdash; 6 tasi duz dizmek tek basina cok zor
           oldugu icin. Tablalar da buyur: 7x7 &rarr; 7x9 &rarr; 11x11.
         </p>
@@ -270,49 +277,49 @@
             <span class="demo-name" id="demo-name"></span>
             <span class="demo-count" id="demo-count"></span>
           </div>
-          <button class="btn btn-small btn-ghost" data-action="demoNext">SONRAKI KALIP</button>
+          <button class="btn btn-small btn-ghost" data-action="demoNext" data-i18n="ayar.sonrakiKalip">SONRAKI KALIP</button>
         </div>
       </div>
 
       <div class="setting">
-        <h3 class="setting-q">Tas rengin</h3>
-        <p class="setting-note">Rakip her zaman bunun tam karsitini alir.</p>
+        <h3 class="setting-q" data-i18n="ayar.renk">Tas rengin</h3>
+        <p class="setting-note" data-i18n="ayar.renkNot">Rakip her zaman bunun tam karsitini alir.</p>
         <div class="swatches" id="swatches"></div>
         <div class="versus" id="versus"></div>
       </div>
 
       <div class="setting">
-        <h3 class="setting-q">Tabla kilitlenirse ne olsun?</h3>
-        <p class="setting-note">Iki taraf da hedefe ulasamaz hale geldiginde. Beraberlikte skor degismez, bir oyun daha oynanir.</p>
+        <h3 class="setting-q" data-i18n="ayar.kilit">Tabla kilitlenirse ne olsun?</h3>
+        <p class="setting-note" data-i18n="ayar.kilitNot">Iki taraf da hedefe ulasamaz hale geldiginde. Beraberlikte skor degismez, bir oyun daha oynanir.</p>
         <div class="seg" id="seg-lock">
-          <button class="seg-btn" data-set="lock" data-value="replay">BERABERLIK</button>
-          <button class="seg-btn" data-set="lock" data-value="longest">EN UZUN DIZI</button>
+          <button class="seg-btn" data-set="lock" data-value="replay" data-i18n="ayar.beraberlik">BERABERLIK</button>
+          <button class="seg-btn" data-set="lock" data-value="longest" data-i18n="ayar.enUzun">EN UZUN DIZI</button>
         </div>
       </div>
 
       <div class="setting">
         <h3 class="setting-q">Ses</h3>
         <div class="seg" id="seg-sound">
-          <button class="seg-btn" data-set="muted" data-value="0">ACIK</button>
-          <button class="seg-btn" data-set="muted" data-value="1">KAPALI</button>
+          <button class="seg-btn" data-set="muted" data-value="0" data-i18n="ortak.acik">ACIK</button>
+          <button class="seg-btn" data-set="muted" data-value="1" data-i18n="ortak.kapali">KAPALI</button>
         </div>
       </div>
 
       <div class="setting" id="setting-hatirlatma" hidden>
-        <h3 class="setting-q">Gunluk turnuva hatirlatmasi</h3>
-        <p class="setting-note">Turnuva gunde tek hak verir ve gece yarisi yenilenir. Istersen her gun ayni saatte hatirlatalim.</p>
+        <h3 class="setting-q" data-i18n="ayar.hatirlatma">Gunluk turnuva hatirlatmasi</h3>
+        <p class="setting-note" data-i18n="ayar.hatirlatmaNot">Turnuva gunde tek hak verir ve gece yarisi yenilenir. Istersen her gun ayni saatte hatirlatalim.</p>
         <div class="seg" id="seg-hatirlatma">
-          <button class="seg-btn" data-set="hatirlatma" data-value="0">KAPALI</button>
+          <button class="seg-btn" data-set="hatirlatma" data-value="0" data-i18n="ortak.kapali">KAPALI</button>
           <button class="seg-btn" data-set="hatirlatma" data-value="20">20:00</button>
           <button class="seg-btn" data-set="hatirlatma" data-value="21">21:00</button>
         </div>
       </div>
 
       <div class="setting">
-        <h3 class="setting-q">Hesap ve gizlilik</h3>
-        <p class="setting-note">Ilerlemen sunucudaki hesabinda durur. Hangi verilerin tutuldugunu gizlilik metninde gorebilirsin.</p>
+        <h3 class="setting-q" data-i18n="ayar.gizlilik">Hesap ve gizlilik</h3>
+        <p class="setting-note" data-i18n="ayar.gizlilikNot">Ilerlemen sunucudaki hesabinda durur. Hangi verilerin tutuldugunu gizlilik metninde gorebilirsin.</p>
         <div class="menu">
-          <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account">HESABIM</button>
+          <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account" data-i18n="kariyer.hesabim">HESABIM</button>
           <a class="btn btn-ghost" href="gizlilik.html">GIZLILIK POLITIKASI</a>
         </div>
       </div>
@@ -322,43 +329,43 @@
 
   <!-- ====================== IKI KISI: RENK SECIMI ====================== -->
   <section class="screen" id="screen-colors">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">RENKLERI SECIN</h2>
-      <p class="hint">Bir rengi secen oyuncu onu alir; obur oyuncu ayni rengi secemez.</p>
+      <h2 class="title" data-i18n="renk.baslik">RENKLERI SECIN</h2>
+      <p class="hint" data-i18n="renk.not">Bir rengi secen oyuncu onu alir; obur oyuncu ayni rengi secemez.</p>
 
       <div class="setting">
-        <h3 class="setting-q">Oyuncu 1</h3>
+        <h3 class="setting-q" data-i18n="renk.oyuncu1">Oyuncu 1</h3>
         <div class="swatches" id="sw-p1"></div>
       </div>
 
       <div class="setting">
-        <h3 class="setting-q">Oyuncu 2</h3>
+        <h3 class="setting-q" data-i18n="renk.oyuncu2">Oyuncu 2</h3>
         <div class="swatches" id="sw-p2"></div>
       </div>
 
       <div class="versus" id="versus-2p"></div>
 
       <div class="menu">
-        <button class="btn btn-primary" data-action="startLocal">BASLA</button>
+        <button class="btn btn-primary" data-action="startLocal" data-i18n="ortak.basla">BASLA</button>
       </div>
     </div>
   </section>
 
   <!-- ====================== SEVIYE ====================== -->
   <section class="screen" id="screen-levels">
-    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">CPU ZORLUGU</h2>
+      <h2 class="title" data-i18n="cpu.baslik">CPU ZORLUGU</h2>
       <div class="menu">
         <button class="btn btn-level" data-level="easy">
-          <strong>KOLAY</strong><em>Yeni baslayanlar icin</em>
+          <strong data-i18n="cpu.kolay">KOLAY</strong><em data-i18n="cpu.kolayNot">Yeni baslayanlar icin</em>
         </button>
         <button class="btn btn-level" data-level="medium">
-          <strong>ORTA</strong><em>Dikkatli oynamak gerek</em>
+          <strong data-i18n="cpu.orta">ORTA</strong><em data-i18n="cpu.ortaNot">Dikkatli oynamak gerek</em>
         </button>
         <button class="btn btn-level btn-primary" data-level="hard">
-          <strong>ZOR</strong><em>Tam guc arama &mdash; hata affetmez</em>
+          <strong>ZOR</strong><em data-i18n="cpu.zorNot">Tam guc arama &mdash; hata affetmez</em>
         </button>
       </div>
     </div>
@@ -366,29 +373,29 @@
 
   <!-- ====================== ONLINE ====================== -->
   <section class="screen" id="screen-online">
-    <button class="btn-back" data-go="menu" id="online-back" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span>GERI</button>
+    <button class="btn-back" data-go="menu" id="online-back" aria-label="Geri"><span class="geri-ok" data-ikon="geri"></span><span data-i18n="ortak.geri">GERI</span></button>
     <div class="stack">
-      <h2 class="title">ONLINE</h2>
-      <div class="net-state" id="net-state">Baglaniyor&hellip;</div>
+      <h2 class="title" data-i18n="menu.online">ONLINE</h2>
+      <div class="net-state" id="net-state" data-i18n="online.baglaniyor">Baglaniyor&hellip;</div>
 
       <div class="menu" id="online-menu">
-        <button class="btn btn-primary" data-action="quickmatch">HIZLI ESLESME</button>
-        <button class="btn" data-action="createRoom">ODA KUR</button>
+        <button class="btn btn-primary" data-action="quickmatch" data-i18n="online.hizli">HIZLI ESLESME</button>
+        <button class="btn" data-action="createRoom" data-i18n="online.odaKur">ODA KUR</button>
         <div class="join-row">
-          <input id="room-code" maxlength="6" placeholder="ODA KODU" autocomplete="off" spellcheck="false">
-          <button class="btn btn-small" data-action="joinRoom">KATIL</button>
+          <input id="room-code" maxlength="6" data-i18n-ph="online.odaKodu" placeholder="ODA KODU" autocomplete="off" spellcheck="false">
+          <button class="btn btn-small" data-action="joinRoom" data-i18n="online.katil">KATIL</button>
         </div>
       </div>
 
       <div class="waiting" id="online-waiting" hidden>
         <div class="spinner"></div>
-        <p id="waiting-text">Rakip araniyor&hellip;</p>
+        <p id="waiting-text" data-i18n="online.rakipAraniyor">Rakip araniyor&hellip;</p>
         <div class="code-box" id="code-box" hidden>
-          <span class="code-label">ODA KODU</span>
+          <span class="code-label" data-i18n="online.odaKodu">ODA KODU</span>
           <span class="code" id="code-value">------</span>
-          <button class="btn btn-small" data-action="copyCode">KOPYALA</button>
+          <button class="btn btn-small" data-action="copyCode" data-i18n="online.kopyala">KOPYALA</button>
         </div>
-        <button class="btn btn-ghost" data-action="cancelQueue">VAZGEC</button>
+        <button class="btn btn-ghost" data-action="cancelQueue" data-i18n="ortak.vazgec">VAZGEC</button>
       </div>
 
     </div>
@@ -426,14 +433,14 @@
 
     <div class="board-wrap">
       <canvas id="board"></canvas>
-      <div class="turn-banner" id="turn-banner">SIRA SENDE</div>
+      <div class="turn-banner" id="turn-banner" data-i18n="oyun.siraSende">SIRA SENDE</div>
     </div>
 
     <footer class="gamebar">
       <button class="icon-btn" data-ikon="yeniden" data-action="restart" id="restart-btn" title="Yeniden" aria-label="Yeniden"></button>
       <button class="icon-btn" data-ikon="soru" data-action="howtoOpen" id="howto-btn" title="Kazanma kaliplari" aria-label="Kazanma kaliplari"></button>
       <button class="icon-btn" data-action="reactOpen" id="react-btn" title="Tepki gonder" hidden>&#9786;</button>
-      <button class="btn-watchstop" data-action="watchStop" id="watch-stop" hidden>TABLOYA DON</button>
+      <button class="btn-watchstop" data-action="watchStop" id="watch-stop" hidden data-i18n="tour.tabloyaDon">TABLOYA DON</button>
       <span class="status" id="status"></span>
     </footer>
 
@@ -441,7 +448,7 @@
     <div class="react-kit" id="react-kit" hidden>
       <div class="react-kit-box">
         <div class="react-kit-head">
-          <span>TEPKI GONDER</span>
+          <span data-i18n="oyun.tepki">TEPKI GONDER</span>
           <button class="icon-btn" data-action="reactClose" aria-label="Kapat">&times;</button>
         </div>
         <div class="react-row" id="react-emojis"></div>
@@ -460,7 +467,7 @@
     <!-- tur / mac sonu -->
     <div class="overlay" id="overlay" hidden>
       <div class="panel">
-        <h3 id="ov-title">TUR BITTI</h3>
+        <h3 id="ov-title" data-i18n="oyun.turBitti">TUR BITTI</h3>
         <p id="ov-sub"></p>
         <div class="score-line" id="ov-score"></div>
         <div class="menu" id="ov-actions"></div>
@@ -470,7 +477,7 @@
     <!-- nasil kazanilir: kalip animasyonlari -->
     <div class="overlay" id="howto" hidden>
       <div class="panel">
-        <h3 id="howto-title">NASIL KAZANILIR</h3>
+        <h3 id="howto-title" data-i18n="oyun.nasil">NASIL KAZANILIR</h3>
         <p id="howto-sub"></p>
         <div class="demo-box demo-big">
           <canvas id="howto-canvas"></canvas>
@@ -480,7 +487,7 @@
           </div>
         </div>
         <div class="menu">
-          <button class="btn btn-primary" data-action="howtoClose">ANLADIM, BASLA</button>
+          <button class="btn btn-primary" data-action="howtoClose" data-i18n="oyun.anladim">ANLADIM, BASLA</button>
         </div>
       </div>
     </div>
@@ -490,11 +497,11 @@
   <!-- rovans daveti (her ekranda gorunebilir) -->
   <div class="overlay" id="invite" hidden>
     <div class="panel">
-      <h3 id="invite-title">ROVANS ISTEGI</h3>
+      <h3 id="invite-title" data-i18n="rovans.baslik">ROVANS ISTEGI</h3>
       <p id="invite-sub"></p>
       <div class="menu">
-        <button class="btn btn-primary" data-action="inviteAccept">KABUL ET</button>
-        <button class="btn btn-ghost" data-action="inviteDecline">SIMDI DEGIL</button>
+        <button class="btn btn-primary" data-action="inviteAccept" data-i18n="rovans.kabul">KABUL ET</button>
+        <button class="btn btn-ghost" data-action="inviteDecline" data-i18n="rovans.simdiDegil">SIMDI DEGIL</button>
       </div>
     </div>
   </div>
@@ -502,14 +509,14 @@
   <!-- turnuva kupasi kazanildi -->
   <div class="overlay" id="cupwin" hidden>
     <div class="panel cup-panel">
-      <span class="cup-kicker" id="cupwin-kicker">GUNUN SAMPIYONU</span>
+      <span class="cup-kicker" id="cupwin-kicker" data-i18n="odul.sampiyon">GUNUN SAMPIYONU</span>
       <canvas id="cupwin-canvas" width="200" height="200"></canvas>
       <b class="cup-title" id="cupwin-name"></b>
       <p id="cupwin-sub"></p>
       <div class="menu">
-        <button class="btn btn-primary" data-action="cupwinClose">KOLEKSIYONA EKLE</button>
+        <button class="btn btn-primary" data-action="cupwinClose" data-i18n="odul.koleksiyonaEkle">KOLEKSIYONA EKLE</button>
         <button class="btn btn-renk btn-paylas" data-ikon="paylas"
-                data-action="cupwinShare" id="cupwin-share" hidden>PAYLAS</button>
+                data-action="cupwinShare" id="cupwin-share" hidden data-i18n="odul.paylas">PAYLAS</button>
       </div>
     </div>
   </div>
@@ -517,12 +524,12 @@
   <!-- seviye atlama -->
   <div class="overlay" id="levelup" hidden>
     <div class="panel cup-panel">
-      <span class="cup-kicker" id="levelup-kicker">SEVIYE ATLADIN</span>
+      <span class="cup-kicker" id="levelup-kicker" data-i18n="odul.seviyeAtladin">SEVIYE ATLADIN</span>
       <img class="levelup-medal" id="levelup-medal" alt="">
       <b class="cup-title" id="levelup-title">SEVIYE 2</b>
       <p id="levelup-sub"></p>
       <div class="menu">
-        <button class="btn btn-primary" data-action="levelupClose">DEVAM</button>
+        <button class="btn btn-primary" data-action="levelupClose" data-i18n="ortak.devam">DEVAM</button>
       </div>
     </div>
   </div>
@@ -530,10 +537,10 @@
   <!-- reklam kapisi -->
   <div class="ad" id="ad" hidden>
     <div class="ad-box">
-      <span class="ad-label">REKLAM</span>
+      <span class="ad-label" data-i18n="reklam.baslik">REKLAM</span>
       <div class="ad-count" id="ad-count">5</div>
-      <p class="ad-note">Reklam bitince devam edebilirsin.</p>
-      <button class="btn btn-primary" id="ad-skip" hidden>DEVAM</button>
+      <p class="ad-note" data-i18n="reklam.not">Reklam bitince devam edebilirsin.</p>
+      <button class="btn btn-primary" id="ad-skip" hidden data-i18n="ortak.devam">DEVAM</button>
     </div>
   </div>
 
@@ -545,6 +552,7 @@
 
 </div>
 
+<script src="js/i18n.js"></script>
 <script src="js/config.js"></script>
 <script src="js/boards.js"></script>
 <script src="js/engine.js"></script>

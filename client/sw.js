@@ -31,6 +31,7 @@ const KABUK = [
   './gizlilik.html',
   './manifest.webmanifest',
   './css/style.css',
+  './js/i18n.js',
   './js/config.js',
   './js/boards.js',
   './js/engine.js',

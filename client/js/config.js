@@ -38,7 +38,8 @@
   ];
 
   const MODES = {
-    4: { connect: 4, label: "4'LU", rounds: BOARDS },
+    // Turkce etiket; diger dillerde yalnizca sayi kullanilir (bkz. main.js/connLabel)
+    4: { connect: 4, label: "4'LÜ", rounds: BOARDS },
     6: { connect: 6, label: "6'LI", rounds: BOARDS }
   };
 

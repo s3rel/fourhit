@@ -1738,3 +1738,45 @@ a.btn {
 .bmatch.maden-altin .bs-watch:hover {
   background: color-mix(in srgb, var(--mad) 30%, transparent); color: #fff;
 }
+
+/* ========================= DIL SECIMI =========================
+ *
+ * Giris ekraninda ve ayarlarda ayni bilesen. Ilk acilista cihazin diline
+ * ve saat dilimine gore bir dil SECILI gelir (bkz. js/i18n.js); buradaki
+ * is yalnizca degistirmek.
+ *
+ * Dugme uzerindeki dil adi KENDI dilinde yazilir ("Deutsch", "Español"):
+ * oyuncu bilmedigi bir dilin adini kendi dilinde aramak zorunda kalmaz.
+ * lang niteligi de her dugmede ayri durur, boylece buyuk harfe cevirme ve
+ * tireleme o dile gore calisir.
+ */
+.dil-sec {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px; width: 100%;
+}
+.dil-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 8px 4px 7px; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 10px;
+  background: rgba(255, 255, 255, .04); color: var(--muted);
+  font: inherit; min-width: 0;
+}
+.dil-kod {
+  font-size: 12px; font-weight: 900; letter-spacing: 1.2px;
+}
+.dil-ad {
+  font-size: 9.5px; letter-spacing: .2px; opacity: .8;
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.dil-btn:hover { border-color: rgba(150, 175, 255, .40); color: var(--ink); }
+.dil-btn.secili {
+  border-color: var(--accent); color: var(--accent-ink);
+  background: var(--accent);
+}
+.dil-btn.secili .dil-ad { opacity: .92; }
+.dil-btn:active { transform: translateY(1px); }
+
+@media (max-width: 360px) {
+  .dil-ad { display: none; }
+  .dil-btn { padding: 9px 4px; }
+}

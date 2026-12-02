@@ -13,6 +13,18 @@
   const UI = root.UI, Cups = root.Cups, Profile = root.Profile, React = root.Reactions;
   const $ = UI.$;
 
+  /* Metinler sozlukten gelir (bkz. js/i18n.js). I18N yuklenmemisse anahtarin
+   * kendisi doner - ekran bos kalmaz, eksiklik gorunur olur. */
+  const T = (a, d) => (root.I18N ? root.I18N.T(a, d) : a);
+  const dil = () => (root.I18N ? root.I18N.dil : 'en');
+
+  /* Sayi ve ay adi, secili dilin kurallarina gore bicimlenir: Turkcede
+   * binlik ayraci nokta, Ingilizcede virguldur; ay adlari da dile gore
+   * degisir. Elde liste tutmak yerine tarayicinin kendi tablosu kullanilir. */
+  const sayi = (n) => Number(n).toLocaleString(dil());
+  const ayAdi = (ay) => new Intl.DateTimeFormat(dil(), { month: 'long' })
+    .format(new Date(2000, ay, 1));
+
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -29,7 +41,7 @@
     const tier = $('#career-chip-tier');
     if (tier) { tier.textContent = s.tier.name; tier.style.color = s.tier.color; }
     const lv = $('#career-chip-level');
-    if (lv) lv.textContent = 'SEVIYE ' + s.level;
+    if (lv) lv.textContent = T('ortak.seviye') + ' ' + s.level;
     const fill = $('#career-chip-fill');
     if (fill) {
       fill.style.width = Math.round(s.pct * 100) + '%';
@@ -45,8 +57,8 @@
     const note = $('#menu-tourney-note');
     if (!note) return;
     note.textContent = s.bugunOynadi
-      ? 'Bugun oynadin — yarin yeni kupa'
-      : s.bugunKupa.name + ' seni bekliyor';
+      ? T('menu.oynadin')
+      : T('menu.bekliyor', { ad: s.bugunKupa.name });
   }
 
   /* -------------------------------------------------------------- kariyer */
@@ -57,7 +69,7 @@
 
     const tier = $('#rank-tier');
     if (tier) { tier.textContent = s.tier.name; tier.style.color = s.tier.color; }
-    $('#rank-level').textContent = 'SEVIYE ' + s.level;
+    $('#rank-level').textContent = T('ortak.seviye') + ' ' + s.level;
     const fill = $('#xp-fill');
     fill.style.width = Math.round(s.pct * 100) + '%';
     // backgroundColor: hacim veren gradyan CSS'te duruyor, renk altinda kalir.
@@ -67,19 +79,20 @@
 
     const next = $('#rank-next');
     next.textContent = s.nextTier
-      ? (s.need - s.into) + ' puan sonra seviye ' + (s.level + 1) +
-        '  ·  ' + s.toNextTier + ' seviye sonra ' + s.nextTier.name
-      : (s.need - s.into) + ' puan sonra seviye ' + (s.level + 1) + '  ·  en ust derece';
+      ? T('kariyer.sonraki', { puan: sayi(s.need - s.into), seviye: s.level + 1,
+                               n: s.toNextTier, derece: s.nextTier.name })
+      : T('kariyer.enUst', { puan: sayi(s.need - s.into), seviye: s.level + 1 });
 
     const grid = $('#stat-grid');
     grid.textContent = '';
     const cells = [
-      ['MAC', s.stats.mac],
-      ['GALIBIYET', s.stats.galip],
-      ['KAZANMA', '%' + s.rate],
-      ['TURNUVA', s.stats.turnuva],
-      ['SAMPIYONLUK', s.stats.turnuvaGalip],
-      ['EN IYI SERI', s.stats.enIyiSeri]
+      [T('kariyer.mac'), s.stats.mac],
+      [T('kariyer.galip'), s.stats.galip],
+      // Yuzde isaretinin yeri dile gore degisir: "%64" (tr) / "64%" (en)
+      [T('kariyer.oran'), dil() === 'tr' ? '%' + s.rate : s.rate + '%'],
+      [T('kariyer.turnuva'), s.stats.turnuva],
+      [T('kariyer.sampiyon'), s.stats.turnuvaGalip],
+      [T('kariyer.seri'), s.stats.enIyiSeri]
     ];
     for (const [k, v] of cells) {
       const c = el('div', 'stat');
@@ -104,7 +117,7 @@
       row.appendChild(img);
     }
     if (!owned.length) {
-      row.appendChild(el('span', 'coll-empty', 'Henüz kupan yok — günün turnuvasını kazan'));
+      row.appendChild(el('span', 'coll-empty', T('kol.bos')));
     }
   }
 
@@ -116,9 +129,8 @@
     const sum = $('#cups-sum');
     if (sum) {
       const dup = col.toplam - col.farkli;
-      sum.textContent = col.farkli + ' / ' + col.total + ' kupa' +
-        (dup > 0 ? '  ·  ' + dup + ' fazladan' : '') +
-        '  ·  her gün ayrı bir kupa, her ay yeniden';
+      sum.textContent = T('kol.ozet', { farkli: col.farkli, toplam: col.total }) +
+        (dup > 0 ? '  ·  ' + T('kol.fazladan', { n: dup }) : '');
     }
 
     const grid = $('#cup-grid');
@@ -140,7 +152,7 @@
       // Ayni kupadan birden fazlasi: gorselde ustuste binmis durur,
       // altinda "x2 ... KUPASI" yazar.
       if (it.count > 1) {
-        b.appendChild(el('span', 'cup-dup', 'x' + it.count + ' ' + it.cup.name + ' KUPASI'));
+        b.appendChild(el('span', 'cup-dup', T('kol.adet', { n: it.count, ad: it.cup.name })));
       }
       if (onPick) b.addEventListener('click', () => onPick(it));
       grid.appendChild(b);
@@ -152,14 +164,11 @@
 
   /* ------------------------------------------------------------- turnuva */
 
-  const AYLAR = ['Ocak','Subat','Mart','Nisan','Mayis','Haziran',
-                 'Temmuz','Agustos','Eylul','Ekim','Kasim','Aralik'];
-
   function sureMetni(ms) {
     const sn = Math.max(0, Math.floor(ms / 1000));
     const s = Math.floor(sn / 3600), d = Math.floor((sn % 3600) / 60);
-    if (s >= 1) return s + ' saat ' + d + ' dk';
-    return d + ' dk';
+    if (s >= 1) return T('sure.saatDk', { s: s, d: d });
+    return T('sure.dk', { d: d });
   }
 
   /* Turnuva ekranindaki giris karti. */
@@ -167,25 +176,24 @@
     const img = $('#today-cup');
     if (img) img.src = Cups.sprite(s.bugunKupa, 96, { locked: s.bugunOynadi, glow: !s.bugunOynadi });
     $('#today-name').textContent = s.bugunKupa.name;
-    $('#today-day').textContent = 'Ayın ' + s.bugunKupa.day + '. günü  ·  ' +
-      s.bugunKupa.day + ' ' + AYLAR[new Date().getMonth()];
+    $('#today-day').textContent = T('tour.gunu', { n: s.bugunKupa.day }) + '  ·  ' +
+      s.bugunKupa.day + ' ' + ayAdi(new Date().getMonth());
 
     const st = $('#today-state');
     const own = Profile.cupCount(s.bugunKupa.id);
     if (s.bugunOynadi) {
       st.className = 'today-state off';
-      st.textContent = 'Bugünlük hakkın bitti — yeni turnuva ' +
-        sureMetni(Profile.msToTomorrow()) + ' sonra';
+      st.textContent = T('tour.hakBitti', { sure: sureMetni(Profile.msToTomorrow()) });
     } else {
       st.className = 'today-state on';
       st.textContent = own > 0
-        ? 'Bu kupadan ' + own + ' tane var — kazanırsan x' + (own + 1) + ' olur'
-        : 'Koleksiyonunda yok — kazanmak için tek şansın bugün';
+        ? T('tour.varKoleksiyon', { n: own, sonra: own + 1 })
+        : T('tour.yokKoleksiyon');
     }
     const join = $('#tourney-join');
     if (join) {
       join.disabled = s.bugunOynadi;
-      join.textContent = s.bugunOynadi ? 'YARIN TEKRAR GEL' : 'TURNUVAYA KATIL';
+      join.textContent = T(s.bugunOynadi ? 'tour.yarin' : 'tour.katil');
     }
   }
 
@@ -288,7 +296,7 @@
       t.appendChild(el('span', 'bs-step', String(si + 1)));
       const ad = el('span', 'bs-name', st.name);
       t.appendChild(ad);
-      t.appendChild(el('span', 'bs-wins', 'ilk ' + st.wins + ' galibiyet'));
+      t.appendChild(el('span', 'bs-wins', T('tour.ilkGalibiyet', { n: st.wins })));
       sec.appendChild(t);
 
       // FINALIN USTU: ne icin oynaniyor
@@ -304,14 +312,14 @@
         const bar = el('div', 'bmatch-head');
         if (m.done && m.winner >= 0) {
           bar.classList.add('won');
-          bar.appendChild(el('span', null, v.entrants[m.winner].name + ' KAZANDI'));
+          bar.appendChild(el('span', null, T('tour.kazandi', { ad: v.entrants[m.winner].name })));
           bar.appendChild(el('span', 'bmatch-score', m.score[0] + ' - ' + m.score[1]));
         } else if (m.live) {
           bar.classList.add('onair');
-          bar.appendChild(el('span', null, 'CANLI'));
+          bar.appendChild(el('span', null, T('tour.canli')));
           bar.appendChild(el('span', 'bmatch-score', m.score[0] + ' - ' + m.score[1]));
         } else {
-          bar.appendChild(el('span', null, ea && eb ? 'BASLAMADI' : 'RAKIP BEKLENIYOR'));
+          bar.appendChild(el('span', null, T(ea && eb ? 'tour.baslamadi' : 'tour.rakipBekleniyor')));
         }
         card.appendChild(bar);
 
@@ -327,7 +335,7 @@
           const w = el('button', 'bs-watch');
           w.type = 'button';
           w.appendChild(el('i', 'bs-watch-ico', '▶'));
-          w.appendChild(document.createTextNode('CANLI IZLE'));
+          w.appendChild(document.createTextNode(T('tour.izle')));
           w.addEventListener('click', () => o.onWatch(si, mi));
           card.appendChild(w);
         }
@@ -376,7 +384,7 @@
       c.appendChild(img);
       const txt = el('span', 'champ-text');
       txt.appendChild(el('b', null, v.entrants[v.champion].name));
-      txt.appendChild(el('em', null, v.cupName + ' sampiyonu'));
+      txt.appendChild(el('em', null, T('tour.sampiyonu', { ad: v.cupName })));
       c.appendChild(txt);
       box.appendChild(c);
     }
@@ -397,10 +405,10 @@
 
     const col = el('span', 'bprize-text');
     const pts = el('b', 'bprize-pts');
-    pts.appendChild(document.createTextNode('+' + Profile.championXp().toLocaleString('tr-TR')));
+    pts.appendChild(document.createTextNode('+' + sayi(Profile.championXp())));
     pts.appendChild(el('i', null, '◆'));
     col.appendChild(pts);
-    col.appendChild(el('em', null, cup.name + '  ·  2 seviye'));
+    col.appendChild(el('em', null, T('odul.seviyeleri', { ad: cup.name })));
     box.appendChild(col);
 
     return box;
@@ -511,8 +519,8 @@
     }
     $('#cupwin-name').textContent = cup.name;
     $('#cupwin-sub').textContent = count > 1
-      ? 'Bu kupadan artık ' + count + ' tane var. Koleksiyonda "x' + count + '" olarak görünür.'
-      : 'Ayın ' + cup.day + '. gününün kupası koleksiyonuna eklendi.';
+      ? T('odul.kupaTekrar', { n: count })
+      : T('odul.kupaAlindi', { gun: cup.day });
     const pay = $('#cupwin-share');
     if (pay) {
       const olur = !!onPaylas && root.Native && root.Native.paylasilabilir();
@@ -525,13 +533,13 @@
   function levelUp(info) {
     const img = $('#levelup-medal');
     if (img) img.src = Cups.medalSprite(info.tier.id, 96);
-    $('#levelup-kicker').textContent = info.tierUp ? 'DERECE ATLADIN' : 'SEVIYE ATLADIN';
+    $('#levelup-kicker').textContent = T(info.tierUp ? 'odul.dereceAtladin' : 'odul.seviyeAtladin');
     $('#levelup-title').textContent = info.tierUp
       ? info.tier.name
-      : 'SEVIYE ' + info.level;
+      : T('ortak.seviye') + ' ' + info.level;
     $('#levelup-sub').textContent = info.tierUp
-      ? 'Artik ' + info.tier.name + ' derecesindesin — seviye ' + info.level + '.'
-      : 'Siradaki derece ' + Profile.toNextTier(info.level) + ' seviye sonra.';
+      ? T('odul.dereceOldun', { derece: info.tier.name, seviye: info.level })
+      : T('odul.sonrakiDerece', { n: Profile.toNextTier(info.level) });
     $('#levelup').hidden = false;
   }
 
@@ -550,9 +558,9 @@
     const girisKutu = $('#acc-login');
 
     if (!info.hazir) {
-      if (durum) durum.textContent = 'SUNUCUYA BAGLANILIYOR';
+      if (durum) durum.textContent = T('hesap.yukleniyor');
       if (rozet) { rozet.textContent = '…'; rozet.className = 'acc-badge'; }
-      if (aciklama) aciklama.textContent = 'Hesabin yuklenince burada gorunecek.';
+      if (aciklama) aciklama.textContent = T('hesap.yukleniyorNot');
       if (konukKutu) konukKutu.hidden = true;
       if (korumaliKutu) korumaliKutu.hidden = true;
       if (girisKutu) girisKutu.hidden = true;
@@ -560,19 +568,13 @@
     }
 
     if (info.korumali) {
-      if (durum) durum.textContent = info.user ? info.user.toUpperCase() : 'KORUMALI HESAP';
-      if (rozet) { rozet.textContent = 'KORUMALI'; rozet.className = 'acc-badge ok'; }
-      if (aciklama) {
-        aciklama.textContent = 'Ilerlemen bu kullanici adina bagli. Baska bir cihazda ' +
-          'kullanici adin ve sifrenle girersen kariyerin ve koleksiyonun seninle gelir.';
-      }
+      if (durum) durum.textContent = info.user ? info.user.toUpperCase() : T('hesap.korumaliHesap');
+      if (rozet) { rozet.textContent = T('hesap.korumali'); rozet.className = 'acc-badge ok'; }
+      if (aciklama) aciklama.textContent = T('hesap.korumaliNot');
     } else {
-      if (durum) durum.textContent = 'KONUK HESAP';
-      if (rozet) { rozet.textContent = 'KORUMASIZ'; rozet.className = 'acc-badge warn'; }
-      if (aciklama) {
-        aciklama.textContent = 'Ilerlemen sunucuda duruyor ama yalnizca bu cihaza bagli. ' +
-          'Bir kullanici adi ve sifre belirlersen telefonunu degistirsen de kaybolmaz.';
-      }
+      if (durum) durum.textContent = T('hesap.konuk');
+      if (rozet) { rozet.textContent = T('hesap.korumasiz'); rozet.className = 'acc-badge warn'; }
+      if (aciklama) aciklama.textContent = T('hesap.konukNot');
     }
     if (konukKutu) konukKutu.hidden = info.korumali;
     if (korumaliKutu) korumaliKutu.hidden = !info.korumali;
@@ -582,10 +584,10 @@
     if (ozet && s) {
       ozet.textContent = '';
       const satir = [
-        ['SEVIYE', s.level],
-        ['DERECE', s.tier.name],
-        ['KUPA', s.cups.farkli + ' / ' + s.cups.total],
-        ['SIRALAMA', info.rank ? '#' + info.rank : '—']
+        [T('ortak.seviye'), s.level],
+        [T('hesap.derece'), s.tier.name],
+        [T('hesap.kupa'), s.cups.farkli + ' / ' + s.cups.total],
+        [T('hesap.siralamaYok'), info.rank ? '#' + info.rank : '—']
       ];
       for (const [ad, deger] of satir) {
         const k = el('div', 'acc-cell');
@@ -614,7 +616,7 @@
     liste.textContent = '';
 
     if (!m || !m.list || !m.list.length) {
-      liste.appendChild(el('p', 'hint', 'Henuz kimse puan toplamamis. Ilk sen ol.'));
+      liste.appendChild(el('p', 'hint', T('sira.bos')));
       return;
     }
 
@@ -626,13 +628,13 @@
       const orta = el('div', 'board-who');
       orta.appendChild(el('b', null, r.name));
       const alt = el('span', 'board-sub');
-      alt.textContent = r.tier + ' — SEVIYE ' + r.level;
+      alt.textContent = r.tier + ' — ' + T('ortak.seviye') + ' ' + r.level;
       orta.appendChild(alt);
       satir.appendChild(orta);
 
       const sag = el('div', 'board-stat');
-      sag.appendChild(el('b', null, r.cups + ' kupa'));
-      sag.appendChild(el('span', null, r.turnuva ? r.turnuva + ' turnuva' : '—'));
+      sag.appendChild(el('b', null, T('sira.kupaSayi', { n: r.cups })));
+      sag.appendChild(el('span', null, r.turnuva ? T('sira.turnuvaSayi', { n: r.turnuva }) : '—'));
       satir.appendChild(sag);
 
       liste.appendChild(satir);
@@ -641,8 +643,8 @@
     const benim = $('#board-me');
     if (benim) {
       benim.textContent = m.me
-        ? 'Siralaman: #' + m.me
-        : 'Henuz siralamada degilsin — bir mac kazanmak yeter.';
+        ? T('sira.benim', { n: m.me })
+        : T('sira.yok');
     }
   }
 

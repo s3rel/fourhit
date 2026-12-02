@@ -35,13 +35,69 @@
 
   /* Saat dilimi -> dil. Yalnizca ULKE ipucu olarak kullanilir; cihaz dili
    * varsa o kazanir. Listede olmayan her yer Ingilizceye duser. */
-  const BOLGE = {
-    'Europe/Istanbul': 'tr',
-    'Europe/Berlin': 'de', 'Europe/Vienna': 'de', 'Europe/Zurich': 'de',
-    'Europe/Madrid': 'es', 'America/Mexico_City': 'es', 'America/Bogota': 'es',
-    'America/Argentina/Buenos_Aires': 'es', 'America/Lima': 'es',
-    'America/Santiago': 'es', 'Europe/+Madrid': 'es'
+  /* ULKE -> DIL.
+   *
+   * Yalnizca oyunun konustugu dort dilin ulkeleri yazilir; listede olmayan
+   * her ulke cihazin diline, o da tutmazsa Ingilizceye duser. */
+  const ULKE = {
+    TR: 'tr', CY: 'tr',
+    DE: 'de', AT: 'de', CH: 'de', LI: 'de', LU: 'de',
+    ES: 'es', MX: 'es', AR: 'es', CO: 'es', CL: 'es', PE: 'es', VE: 'es',
+    EC: 'es', GT: 'es', CU: 'es', BO: 'es', DO: 'es', HN: 'es', PY: 'es',
+    SV: 'es', NI: 'es', CR: 'es', PA: 'es', UY: 'es', PR: 'es', GQ: 'es'
   };
+
+  /* SAAT DILIMI -> ULKE.
+   *
+   * Cihazin dili ulkeyi her zaman soylemez (Turkiye'de Ingilizce telefon
+   * siradan bir sey), ama saat dilimi soyler. Tam bir dunya tablosu
+   * tasimak yerine yalnizca YUKARIDAKI ulkelerin dilimleri tutulur -
+   * geri kalan her yer zaten Ingilizceye dusecek. */
+  const DILIM = {
+    'Europe/Istanbul': 'TR', 'Asia/Istanbul': 'TR', 'Asia/Nicosia': 'CY',
+    'Europe/Berlin': 'DE', 'Europe/Busingen': 'DE', 'Europe/Vienna': 'AT',
+    'Europe/Zurich': 'CH', 'Europe/Vaduz': 'LI', 'Europe/Luxembourg': 'LU',
+    'Europe/Madrid': 'ES', 'Africa/Ceuta': 'ES', 'Atlantic/Canary': 'ES',
+    'America/Mexico_City': 'MX', 'America/Monterrey': 'MX', 'America/Tijuana': 'MX',
+    'America/Cancun': 'MX', 'America/Merida': 'MX', 'America/Chihuahua': 'MX',
+    'America/Bogota': 'CO', 'America/Lima': 'PE', 'America/Santiago': 'CL',
+    'America/Argentina/Buenos_Aires': 'AR', 'America/Argentina/Cordoba': 'AR',
+    'America/Argentina/Mendoza': 'AR', 'America/Caracas': 'VE',
+    'America/Guayaquil': 'EC', 'America/Guatemala': 'GT', 'America/Havana': 'CU',
+    'America/La_Paz': 'BO', 'America/Santo_Domingo': 'DO',
+    'America/Tegucigalpa': 'HN', 'America/Asuncion': 'PY',
+    'America/El_Salvador': 'SV', 'America/Managua': 'NI',
+    'America/Costa_Rica': 'CR', 'America/Panama': 'PA',
+    'America/Montevideo': 'UY', 'America/Puerto_Rico': 'PR',
+    'Africa/Malabo': 'GQ'
+  };
+
+  /* Cihazin bulundugu ulke.
+   *
+   * ONCE SAAT DILIMI bakilir, sonra dilin bolge eki. Sirasi onemli:
+   * telefonun saat dilimini sebeke kendiliginden kurar ve gercekten
+   * NEREDE olundugunu soyler. Dilin bolge eki ise cogu zaman fabrika
+   * ayaridir - Turkiye'deki bir telefonda "en-US" gormek siradan bir sey
+   * ve ona bakarsak oyun Ingilizce acilirdi.
+   *
+   * Dilim tablosunda olmayan yerlerde bolge eki yine de ise yarar:
+   * saat dilimi bilinmeyen bir masaustu tarayicisinda "es-MX" ispanyolca
+   * demektir. */
+  function ulkeBul() {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (DILIM[tz]) return DILIM[tz];
+    } catch (e) { /* Intl kisitli olabilir */ }
+
+    const adaylar = (root.navigator && (navigator.languages || [navigator.language])) || [];
+    for (const a of adaylar) {
+      /* Bolge eki: "tr-TR", "en_US", "zh-Hant-TW". Iki harften SONRA da
+       * sinir aranir, yoksa "zh-Hant-TW" icinde "Ha" bolge sanilirdi. */
+      const m = /[-_]([A-Za-z]{2})(?:[-_]|$)/.exec(String(a || ''));
+      if (m) return m[1].toUpperCase();
+    }
+    return null;
+  }
 
   const M = {
     /* ================= ORTAK ================= */
@@ -89,6 +145,160 @@
                          de: 'Drei Arenen, drei Bretter. Wer zwei gewinnt, gewinnt das Match.',
                          es: 'Tres arenas, tres tableros. Quien gane dos gana el partido.' },
 
+    /* ---- tabla ve kalip ayarlari ---- */
+    'ayar.ad':         { en: 'Your name', tr: 'Adınız', de: 'Ihr Name', es: 'Tu nombre' },
+    'ayar.tas':        { en: 'How many in a row?', tr: 'Kaç taş yan yana gelsin?',
+                         de: 'Wie viele in einer Reihe?', es: '¿Cuántas fichas en línea?' },
+    'ayar.kalip':      { en: 'BLOCK, L and T', tr: 'BLOK, L ve T',
+                         de: 'BLOCK, L und T',  es: 'BLOQUE, L y T' },
+    'ayar.sonrakiKalip': { en: 'NEXT SHAPE', tr: 'SONRAKİ KALIP',
+                         de: 'NÄCHSTE FORM',   es: 'SIGUIENTE FORMA' },
+    'oyun.turBitti':   { en: 'GAME OVER', tr: 'TUR BİTTİ', de: 'SPIEL VORBEI', es: 'JUEGO TERMINADO' },
+
+    'menu.oynadin':    { en: 'Played today — new cup tomorrow', tr: 'Bugün oynadınız — yarın yeni kupa',
+                         de: 'Heute gespielt — morgen neuer Pokal', es: 'Ya jugaste hoy — mañana, nueva copa' },
+    'menu.bekliyor':   { en: '{ad} is waiting for you', tr: '{ad} sizi bekliyor',
+                         de: '{ad} wartet auf dich',    es: '{ad} te espera' },
+    'kol.adet':        { en: 'x{n} {ad}', tr: 'x{n} {ad} KUPASI', de: 'x{n} {ad}', es: 'x{n} {ad}' },
+    'tour.sampiyonu':  { en: '{ad} champion', tr: '{ad} şampiyonu',
+                         de: '{ad}-Sieger',   es: 'campeón de {ad}' },
+    'odul.seviyeleri': { en: '{ad}  ·  2 levels', tr: '{ad}  ·  2 seviye',
+                         de: '{ad}  ·  2 Stufen', es: '{ad}  ·  2 niveles' },
+    'hesap.derece':    { en: 'RANK', tr: 'DERECE', de: 'RANG', es: 'RANGO' },
+    'hesap.kupa':      { en: 'CUPS', tr: 'KUPA', de: 'POKALE', es: 'COPAS' },
+
+    /* ---- main.js'in urettigi bildirimler ---- */
+    'oyun.sutunDolu':  { en: 'That column is full', tr: 'Bu sütun dolu',
+                         de: 'Diese Spalte ist voll', es: 'Esa columna está llena' },
+    'oyun.tepkiGeldi': { en: 'Reaction from your opponent', tr: 'Rakipten tepki',
+                         de: 'Reaktion des Gegners',   es: 'Reacción del rival' },
+    'rovans.basliyor': { en: 'Rematch starting…', tr: 'Rövanş başlıyor…',
+                         de: 'Revanche beginnt…',  es: 'Empieza la revancha…' },
+    'rovans.bekliyor': { en: 'Waiting for your opponent to accept', tr: 'Rakibin kabul etmesi bekleniyor',
+                         de: 'Warte auf die Zusage des Gegners', es: 'Esperando que el rival acepte' },
+    'rovans.red':      { en: 'The rematch was declined', tr: 'Rövanş kabul edilmedi',
+                         de: 'Die Revanche wurde abgelehnt',  es: 'Rechazaron la revancha' },
+    'rovans.dustu':    { en: 'The rematch request expired', tr: 'Rövanş isteği düştü',
+                         de: 'Die Revanche-Anfrage ist abgelaufen', es: 'La petición de revancha caducó' },
+    'online.rakipKoptu': { en: "Opponent lost connection — {n} s to come back",
+                         tr: 'Rakibin bağlantısı koptu — dönmesi için {n} sn',
+                         de: 'Gegner hat die Verbindung verloren — {n} s zum Zurückkommen',
+                         es: 'El rival perdió la conexión — {n} s para volver' },
+    'online.rakipDondu': { en: 'Opponent is back', tr: 'Rakip geri geldi',
+                         de: 'Gegner ist zurück',  es: 'El rival ha vuelto' },
+    'online.rakipAyrildi': { en: 'Opponent left the game', tr: 'Rakip oyundan ayrıldı',
+                         de: 'Gegner hat das Spiel verlassen', es: 'El rival abandonó la partida' },
+    'online.donuldu':  { en: 'Back in the game', tr: 'Oyuna geri dönüldü',
+                         de: 'Zurück im Spiel',    es: 'De vuelta en la partida' },
+    'online.kodGir':   { en: 'Enter the room code', tr: 'Oda kodunu girin',
+                         de: 'Raumcode eingeben',  es: 'Introduce el código de sala' },
+    'online.kodKopyalandi': { en: 'Code copied', tr: 'Kod kopyalandı',
+                         de: 'Code kopiert',       es: 'Código copiado' },
+    'online.limit':    { en: 'Too many rooms open — try again shortly',
+                         tr: 'Çok fazla oda açık — birazdan tekrar deneyin',
+                         de: 'Zu viele offene Räume — gleich nochmal versuchen',
+                         es: 'Demasiadas salas abiertas — inténtalo en un momento' },
+    'tour.macAciliyor': { en: 'Opening the match…', tr: 'Maç açılıyor…',
+                         de: 'Match wird geöffnet…', es: 'Abriendo la partida…' },
+    'tour.canliIzliyorsun': { en: 'Watching live — {kim}', tr: 'Canlı izliyorsunuz — {kim}',
+                         de: 'Live-Zuschauen — {kim}', es: 'Viendo en vivo — {kim}' },
+    'tour.tabloyaDonuldu': { en: 'Back to the bracket', tr: 'Tabloya dönüldü',
+                         de: 'Zurück zum Turnierbaum', es: 'De vuelta al cuadro' },
+    'tour.turnuvaBasladi': { en: '{ad} tournament — 8 players, single elimination',
+                         tr: '{ad} turnuvası — 8 kişi, tek eleme',
+                         de: '{ad}-Turnier — 8 Spieler, K.-o.-System',
+                         es: 'Torneo {ad} — 8 jugadores, eliminación directa' },
+    'tour.elendinKisa': { en: 'Knocked out — {asama}. You stay in the bracket: you can watch the rest live.',
+                         tr: 'Turnuvadan elendiniz — {asama}. Tabloda kaldınız: kalan maçları canlı izleyebilirsiniz.',
+                         de: 'Ausgeschieden — {asama}. Du bleibst im Turnierbaum und kannst live zusehen.',
+                         es: 'Eliminado — {asama}. Sigues en el cuadro: puedes ver el resto en vivo.' },
+    'tour.kapandi':    { en: 'The tournament bracket is closed.', tr: 'Turnuva tablosu kapandı.',
+                         de: 'Der Turnierbaum ist geschlossen.', es: 'El cuadro del torneo está cerrado.' },
+    'tour.macBitti':   { en: 'That match is over — pick another live one in the bracket.',
+                         tr: 'O maç bitti — tabloda başka bir canlı maç seçin.',
+                         de: 'Dieses Match ist vorbei — wähle ein anderes Live-Match.',
+                         es: 'Esa partida terminó — elige otra en vivo en el cuadro.' },
+    'oyun.gold':       { en: 'GOLD ROUND', tr: 'GOLD TUR', de: 'GOLD-RUNDE', es: 'RONDA DORADA' },
+    'oyun.goldNot':    { en: 'DECIDES THE WINNER', tr: 'KAZANANI BELİRLER',
+                         de: 'ENTSCHEIDET DEN SIEGER', es: 'DECIDE AL GANADOR' },
+    'oyun.oyuncu':     { en: 'PLAYER {n}', tr: 'OYUNCU {n}', de: 'SPIELER {n}', es: 'JUGADOR {n}' },
+    'ayar.tekKisi':    { en: 'Single player', tr: 'Tek kişi', de: 'Einzelspieler', es: 'Un jugador' },
+    'ayar.ikiKisi':    { en: 'Two players',   tr: 'İki kişi', de: 'Zwei Spieler', es: 'Dos jugadores' },
+
+    'rovans.mesgul':   { en: '{ad} is in a game. Your request will arrive when it ends.',
+                         tr: '{ad} şu an oyunda. Oyunu bitince isteğiniz iletilecek.',
+                         de: '{ad} spielt gerade. Deine Anfrage kommt danach an.',
+                         es: '{ad} está jugando. Tu petición llegará al terminar.' },
+    'rovans.rakip':    { en: 'Opponent', tr: 'Rakip', de: 'Gegner', es: 'Rival' },
+    'oyun.rakipSureDoldu': { en: "Opponent's time ran out — automatic move",
+                         tr: 'Rakibin süresi doldu — otomatik hamle',
+                         de: 'Zeit des Gegners abgelaufen — automatischer Zug',
+                         es: 'Al rival se le acabó el tiempo — jugada automática' },
+    'oyun.cpuDusunuyorKisa': { en: 'CPU is thinking…', tr: 'CPU düşünüyor…',
+                         de: 'CPU denkt nach…',  es: 'La CPU está pensando…' },
+    'son.siradakiHazir': { en: 'Preparing the next game…', tr: 'Sıradaki oyun hazırlanıyor…',
+                         de: 'Nächstes Spiel wird vorbereitet…', es: 'Preparando el siguiente juego…' },
+    'son.beraberlikSira': { en: 'Nobody could make {n} in a row. The score stays, another game begins…',
+                         tr: 'Kimse {n} taşı yan yana dizemedi. Skor değişmiyor, bir oyun daha başlıyor…',
+                         de: 'Niemand konnte {n} in eine Reihe bringen. Der Stand bleibt, ein weiteres Spiel beginnt…',
+                         es: 'Nadie pudo alinear {n}. El marcador no cambia, empieza otra partida…' },
+    'son.maciAldi':    { en: '{ad} took the match', tr: 'Maçı {ad} aldı',
+                         de: '{ad} hat das Match', es: '{ad} ganó el partido' },
+    'kilit.uzun':      { en: 'Locked — longest line: {a1} {m1} / {a2} {m2}',
+                         tr: 'Kilitlendi — en uzun dizi: {a1} {m1} / {a2} {m2}',
+                         de: 'Blockiert — längste Reihe: {a1} {m1} / {a2} {m2}',
+                         es: 'Bloqueado — línea más larga: {a1} {m1} / {a2} {m2}' },
+    'kilit.esit':      { en: 'Locked — both reached {m}; number of {m}-lines: {a1} {c1} / {a2} {c2}',
+                         tr: 'Kilitlendi — ikisinde de en uzun dizi {m}; {m}’lu sayısı: {a1} {c1} / {a2} {c2}',
+                         de: 'Blockiert — beide erreichten {m}; Anzahl {m}-Reihen: {a1} {c1} / {a2} {c2}',
+                         es: 'Bloqueado — ambos llegaron a {m}; líneas de {m}: {a1} {c1} / {a2} {c2}' },
+    'tour.rakipBelirleyen': { en: 'The match that decides your opponent',
+                         tr: 'Rakibinizi belirleyecek maç',
+                         de: 'Das Match, das deinen Gegner bestimmt',
+                         es: 'La partida que decide tu rival' },
+
+    'tour.kazandinSen':{ en: 'You won the tournament — the cup is in your collection.',
+                         tr: 'Turnuvayı kazandınız — kupa koleksiyonunuzda.',
+                         de: 'Du hast das Turnier gewonnen — der Pokal ist in deiner Sammlung.',
+                         es: 'Ganaste el torneo — la copa está en tu colección.' },
+    'tour.elendinIzle':{ en: 'Knocked out, but the bracket is yours to watch: {n} match(es) running live.',
+                         tr: 'Elendiniz ama tablo sizin: devam eden {n} maçı canlı izleyebilirsiniz.',
+                         de: 'Ausgeschieden, aber der Turnierbaum bleibt: {n} laufende(s) Match(es) live.',
+                         es: 'Eliminado, pero el cuadro es tuyo: {n} partida(s) en vivo.' },
+    'tour.elendinBekle': { en: 'Knocked out. The next matches are opening — you can watch them all live.',
+                         tr: 'Elendiniz. Sıradaki maçlar açılıyor — hepsini canlı izleyebilirsiniz.',
+                         de: 'Ausgeschieden. Die nächsten Matches starten — du kannst live zusehen.',
+                         es: 'Eliminado. Se abren las siguientes partidas — puedes verlas en vivo.' },
+    'tour.siradakiTur':{ en: 'Preparing the next round…', tr: 'Sıradaki tur hazırlanıyor…',
+                         de: 'Nächste Runde wird vorbereitet…', es: 'Preparando la siguiente ronda…' },
+    /* stageInfo.id ile ayni anahtarlar: stageName('ceyrek'|'yari'|'final') */
+    'tour.ceyrek':     { en: 'QUARTER-FINAL', tr: 'ÇEYREK FİNAL', de: 'VIERTELFINALE', es: 'CUARTOS DE FINAL' },
+    'tour.yari':       { en: 'SEMI-FINAL',    tr: 'YARI FİNAL',   de: 'HALBFINALE',    es: 'SEMIFINAL' },
+
+    'gecmis.galibiyet':{ en: 'Win',  tr: 'Galibiyet', de: 'Sieg',          es: 'Victoria' },
+    'gecmis.maglubiyet': { en: 'Loss', tr: 'Mağlubiyet', de: 'Niederlage',   es: 'Derrota' },
+    'gecmis.berabere': { en: 'Draw',  tr: 'Berabere',  de: 'Unentschieden', es: 'Empate' },
+    'gecmis.kazandi':  { en: 'Player {n} won', tr: 'Oyuncu {n} kazandı',
+                         de: 'Spieler {n} gewinnt', es: 'Ganó el jugador {n}' },
+    'gecmis.hukmen':   { en: 'forfeit', tr: 'hükmen', de: 'kampflos', es: 'por abandono' },
+    'menu.ozet':       { en: 'Online and two-player: first to {n} wins; single player runs as a streak. ' +
+                             '{dizi} in a row, boards {tablalar}. If it locks up, {kilit}',
+                         tr: 'Online ve iki kişilikte ilk {n} galibiyet kazanır, tek kişilikte seri sürer. ' +
+                             '{dizi} dizilim, tablalar {tablalar}. Kilitlenirse {kilit}',
+                         de: 'Online und zu zweit: erster mit {n} Siegen; Einzelspieler läuft als Serie. ' +
+                             '{dizi} in einer Reihe, Bretter {tablalar}. Bei Blockade {kilit}',
+                         es: 'En línea y a dos: el primero en ganar {n}; un jugador corre como racha. ' +
+                             '{dizi} en línea, tableros {tablalar}. Si se bloquea, {kilit}' },
+    'menu.kilitUzun':  { en: 'the longest line wins.', tr: 'en uzun dizi kazanır.',
+                         de: 'gewinnt die längste Reihe.', es: 'gana la línea más larga.' },
+    'menu.kilitBerabere': { en: 'it is a draw and one more game is played.',
+                         tr: 'beraberlik yazılır, bir oyun daha oynanır.',
+                         de: 'gibt es ein Remis und ein weiteres Spiel.',
+                         es: 'es empate y se juega otra partida.' },
+    'ayar.seninRengin':{ en: ' — your colour', tr: ' — sizin renginiz',
+                         de: ' — deine Farbe',  es: ' — tu color' },
+    'ortak.tur':       { en: 'ROUND', tr: 'TUR', de: 'RUNDE', es: 'RONDA' },
+
     /* ================= TURNUVA ================= */
     'tour.baslik':     { en: "TODAY'S TOURNAMENT", tr: 'GÜNÜN TURNUVASI',
                          de: 'TURNIER DES TAGES',  es: 'TORNEO DEL DÍA' },
@@ -120,8 +330,6 @@
                          de: 'Turnierbaum wird erstellt…', es: 'Creando el cuadro…' },
     'tour.eslesmeler': { en: 'Making the pairings.', tr: 'Eşleşmeler yapılıyor.',
                          de: 'Paarungen werden gebildet.', es: 'Formando los emparejamientos.' },
-    'tour.ceyrek':     { en: 'QUARTER-FINAL', tr: 'ÇEYREK FİNAL', de: 'VIERTELFINALE', es: 'CUARTOS DE FINAL' },
-    'tour.yari':       { en: 'SEMI-FINAL',    tr: 'YARI FİNAL',   de: 'HALBFINALE',    es: 'SEMIFINAL' },
     'tour.final':      { en: 'FINAL',         tr: 'FİNAL',        de: 'FINALE',        es: 'FINAL' },
     'tour.ceyrekKisa': { en: 'QF',   tr: 'ÇEYREK', de: 'VF',    es: 'CF' },
     'tour.yariKisa':   { en: 'SF',   tr: 'YARI',   de: 'HF',    es: 'SF' },
@@ -583,24 +791,27 @@
 
   /* Cihazin dilinden ve bolgesinden en uygun dili secer. */
   function algila() {
+    // 1. Oyuncu bir kez sectiyse baska hicbir seye bakilmaz.
     try {
       const kayitli = destekli(localStorage.getItem(ANAHTAR));
       if (kayitli) return kayitli;
     } catch (e) { /* depolama kapali olabilir */ }
 
+    /* 2. ULKE. Oyun magazadan hangi ulkede indirildiyse o ulkenin diliyle
+     * acilir - istenen davranis bu. Cihaz dilini once bakmak bu kurali
+     * bozuyordu: Turkiye'de Ingilizce telefon siradan bir sey ve oyun
+     * Ingilizce aciliyordu. */
+    const ulke = ulkeBul();
+    if (ulke && ULKE[ulke]) return ULKE[ulke];
+
+    // 3. Ulke bilinmiyorsa ya da bizim dillerimizden biri degilse cihaz dili.
     const adaylar = (root.navigator && (navigator.languages || [navigator.language])) || [];
     for (const a of adaylar) {
       const k = destekli(String(a || '').slice(0, 2).toLowerCase());
       if (k) return k;
     }
 
-    /* Cihaz dili Ingilizce birakilmis olabilir ama kullanici Turkiye'de
-     * olabilir; saat dilimi ulkeyi ele veriyor. */
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (BOLGE[tz]) return BOLGE[tz];
-    } catch (e) {}
-
+    // 4. Hicbiri tutmadi: oyunun ana dili.
     return VARSAYILAN;
   }
 
@@ -619,7 +830,10 @@
 
   /* Sayfadaki isaretli ogeleri doldurur. */
   function uygula(kok) {
-    const alan = kok || document;
+    /* Belge yoksa (test kosusu, isci parcacigi) yapilacak bir sey yok:
+     * sozluk yine kurulur, yalnizca DOM'a dokunulmaz. */
+    const alan = kok || (typeof document !== 'undefined' ? document : null);
+    if (!alan) return;
     alan.querySelectorAll('[data-i18n]').forEach(el => {
       el.textContent = T(el.getAttribute('data-i18n'));
     });
@@ -633,7 +847,9 @@
     });
     /* BUYUK HARF TUZAGI: CSS text-transform: uppercase kullaniyor ve
      * Turkcede 'i' -> 'İ' olmali. Tarayici bunu ancak dogru lang ile yapar. */
-    if (document.documentElement) document.documentElement.lang = dil;
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.lang = dil;
+    }
   }
 
   function sec(kod, kaydet) {
