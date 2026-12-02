@@ -1,0 +1,59 @@
+# FourHit - systemd birimi
+#
+#   cp deploy/fourhit.service /etc/systemd/system/fourhit.service
+#   systemctl daemon-reload && systemctl enable --now fourhit
+#
+# NEDEN pm2 DEGIL: FourHit, canli bir POS sunucusuyla (28 isletmenin kasasi)
+# AYNI makinede duruyor. Ayri dizin ve ayri port dosyalari ayirir ama
+# donanimi ayirmaz; bellek tukenirse cekirdek en buyuk sureci oldurur ve o
+# genellikle POS olur. systemd dilimi bu sinirlari ISLETIM SISTEMI
+# seviyesinde zorlar, pm2 zorlayamaz.
+
+[Unit]
+Description=FourHit - oyun sunucusu (yan urun)
+Documentation=https://github.com/s3rel/fourhit
+After=network.target
+
+[Service]
+# ZORUNLU: sinir asilirsa YALNIZ bu uygulama durur, POS etkilenmez.
+# Dilim tanimi sunucuda /etc/systemd/system/yan-urunler.slice icinde:
+#   MemoryMax=1G  MemoryHigh=768M  CPUQuota=100%  IOWeight=50  TasksMax=256
+Slice=yan-urunler.slice
+
+Type=simple
+User=fourhit
+Group=fourhit
+
+# DIKKAT: server.js ALT DIZINDE. WorkingDirectory /var/www/fourhit olsaydi
+# "Cannot find module server.js" verip surekli yeniden baslardi.
+WorkingDirectory=/var/www/fourhit/server
+ExecStart=/usr/bin/node server.js
+
+Environment=NODE_ENV=production
+Environment=PORT=8090
+# Hesap dosyasi kod dizininin DISINDA durur: her yayinlama kod dizinini
+# ezer, oyuncu hesaplarini ezmemeli.
+Environment=FOURHIT_DATA=/var/lib/fourhit
+
+Restart=on-failure
+RestartSec=5
+# Duzgun kapanis: SIGTERM gelince hesaplar diske yazilir (server.js kapat())
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Dilimin yanina ikinci kemer: FourHit tek basina dilimi doldurmasin
+MemoryMax=512M
+MemoryHigh=384M
+
+# Sertlestirme: uygulama yalnizca kendi veri dizinine yazabilir
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/fourhit
+
+[Install]
+WantedBy=multi-user.target

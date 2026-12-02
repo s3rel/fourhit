@@ -2,21 +2,25 @@
 #
 # FourHit - sunucuya yayinlama
 #
-#   ./deploy/deploy.sh root@91.98.122.95
+#   ./deploy/deploy.sh root@72.60.178.166
 #   ./deploy/deploy.sh root@sunucu.ornek.com /var/www/fourhit
+#
+# Ozel bir ssh anahtari gerekiyorsa:
+#   FOURHIT_SSH_KEY=~/.ssh/asmipos_vps ./deploy/deploy.sh root@72.60.178.166
 #
 # Ne yapar:
 #   1. oyuncu hesaplarini yedekler  (yayinlama bir seyi bozarsa geri donulur)
-#   2. client/ server/ deploy/ dizinlerini gonderir (node_modules haric)
+#   2. client/ server/ deploy/ test/ dizinlerini gonderir (node_modules haric)
 #   3. uretim bagimliliklarini kurar
-#   4. pm2 surecini yeniden baslatir (yoksa baslatir)
-#   5. saglik ucunu kontrol eder; BASARISIZSA yedegi hatirlatir
+#   4. systemd servisini yeniden baslatir
+#   5. saglik ucunu VE dilim uyelugunu dogrular
 #
 # ILK KEZ KURUYORSANIZ once sunucuda kurulum betigini calistirin:
 #   ssh kullanici@sunucu 'bash -s' < deploy/kurulum.sh
 #
-# BASKA PROJELERLE AYNI SUNUCUDA: bu betik yalnizca $DIR dizinine yazar ve
-# yalnizca 'fourhit' adli pm2 surecine dokunur. nginx'e hic dokunmaz.
+# BU SUNUCUDA BASKA PROJELER VAR (canli POS dahil). Betik yalnizca $DIR
+# dizinine yazar, yalnizca 'fourhit' servisine dokunur, nginx/Caddy
+# yapilandirmasina hic dokunmaz.
 #
 set -euo pipefail
 
@@ -24,15 +28,23 @@ HOST="${1:-}"
 DIR="${2:-/var/www/fourhit}"
 VERI="/var/lib/fourhit"
 PORT=8090
+SERVIS=fourhit
 
 if [ -z "$HOST" ]; then
   echo "kullanim: $0 kullanici@sunucu [hedef-dizin]" >&2
-  echo "ornek   : $0 root@91.98.122.95" >&2
+  echo "ornek   : $0 root@72.60.178.166" >&2
   exit 1
 fi
 
 KOK="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$KOK"
+
+# Anahtar verildiyse her ssh cagrisinda kullanilir. Degisken bos ise
+# normal ssh yapilandirmasi (ssh config, ajan) gecerlidir.
+SSH=(ssh)
+if [ -n "${FOURHIT_SSH_KEY:-}" ]; then
+  SSH=(ssh -i "${FOURHIT_SSH_KEY/#\~/$HOME}")
+fi
 
 echo "==> FourHit yayinlaniyor"
 echo "    kaynak : $KOK"
@@ -50,13 +62,13 @@ echo
 
 # --- 1. hesap yedegi -----------------------------------------------------
 echo "==> oyuncu hesaplari yedekleniyor"
-ssh "$HOST" "
+"${SSH[@]}" "$HOST" "
   set -e
   if [ -f '$VERI/accounts.json' ]; then
     mkdir -p '$VERI/yedek'
     cp '$VERI/accounts.json' '$VERI/yedek/accounts-\$(date +%Y%m%d-%H%M%S).json'
-    # son 20 yedek tutulur
     ls -1t '$VERI/yedek'/accounts-*.json 2>/dev/null | tail -n +21 | xargs -r rm -f
+    chown -R fourhit:fourhit '$VERI'
     echo \"    yedek alindi (\$(ls -1 '$VERI/yedek' | wc -l) yedek var)\"
   else
     echo '    henuz hesap dosyasi yok (ilk yayinlama)'
@@ -71,39 +83,50 @@ tar czf - \
   --exclude='.git' \
   --exclude='data' \
   --exclude='*.log' \
+  --exclude='.playwright-mcp' \
   client server deploy test README.md \
-| ssh "$HOST" "mkdir -p '$DIR' && tar xzf - -C '$DIR'"
+| "${SSH[@]}" "$HOST" "mkdir -p '$DIR' && tar xzf - -C '$DIR'"
 
 # --- 3. bagimliliklar -----------------------------------------------------
 echo "==> uretim bagimliliklari kuruluyor"
-ssh "$HOST" "cd '$DIR/server' && npm install --omit=dev --no-audit --no-fund"
+"${SSH[@]}" "$HOST" "cd '$DIR/server' && npm install --omit=dev --no-audit --no-fund >/dev/null && chmod -R a+rX '$DIR'"
 
-# --- 4. surec -------------------------------------------------------------
-# ecosystem.config.js icindeki cwd mutlak yoldur; farkli bir dizine
-# kurduysaniz orayi da guncelleyin.
-echo "==> sunucu yeniden baslatiliyor"
-ssh "$HOST" "
-  mkdir -p '$VERI' /var/log/fourhit
-  cd '$DIR'
-  pm2 reload deploy/ecosystem.config.js --update-env 2>/dev/null \
-    || pm2 start deploy/ecosystem.config.js
-  pm2 save
+# --- 4. servis ------------------------------------------------------------
+echo "==> servis yeniden baslatiliyor"
+"${SSH[@]}" "$HOST" "
+  set -e
+  # birim dosyasi degistiyse tazele
+  if ! cmp -s '$DIR/deploy/fourhit.service' /etc/systemd/system/fourhit.service; then
+    cp '$DIR/deploy/fourhit.service' /etc/systemd/system/fourhit.service
+    systemctl daemon-reload
+    echo '    birim dosyasi guncellendi'
+  fi
+  systemctl restart $SERVIS
 "
 
 # --- 5. kontrol -----------------------------------------------------------
 echo "==> saglik kontrolu"
 sleep 3
-if ssh "$HOST" "curl -fsS http://127.0.0.1:$PORT/health"; then
+if "${SSH[@]}" "$HOST" "curl -fsS --max-time 5 http://127.0.0.1:$PORT/health"; then
   echo
+  # Dilim uyelugu KRITIK: bu makinede canli POS var, sinirsiz calismak
+  # bellek tukendiginde POS'u dusurebilir.
+  DILIM="$("${SSH[@]}" "$HOST" "systemctl show $SERVIS -p Slice --value")"
+  echo "==> dilim: $DILIM"
+  if [ "$DILIM" != "yan-urunler.slice" ]; then
+    echo "!!! SERVIS DILIM DISINDA CALISIYOR - durduruluyor" >&2
+    "${SSH[@]}" "$HOST" "systemctl stop $SERVIS" || true
+    exit 1
+  fi
   echo
   echo "==> BITTI. Oyun ayakta."
   echo "    adres  :  http://${HOST#*@}:$PORT"
-  echo "    gunluk :  ssh $HOST 'pm2 logs fourhit --lines 50'"
-  echo "    durum  :  ssh $HOST 'pm2 status'"
+  echo "    gunluk :  ssh $HOST 'journalctl -u $SERVIS -n 50 --no-pager'"
+  echo "    durum  :  ssh $HOST 'systemctl status $SERVIS'"
 else
   echo
   echo "!!! SAGLIK KONTROLU BASARISIZ" >&2
-  echo "    gunluge bakin :  ssh $HOST 'pm2 logs fourhit --lines 80 --err'" >&2
+  echo "    gunluge bakin :  ssh $HOST 'journalctl -u $SERVIS -n 80 --no-pager'" >&2
   echo "    hesap yedegi  :  $VERI/yedek/ altinda duruyor" >&2
   exit 1
 fi

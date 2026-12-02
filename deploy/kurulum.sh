@@ -7,9 +7,12 @@
 #
 # SUNUCUDA BASKA PROJELER VARSA GUVENLIDIR. Bu betik:
 #   - yalnizca FourHit'e ait dizinleri olusturur
-#   - node ve pm2 YOKSA kurar, varsa dokunmaz (surum degistirmez)
-#   - nginx yapilandirmasina DOKUNMAZ (FourHit kendi portundan yayin yapar)
-#   - baska hicbir pm2 surecini durdurmaz
+#   - node YOKSA kurar, varsa dokunmaz (surum degistirmez)
+#   - nginx/Caddy yapilandirmasina DOKUNMAZ (FourHit kendi portundan yayinda)
+#   - baska hicbir servise dokunmaz
+#
+# ONEMLI: bu sunucuda canli bir POS calisiyorsa FourHit MUTLAKA bir systemd
+# diliminde kosmali (bkz. deploy/fourhit.service). Dilim yoksa betik uyarir.
 #
 # Kurulumdan sonra oyun su adreste olur:  http://SUNUCU_IP:8090
 #
@@ -18,7 +21,6 @@ set -euo pipefail
 PORT=8090
 KOK=/var/www/fourhit
 VERI=/var/lib/fourhit
-GUNLUK=/var/log/fourhit
 
 echo "==> FourHit kurulumu basliyor"
 
@@ -39,22 +41,24 @@ else
   apt-get install -y nodejs
 fi
 
-# --- 2. pm2 --------------------------------------------------------------
-if command -v pm2 >/dev/null 2>&1; then
-  echo "    pm2 zaten kurulu (dokunulmuyor)"
+# --- 2. servis kullanicisi -----------------------------------------------
+# Uygulama root ile calismaz: kendi veri dizini disinda hicbir yere
+# yazamayan, giris yapamayan bir sistem kullanicisi acilir.
+if id -u fourhit >/dev/null 2>&1; then
+  echo "    fourhit kullanicisi zaten var"
 else
-  echo "    pm2 kuruluyor"
-  npm install -g pm2
+  echo "    fourhit kullanicisi aciliyor"
+  useradd --system --home-dir "$VERI" --shell /usr/sbin/nologin fourhit
 fi
 
 # --- 3. dizinler ---------------------------------------------------------
 # VERI dizini kod dizininden AYRIDIR: yayinlama kodu ezer, hesaplar kalir.
 echo "==> dizinler"
-mkdir -p "$KOK" "$VERI" "$GUNLUK"
-chmod 700 "$VERI"            # hesap dosyasi yalnizca sahibine okunur
+mkdir -p "$KOK" "$VERI"
+chmod 700 "$VERI"
+chown fourhit:fourhit "$VERI"   # servis kullanicisi kendi verisine yazabilsin
 echo "    kod    : $KOK"
 echo "    veri   : $VERI   (hesaplar burada, yayinlama silmez)"
-echo "    gunluk : $GUNLUK"
 
 # --- 4. guvenlik duvari --------------------------------------------------
 # Yalnizca FourHit'in portunu acar; mevcut kurallara dokunmaz.
@@ -65,20 +69,26 @@ else
   echo "==> ufw etkin degil, port kurali eklenmedi"
 fi
 
-# --- 5. gunluk donusumu --------------------------------------------------
-# pm2-logrotate yoksa gunlukler diski doldurur. Varsa yeniden kurulmaz.
-if pm2 list 2>/dev/null | grep -q "pm2-logrotate"; then
-  echo "==> pm2-logrotate zaten var"
-else
-  echo "==> pm2-logrotate kuruluyor"
-  pm2 install pm2-logrotate || true
-  pm2 set pm2-logrotate:max_size 10M || true
-  pm2 set pm2-logrotate:retain 7 || true
+# --- 5. gunluk ------------------------------------------------------------
+# systemd kullanildigi icin gunlukler journald'a gider; ayri bir donusum
+# aracina gerek yok.
+#   journalctl -u fourhit -n 50 --no-pager
+
+# --- 6. systemd birimi ---------------------------------------------------
+# Dilim yoksa uyar: sinirsiz calismak, ayni makinedeki canli uygulamayi
+# bellek tukendiginde dusurebilir.
+if [ ! -f /etc/systemd/system/yan-urunler.slice ]; then
+  echo "!!! UYARI: yan-urunler.slice bulunamadi."
+  echo "    Bu makinede baska bir canli uygulama varsa once dilimi kurun,"
+  echo "    yoksa FourHit sinirsiz bellek kullanabilir."
 fi
 
-# --- 6. acilista baslat --------------------------------------------------
-echo "==> pm2 acilista baslatilacak sekilde ayarlaniyor"
-pm2 startup systemd -u "$(whoami)" --hp "$HOME" >/dev/null 2>&1 || true
+if [ -f "$KOK/deploy/fourhit.service" ]; then
+  cp "$KOK/deploy/fourhit.service" /etc/systemd/system/fourhit.service
+  systemctl daemon-reload
+  systemctl enable fourhit >/dev/null 2>&1 || true
+  echo "==> systemd birimi kuruldu (henuz baslatilmadi)"
+fi
 
 echo
 echo "==> kurulum bitti."
