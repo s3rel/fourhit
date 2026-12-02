@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const SURUM = 'v8';
+const SURUM = 'v9';
 const ONBELLEK = 'fourhit-' + SURUM;
 
 /* Uygulama kabugu: ilk kurulumda indirilen dosyalar. Listede olmayan bir

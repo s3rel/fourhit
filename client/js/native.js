@@ -118,12 +118,37 @@
   /* ------------------------------------------------------------ ekran
    *
    * Oyun sirasinda ekran kendiliginden kararmamali: oyuncu dusunurken
-   * on saniyelik sure isliyor olabilir. */
-  function ekraniUyanikTut(acik) {
-    const K = eklenti('KeepAwake');
-    if (!yerli || !K) return;
-    try { acik ? K.keepAwake() : K.allowSleep(); } catch (e) {}
+   * on saniyelik hamle suresi isliyor olabilir ve ekranin sonmesi suresi
+   * kaybettirir.
+   *
+   * Capacitor eklentisi yerine tarayicinin Screen Wake Lock API'si
+   * kullaniliyor: WKWebView'da (iOS 16.4+) ve masaustu/Android
+   * tarayicilarinda calisiyor, yani AYNI KOD her yerde is goruyor ve
+   * fazladan bir bagimlilik gelmiyor.
+   *
+   * Kilit, sekme arkaya alininca isletim sistemi tarafindan kendiliginden
+   * birakilir; geri donuldugunde yeniden alinmasi gerekir (bkz. main.js
+   * durumDinle). */
+  let kilit = null;
+
+  async function ekraniUyanikTut(acik) {
+    try {
+      if (!acik) {
+        if (kilit) { await kilit.release(); kilit = null; }
+        return;
+      }
+      if (kilit) return;
+      if (!root.navigator || !navigator.wakeLock) return;
+      kilit = await navigator.wakeLock.request('screen');
+      // Isletim sistemi kilidi birakirsa elimizdeki baska bir sey kalmasin
+      kilit.addEventListener('release', () => { kilit = null; });
+    } catch (e) {
+      // Izin yok, pil tasarrufu acik ya da desteklenmiyor: oyun yine oynanir
+      kilit = null;
+    }
   }
+
+  function ekranKilidiVar() { return !!kilit; }
 
   /* --------------------------------------------------------- acilista
    *
@@ -162,6 +187,6 @@
     titret, haptikAyarla: (a) => { haptikAcik = !!a; },
     paylas, paylasilabilir,
     hatirlatmaAc, hatirlatmaKapat,
-    ekraniUyanikTut, hazirla, durumDinle, geriTusu
+    ekraniUyanikTut, ekranKilidiVar, hazirla, durumDinle, geriTusu
   };
 })(typeof self !== 'undefined' ? self : this);

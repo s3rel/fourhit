@@ -13,6 +13,10 @@
     show(name) {
       $$('.screen').forEach(s => s.classList.toggle('is-active', s.id === 'screen-' + name));
       UI.current = name;
+      /* Oyun ekranindayken ekran sonmemeli: hamle basina 10 saniye var ve
+       * oyuncu dusunurken ekranin kararmasi sure kaybettirir. Kilit tek
+       * yerden yonetilsin diye ekran degisiminde alinip birakiliyor. */
+      if (root.Native) root.Native.ekraniUyanikTut(name === 'game');
     },
 
     fillStars(el, n, total) {

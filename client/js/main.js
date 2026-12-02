@@ -18,7 +18,8 @@
     titret() {}, haptikAyarla() {}, paylas() { return false; }, paylasilabilir() { return false; },
     hatirlatmaAc() { return Promise.resolve({ ok: false }); },
     hatirlatmaKapat() { return Promise.resolve(false); },
-    ekraniUyanikTut() {}, hazirla() { return Promise.resolve(); },
+    ekraniUyanikTut() {}, ekranKilidiVar() { return false; },
+    hazirla() { return Promise.resolve(); },
     durumDinle() {}, geriTusu() {}
   };
 
