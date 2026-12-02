@@ -332,6 +332,7 @@ hamleler karsilastirmaya hic girmez.
 ```
 ayni derinlikte (12) yeni motor vs eski motor   19 - 1   (%95)
 derinlik 14  vs  derinlik 10                    14 - 6   (%70)
+ZOR (60 / 950 ms)  vs  ORTA (derinlik 8)        11 - 0   (%92, 1 beraberlik)
 arama maliyeti                                  %11 azaldi
 ```
 
