@@ -126,7 +126,8 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple:,codesign: \
             -s -k "$PAROLA" "$ZINCIR" >/dev/null
           security list-keychain -d user -s "$ZINCIR" login.keychain-db
-          rm -f $RUNNER_TEMP/cert.p12
+          # DIKKAT: cert.p12 BURADA SILINMEZ - sonraki adim sertifikanin
+          # OZEL ANAHTARINA ihtiyac duyuyor.
           echo "--- yuklenen kimlikler ---"
           security find-identity -v -p codesigning "$ZINCIR"
 
@@ -135,17 +136,28 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          CERT_PASSWORD: ${{ secrets.IOS_CERT_PASSWORD }}
         run: |
           set -e
           mkdir -p ~/private_keys
           echo "$ASC_KEY_P8" | base64 --decode > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
           pip3 install --quiet --break-system-packages codemagic-cli-tools || pip3 install --quiet codemagic-cli-tools
-          app-store-connect fetch-signing-files "$BUNDLE_ID" \
-            --type IOS_APP_STORE \
-            --issuer-id "$ASC_ISSUER_ID" \
-            --key-id "$ASC_KEY_ID" \
-            --private-key @file:~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
-            --create
+          # SERTIFIKANIN OZEL ANAHTARI
+          #
+          # Apple'in API'si sertifikanin yalnizca ACIK kismini verir; eslesen
+          # ozel anahtar .p12 dosyamizin icindedir. Anahtar verilmezse arac
+          # "Cannot save Signing Certificates without certificate private key"
+          # deyip duser - ilk gercek derlemede tam olarak bu oldu.
+          #
+          # Anahtar verildiginde arac MEVCUT sertifikayi eslestirir, yenisini
+          # uretmez. Bu onemli: Apple'in uc sertifika siniri var ve hesapta
+          # zaten iki tane duruyor.
+          openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -nocerts -nodes -passin pass:"$CERT_PASSWORD" -legacy > "$RUNNER_TEMP/cert-key.pem" 2>/dev/null || openssl pkcs12 -in "$RUNNER_TEMP/cert.p12" -nocerts -nodes -passin pass:"$CERT_PASSWORD" > "$RUNNER_TEMP/cert-key.pem"
+          test -s "$RUNNER_TEMP/cert-key.pem"
+
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --issuer-id "$ASC_ISSUER_ID" --key-id "$ASC_KEY_ID" --private-key "@file:$HOME/private_keys/AuthKey_$ASC_KEY_ID.p8" --certificate-key "@file:$RUNNER_TEMP/cert-key.pem" --create
+
+          rm -f "$RUNNER_TEMP/cert.p12" "$RUNNER_TEMP/cert-key.pem"
           xcode-project use-profiles
 
       - name: Derle
