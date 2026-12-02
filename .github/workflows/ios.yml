@@ -43,25 +43,25 @@ env:
 
 jobs:
   derle:
-    # MAKINE SECIMI - iki kez yanildik, ikisi de kayda deger:
+    # MAKINE SECIMI - uc deneme gerekti, ucu de kayda deger:
     #
     #   macos-14      -> 'macos-14-arm64-us-xl' makinesine cozuldu,
-    #                    "configuration is not supported" ile 2 saniyede
-    #                    iptal (XL makineler ayri plan ister)
-    #   macos-latest  -> 15 dakika kuyrukta bekledi ve GitHub soyle dedi:
-    #                    "The job was not acquired by Runner of type hosted
-    #                     even after multiple attempts"
-    #                    "Due to capacity constraints, jobs targeting macOS
-    #                     arm64 runners may experience longer queue times."
+    #                    "configuration is not supported" ile 2 sn'de iptal
+    #                    (XL makineler ayri plan ister)
+    #   macos-13      -> Intel havuzu denendi; makine HIC atanmadi
+    #                    (imaj emekliye ayrilmis gorunuyor)
+    #   macos-latest  -> DOGRUSU BU. macOS 26.7.2 arm64, Xcode 26.6 -
+    #                    magaza gonderimi icin guncel surum.
     #
-    # Yani sorun fatura ya da yetki degil, GitHub'in ARM64 makine
-    # kapasitesi. macos-13 Intel havuzundadir ve ayri kuyruktur.
+    # Ilk denemede 15 dakika kuyrukta bekleyip "not acquired by Runner"
+    # ile dustu, ama bu KALICI bir engel degil: ayni anda kosulan tani
+    # is akisinin mac isi ~5 dakika kuyruktan sonra makine aldi ve
+    # calisti. GitHub'in kendi notu da "longer queue times" diyor,
+    # "imkansiz" demiyor.
     #
-    # BEDELI: macos-13 imajinda Xcode 15 var. Apple, magaza GONDERIMI icin
-    # daha yeni bir Xcode isteyebilir; TestFlight yuklemesi genelde gecer
-    # ama magaza basvurusunda bu kontrol edilmeli. Arm64 kapasitesi
-    # acildiginda macos-15'e donmek daha dogru olur.
-    runs-on: macos-13
+    # Bu yuzden makine atanamamasi HATA SAYILMIYOR: asagidaki adim
+    # kuyrugu bekler ve gerekirse yeniden dener.
+    runs-on: macos-latest
     timeout-minutes: 45
 
     steps:
