@@ -927,8 +927,8 @@ body.is-gold .board-name {
 .today-cup { width: 92px; height: 92px; flex: 0 0 auto; display: block; }
 .today-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .today-info b { font-size: 17px; letter-spacing: 1.4px; font-weight: 900; color: #ffd766; }
-.today-info > span { font-size: 11.5px; color: var(--muted); }
-.today-state { font-size: 12px; line-height: 1.45; margin-top: 2px; }
+.today-info > span { font-size: 12.5px; color: var(--muted); }
+.today-state { font-size: 13.5px; line-height: 1.5; margin-top: 3px; font-weight: 600; }
 .today-state.on { color: #7ef0a6; }
 .today-state.off { color: #ffc96b; }
 
@@ -1202,8 +1202,12 @@ body.is-gold .board-name {
   .cup-name { font-size: 9px; }
   .rank-medal { width: 68px; height: 68px; }
   .rank-tier { font-size: 17px; }
-  .today-cup { width: 76px; height: 76px; }
-  .today-info b { font-size: 15px; }
+  .today-cup { width: 72px; height: 72px; }
+  .today-info b { font-size: 16px; }
+  /* Bu iki satir oyuncuya bugun neyi kacirdigini anlatiyor; telefonda
+   * kuculturse hic okunmuyor. Masaustundeki boyutun da ustune cikiyor. */
+  .today-info > span { font-size: 13px; }
+  .today-state { font-size: 14.5px; line-height: 1.5; }
   .react-row { gap: 5px; }
   .react-btn-item { font-size: 9.5px; padding: 9px 2px; }
   .react-btn-item.emoji { font-size: 19px; }
@@ -1612,4 +1616,25 @@ a.btn {
 
 @media (prefers-reduced-motion: reduce) {
   .xp-bar i::before { animation: none; opacity: 0; }
+}
+
+/* Turnuva bekleme: geri sayim.
+ *
+ * Olculen bekleme 8,7 saniyeydi - kisa, ama ekranda yalnizca "Rakipler
+ * toplaniyor…" yazdigi icin SINIRI gorunmuyordu ve uzun hissettiriyordu.
+ * Buyuk sayi bekleyisi somutlastirir, alt not da sure dolunca ne olacagini
+ * soyler; boylece oyuncu bos bir ekrana bakmaz. */
+#tourney-waiting-text {
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.bekle-sayi {
+  font-size: 44px; font-weight: 900; line-height: 1;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;   /* rakam degisince ziplamasin */
+  text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.bekle-metin { font-size: 13.5px; font-weight: 700; letter-spacing: .3px; }
+.bekle-not {
+  font-size: 11.5px; color: var(--muted); line-height: 1.5;
+  max-width: 30ch; text-align: center; margin-top: 2px;
 }

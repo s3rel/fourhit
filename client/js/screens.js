@@ -104,7 +104,7 @@
       row.appendChild(img);
     }
     if (!owned.length) {
-      row.appendChild(el('span', 'coll-empty', 'Henuz kupan yok — gunun turnuvasini kazan'));
+      row.appendChild(el('span', 'coll-empty', 'Henüz kupan yok — günün turnuvasını kazan'));
     }
   }
 
@@ -118,7 +118,7 @@
       const dup = col.toplam - col.farkli;
       sum.textContent = col.farkli + ' / ' + col.total + ' kupa' +
         (dup > 0 ? '  ·  ' + dup + ' fazladan' : '') +
-        '  ·  her gun ayri bir kupa, her ay yeniden';
+        '  ·  her gün ayrı bir kupa, her ay yeniden';
     }
 
     const grid = $('#cup-grid');
@@ -167,20 +167,20 @@
     const img = $('#today-cup');
     if (img) img.src = Cups.sprite(s.bugunKupa, 96, { locked: s.bugunOynadi, glow: !s.bugunOynadi });
     $('#today-name').textContent = s.bugunKupa.name;
-    $('#today-day').textContent = 'Ayin ' + s.bugunKupa.day + '. gunu  ·  ' +
+    $('#today-day').textContent = 'Ayın ' + s.bugunKupa.day + '. günü  ·  ' +
       s.bugunKupa.day + ' ' + AYLAR[new Date().getMonth()];
 
     const st = $('#today-state');
     const own = Profile.cupCount(s.bugunKupa.id);
     if (s.bugunOynadi) {
       st.className = 'today-state off';
-      st.textContent = 'Bugunluk hakkin bitti — yeni turnuva ' +
+      st.textContent = 'Bugünlük hakkın bitti — yeni turnuva ' +
         sureMetni(Profile.msToTomorrow()) + ' sonra';
     } else {
       st.className = 'today-state on';
       st.textContent = own > 0
-        ? 'Bu kupadan ' + own + ' tane var — kazanirsan x' + (own + 1) + ' olur'
-        : 'Koleksiyonunda yok — kazanmak icin tek sansin bugun';
+        ? 'Bu kupadan ' + own + ' tane var — kazanırsan x' + (own + 1) + ' olur'
+        : 'Koleksiyonunda yok — kazanmak için tek şansın bugün';
     }
     const join = $('#tourney-join');
     if (join) {
@@ -494,8 +494,8 @@
     }
     $('#cupwin-name').textContent = cup.name;
     $('#cupwin-sub').textContent = count > 1
-      ? 'Bu kupadan artik ' + count + ' tane var. Koleksiyonda "x' + count + '" olarak gorunur.'
-      : 'Ayin ' + cup.day + '. gununun kupasi koleksiyonuna eklendi.';
+      ? 'Bu kupadan artık ' + count + ' tane var. Koleksiyonda "x' + count + '" olarak görünür.'
+      : 'Ayın ' + cup.day + '. gününün kupası koleksiyonuna eklendi.';
     const pay = $('#cupwin-share');
     if (pay) {
       const olur = !!onPaylas && root.Native && root.Native.paylasilabilir();

@@ -23,7 +23,8 @@
       anim: new Set(),    // animasyonu suren hucreler: izgaradan cizilmez
       theme: C.LOBBY,     // arena: tabla malzemesi ve delik rengi
       colors: [C.PIECE_COLORS[0], C.PIECE_COLORS[3]],   // [1. oyuncu, 2. oyuncu]
-      parts: [],          // kivilcimlar
+      parts: [],          // sicrayan parcaciklar (damla / kor / kar)
+      rings: [],          // carpma halkalari: gozun "vurdu" dedigi dalga
       shake: 0,
       geom: null,
       dpr: 1,
@@ -180,38 +181,178 @@
     }
 
     /* Tas yere oturdugunda kivilcim, kazaninca patlama. */
+    /* ---------------------------------------------------- carpma efekti
+     *
+     * Tas yere oturdugunda cikan sey ARENAYA GORE degisir: suda sicrayan
+     * damla, lavda kor ve kivilcim, zirvede savrulan kar. Eskiden her
+     * arenada ayni sey oluyordu - rastgele yonlere ucan renkli daireler -
+     * ve bu yuzden "efekt" gibi duruyordu, olay gibi degil.
+     *
+     * Gercekci durmasinin uc sarti:
+     *   1. Parcaciklar YUKARI ve YANA sicrar, asagi degil: carpma enerjisi
+     *      zeminden geri doner.
+     *   2. Her maddenin kendi fizigi vardir - damla agirdir ve hizla duser,
+     *      kor hafiftir ve yukselirken soner, kar yavasca savrulur.
+     *   3. Carpma aninda zeminde bir HALKA olusur: gozun "vurdu" dedigi sey
+     *      parcaciklardan cok bu dalgadir.
+     */
+
+    /* Arena kimliginden efekt tipi. GOLD lav ailesindendir (kizgin metal). */
+    function efektTipi() {
+      const id = view.theme && view.theme.id;
+      if (id === 'derin') return 'su';
+      if (id === 'lav' || id === 'gold') return 'ates';
+      if (id === 'zirve') return 'kar';
+      return 'notr';
+    }
+
+    function geomR() { return (view.geom && view.geom.r) || 16; }
+
     function spark(x, y, player, n, power) {
       const t = view.colors[player === 1 ? 0 : 1];
+      const tip = efektTipi();
+
+      // Zeminde yayilan carpma halkasi
+      view.rings.push({
+        x: x, y: y, life: 0, max: tip === 'su' ? 520 : 380,
+        r0: geomR() * 0.30, r1: geomR() * (tip === 'su' ? 1.5 : 1.15),
+        tip: tip,
+        renk: tip === 'su' ? '#9fe8ff' : tip === 'kar' ? '#e8f1ff' : t.light
+      });
+
       for (let i = 0; i < n; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const sp = (0.4 + Math.random()) * power;
-        view.parts.push({
-          x, y,
+        // Sicrama YUKARI yonludur: -PI ile 0 arasi, kenarlara agirlikli
+        const yan = (Math.random() < 0.5 ? -1 : 1);
+        const a = -Math.PI / 2 + yan * (0.25 + Math.random() * 1.15);
+        const sp = (0.45 + Math.random()) * power;
+        const temel = {
+          x: x + (Math.random() - 0.5) * geomR() * 0.5,
+          y: y,
           vx: Math.cos(a) * sp,
-          vy: Math.sin(a) * sp - power * 0.4,
+          vy: Math.sin(a) * sp,
           life: 0,
-          max: 420 + Math.random() * 420,
-          r: 1.6 + Math.random() * 2.6,
-          c: Math.random() < 0.35 ? t.light : t.main
-        });
+          tip: tip
+        };
+
+        if (tip === 'su') {
+          // damla: agir, hizli duser, ucarken uzar
+          view.parts.push(Object.assign(temel, {
+            max: 380 + Math.random() * 260,
+            r: 1.2 + Math.random() * 2.2,
+            yer: 0.0034,
+            c: Math.random() < 0.4 ? '#ffffff' : '#9fe8ff'
+          }));
+        } else if (tip === 'ates') {
+          // kor: hafif, yukselir, sonerken sararir
+          view.parts.push(Object.assign(temel, {
+            vy: temel.vy * 1.25,
+            max: 460 + Math.random() * 380,
+            r: 1.0 + Math.random() * 2.0,
+            yer: -0.0004,
+            c: Math.random() < 0.45 ? '#fff0b8' : '#ff8a2b'
+          }));
+        } else if (tip === 'kar') {
+          // kar: cok hafif, savrulur, yavas duser
+          view.parts.push(Object.assign(temel, {
+            vx: temel.vx * 0.7, vy: temel.vy * 0.7,
+            max: 700 + Math.random() * 500,
+            r: 1.1 + Math.random() * 1.9,
+            yer: 0.0009,
+            salin: 0.004 + Math.random() * 0.006,
+            faz: Math.random() * 6.28,
+            c: Math.random() < 0.5 ? '#ffffff' : '#cfe4ff'
+          }));
+        } else {
+          view.parts.push(Object.assign(temel, {
+            max: 420 + Math.random() * 420,
+            r: 1.6 + Math.random() * 2.6,
+            yer: 0.0016,
+            c: Math.random() < 0.35 ? t.light : t.main
+          }));
+        }
       }
     }
 
     function drawParts(dt) {
+      // --- carpma halkalari (parcaciklarin ALTINDA cizilir) ---
+      for (let i = view.rings.length - 1; i >= 0; i--) {
+        const h = view.rings[i];
+        h.life += dt;
+        if (h.life >= h.max) { view.rings.splice(i, 1); continue; }
+        const k = h.life / h.max;
+        // hizli acilip yavaslar: gercek bir dalga boyle davranir
+        const r = h.r0 + (h.r1 - h.r0) * (1 - Math.pow(1 - k, 2));
+        ctx.save();
+        ctx.globalAlpha = (1 - k) * (h.tip === 'ates' ? 0.55 : 0.45);
+        if (h.tip === 'su') {
+          // suda iki halka: biri genis ve sonuk, biri dar ve parlak
+          ctx.strokeStyle = h.renk;
+          ctx.lineWidth = Math.max(1, 2.4 * (1 - k));
+          ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.42, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha *= 0.5;
+          ctx.beginPath(); ctx.ellipse(h.x, h.y, r * 0.62, r * 0.26, 0, 0, Math.PI * 2); ctx.stroke();
+        } else if (h.tip === 'ates') {
+          // lavda halka degil, sicak bir parlama
+          const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, r);
+          g.addColorStop(0, 'rgba(255,200,120,' + (0.5 * (1 - k)) + ')');
+          g.addColorStop(0.5, 'rgba(255,130,40,' + (0.22 * (1 - k)) + ')');
+          g.addColorStop(1, 'rgba(255,100,20,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = h.renk;
+          ctx.lineWidth = Math.max(1, 1.8 * (1 - k));
+          ctx.beginPath(); ctx.ellipse(h.x, h.y, r, r * 0.38, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // --- parcaciklar ---
       for (let i = view.parts.length - 1; i >= 0; i--) {
         const p = view.parts[i];
         p.life += dt;
         if (p.life >= p.max) { view.parts.splice(i, 1); continue; }
         const k = p.life / p.max;
+
+        if (p.salin) {                   // kar yana savrulur
+          p.faz += dt * 0.004;
+          p.x += Math.cos(p.faz) * p.salin * dt;
+        }
         p.x += p.vx * dt * 0.06;
         p.y += p.vy * dt * 0.06;
-        p.vy += dt * 0.0016 * 60;        // yercekimi
+        p.vy += dt * (p.yer === undefined ? 0.0016 : p.yer) * 60;
+
         ctx.save();
-        ctx.globalAlpha = (1 - k) * 0.9;
-        ctx.fillStyle = p.c;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, Math.PI * 2);
-        ctx.fill();
+        if (p.tip === 'ates') {
+          // kor: sonerken kucululur, cevresine isik verir
+          const sonum = 1 - k;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = sonum * 0.95;
+          const r = p.r * (0.4 + sonum * 0.6);
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+          g.addColorStop(0, p.c);
+          g.addColorStop(0.35, 'rgba(255,140,40,' + (0.5 * sonum) + ')');
+          g.addColorStop(1, 'rgba(255,90,10,0)');
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2); ctx.fill();
+        } else if (p.tip === 'su') {
+          // damla: hareket yonunde uzar (hiz arttikca daha uzun)
+          const hiz = Math.sqrt(p.vx * p.vx + p.vy * p.vy);
+          const uzun = Math.min(3, 1 + hiz * 0.5);
+          ctx.globalAlpha = (1 - k) * 0.92;
+          ctx.fillStyle = p.c;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.atan2(p.vy, p.vx));
+          ctx.beginPath();
+          ctx.ellipse(0, 0, p.r * uzun * (1 - k * 0.35), p.r * (1 - k * 0.35), 0, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.globalAlpha = (1 - k) * 0.9;
+          ctx.fillStyle = p.c;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, Math.PI * 2);
+          ctx.fill();
+        }
         ctx.restore();
       }
     }

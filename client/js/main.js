@@ -594,18 +594,26 @@
 
     net.on('react', (m) => root.Screens.showReact(m.seat, m.id));
 
-    net.on('tourQueued', () => {
+    /* Bekleme ekrani: GERI SAYIM gosterir.
+     *
+     * Olculdu: katilmadan ilk maca 8,7 saniye geciyordu ve ekranda yalnizca
+     * "Rakipler toplaniyor…" yaziyordu. Sure kisaydi ama SINIRI
+     * gorunmedigi icin uzun hissettiriyordu. Simdi hem kalan saniye hem
+     * kac kisinin toplandigi yaziyor; sure dolunca ne olacagi da soyleniyor
+     * ki oyuncu bos bir ekrana bakmasin. */
+    net.on('tourQueued', (m) => {
       root.Screens.tourneyMode('waiting');
-      const el = $('#tourney-waiting-text');
-      if (el) el.textContent = 'Rakipler toplaniyor…';
+      startTourCountdown(m && m.waitMs, m && m.size, m && m.hedef);
     });
 
     net.on('tourDenied', () => {
+      stopTourCountdown();
       UI.toast('Bugun turnuvaya zaten girdin. Yarin yeni kupa, yeni sans.', 3600, 'warn');
       renderTourney();
     });
 
     net.on('tourStart', (m) => {
+      stopTourCountdown();
       app.tour = { bracket: m.bracket, active: true };
       app.tourStage = null;
       // Gunluk hak burada yanar: tabloya oturdun, girdin sayilirsin.
@@ -1467,6 +1475,48 @@
   function stageName(stage) {
     const st = C.TOURNEY.STAGES[stage];
     return st ? st.name : 'TUR';
+  }
+
+  /* ------------------------------------------------- turnuva geri sayimi */
+
+  let tourT = null;
+
+  function stopTourCountdown() {
+    if (tourT) { clearInterval(tourT); tourT = null; }
+  }
+
+  function startTourCountdown(waitMs, size, hedef) {
+    stopTourCountdown();
+    const bitis = Date.now() + Math.max(0, waitMs || C.TOURNEY.FILL_WAIT_MS);
+    const toplam = hedef || 8;
+    let kisi = size || 1;
+
+    const ciz = () => {
+      const kalan = Math.max(0, Math.ceil((bitis - Date.now()) / 1000));
+      const el = $('#tourney-waiting-text');
+      if (!el) return;
+      el.textContent = '';
+      const b = document.createElement('b');
+      b.className = 'bekle-sayi';
+      b.textContent = kalan > 0 ? String(kalan) : '0';
+      el.appendChild(b);
+      const d = document.createElement('span');
+      d.className = 'bekle-metin';
+      d.textContent = kalan > 0
+        ? 'Rakipler toplanıyor… ' + kisi + ' / ' + toplam + ' oyuncu'
+        : 'Tablo kuruluyor…';
+      el.appendChild(d);
+      const n = document.createElement('span');
+      n.className = 'bekle-not';
+      n.textContent = kalan > 0
+        ? 'Süre dolunca boş koltuklara en güçlü rakipler oturur ve turnuva başlar.'
+        : 'Eşleşmeler yapılıyor.';
+      el.appendChild(n);
+      if (kalan <= 0) stopTourCountdown();
+    };
+
+    ciz();
+    tourT = setInterval(ciz, 250);
   }
 
   function tourJoin() {

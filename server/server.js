@@ -855,15 +855,39 @@ function tourJoin(player) {
   clearWait(player);
 
   if (!lobby || lobby.dayKey !== dayKey) {
-    if (lobby) clearTimeout(lobby.timer);
-    lobby = { dayKey, tokens: [], timer: null };
+    if (lobby) { clearTimeout(lobby.timer); clearTimeout(lobby.bekci); }
+    lobby = { dayKey, tokens: [], timer: null, bekci: null, acildi: Date.now() };
   }
   if (!lobby.tokens.includes(player.token)) lobby.tokens.push(player.token);
-  send(player, { t: 'tourQueued', waitMs: CONFIG.TOURNEY.FILL_WAIT_MS, size: lobby.tokens.length });
+  /* Oyuncuya KALAN sure bildirilir, sabit sure degil: lobiye sonradan
+   * katilan biri bastan beklemesin, ekranda gercek geri sayim gorsun. */
+  const gecen = Date.now() - lobby.acildi;
+  const kalan = Math.max(1000, CONFIG.TOURNEY.FILL_WAIT_MS - gecen);
+  send(player, {
+    t: 'tourQueued',
+    waitMs: kalan,
+    size: lobby.tokens.length,
+    hedef: Tour.SIZE
+  });
+  // lobideki herkese guncel sayiyi bildir: "kac kisi toplandi" gorunur olsun
+  for (const tok of lobby.tokens) {
+    const p = players.get(tok);
+    if (p && p !== player && isOnline(p)) {
+      send(p, { t: 'tourQueued', waitMs: kalan, size: lobby.tokens.length, hedef: Tour.SIZE });
+    }
+  }
 
   // Sekiz gercek oyuncu toplandiysa beklemenin anlami yok
   if (lobby.tokens.length >= Tour.SIZE) return closeLobby();
-  if (!lobby.timer) lobby.timer = setTimeout(closeLobby, CONFIG.TOURNEY.FILL_WAIT_MS);
+  if (!lobby.timer) lobby.timer = setTimeout(closeLobby, kalan);
+  /* BEKCI: normal zamanlayici herhangi bir sebeple calismazsa (hata, yeniden
+   * kurulan lobi, zamanlayicinin temizlenmesi) oyuncu sonsuza kadar bekler.
+   * Bu, mutlak tavani isletim seviyesinde garantiler. */
+  if (!lobby.bekci) {
+    lobby.bekci = setTimeout(() => {
+      if (lobby) { log('turnuva bekcisi devrede - tavan asildi'); closeLobby(); }
+    }, CONFIG.TOURNEY.FILL_MAX_MS);
+  }
 }
 
 function closeLobby() {
@@ -871,6 +895,7 @@ function closeLobby() {
   lobby = null;
   if (!L) return;
   clearTimeout(L.timer);
+  clearTimeout(L.bekci);
 
   const humans = L.tokens.map(t => players.get(t)).filter(p => isOnline(p) && !p.room && !p.tour);
   if (!humans.length) return;
@@ -892,7 +917,7 @@ function closeLobby() {
     sendAccount(p);
   }
   log('turnuva basladi', b.id, humans.length + ' insan', b.cupName, '(' + b.dayKey + ')');
-  setTimeout(() => startStage(b), 1800);
+  setTimeout(() => startStage(b), CONFIG.TOURNEY.START_DELAY_MS);
 }
 
 function pushBracket(b) {

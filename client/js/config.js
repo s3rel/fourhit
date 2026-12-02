@@ -155,7 +155,15 @@
         { id: 'yari',   name: 'YARI FINAL',   short: 'YARI',   wins: 2 },
         { id: 'final',  name: 'FINAL',        short: 'FINAL',  wins: 3 }
       ],
-      FILL_WAIT_MS: 6000,        // tabloyu doldurmadan once gercek oyuncu beklenir
+      /* Tabloyu doldurmadan once gercek oyuncu beklenir. Olculdu: katilma
+       * aninda ilk maca kadar gecen sure 8,7 saniyeydi ve ekranda hicbir
+       * geri bildirim yoktu - bu yuzden "cok bekliyor" hissi veriyordu.
+       * Simdi geri sayim gosteriliyor ve sure iki yerden sinirli. */
+      FILL_WAIT_MS: 6000,        // sekiz kisi toplanmazsa beklenen sure
+      FILL_MAX_MS: 12000,        // MUTLAK tavan: ne olursa olsun bu suredeki
+                                 // en gec anda tablo kurulur (bekci zamanlayici)
+      START_DELAY_MS: 700,       // tablo ekrana gelince ilk macin acilmasi
+                                 // (1800 ms idi; bekleme gereksiz uzuyordu)
       BREAK_MS: 4500,            // turlar arasi ara (tablo guncellenir)
       SIM_MS: [1200, 3200],      // tablodaki diger maclarin sonuclanma suresi
       /* Rakip gucu tur tur artar (ai.js seviye ayarlari). */
