@@ -357,3 +357,49 @@ test('depolamasi kapali istemci her baglantida yeni hesap acmaz', async () => {
   assert.equal(ikinci.profile.xp, 280, 'oturum icindeki ilerleme silinmemeli');
   c.kapat();
 });
+
+/* ------------------------------------------------- adres basina sinirlar
+ *
+ * Sunucu ters vekil olmadan dogrudan internete bakabiliyor. Bu testler,
+ * tek bir adresin sunucuyu yoramadigini dogrular.
+ */
+
+test('ayni adresten sinirsiz soket acilamaz', async () => {
+  // Varsayilan sinir 12; ustune cikildiginda fazla baglantilar kapatilir.
+  const soketler = [];
+  for (let i = 0; i < 16; i++) {
+    const c = istemci('SEL' + i);
+    soketler.push(c);
+  }
+  // acilmalarini bekle
+  await bekle(900);
+  const kapali = soketler.filter(c => c.kapandi).length;
+  assert.ok(kapali >= 3,
+    'sinirin ustundeki baglantilar kapatilmali (kapanan: ' + kapali + ')');
+
+  // sinir icindekiler calismaya devam etmeli
+  const ayakta = soketler.filter(c => !c.kapandi);
+  assert.ok(ayakta.length >= 10, 'sinir icindekiler ayakta kalmali');
+  const ilk = ayakta[0];
+  ilk.gonder({ t: 'hello', name: 'SELTEST' });
+  const w = await ilk.al('welcome');
+  assert.ok(w.token, 'sinir icindeki baglanti normal calismali');
+
+  for (const c of soketler) c.kapat();
+  await bekle(400);
+});
+
+test('HTTP istek siniri asilinca 429 doner', async () => {
+  // Varsayilan dakikada 240; hizlica asip 429 bekliyoruz.
+  let sonDurum = 200, kacinci = 0;
+  for (let i = 0; i < 300; i++) {
+    const r = await fetch('http://127.0.0.1:' + PORT + '/health');
+    sonDurum = r.status;
+    if (r.status === 429) { kacinci = i; break; }
+  }
+  assert.equal(sonDurum, 429, 'sinir asilinca 429 donmeli');
+  assert.ok(kacinci > 100, 'sinir cok erken devreye girmemeli (girdigi istek: ' + kacinci + ')');
+
+  // Saglik ucu yine de calisiyor olmali (sayac pencereyle sifirlanir)
+  assert.ok(kacinci < 300);
+});

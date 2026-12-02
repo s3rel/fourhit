@@ -48,7 +48,58 @@ const MIME = {
   '.webmanifest': 'application/manifest+json'
 };
 
+/* ------------------------------------------------- adres basina sinirlar
+ *
+ * Sunucu su an DOGRUDAN internete bakiyor: onunde ters vekil (Caddy/nginx)
+ * yok, yani hiz siniri ve istek suzgeci de yok. Ters vekil arkasina
+ * alinana kadar en temel iki kalkan burada duruyor:
+ *
+ *   1. ayni adresten acilabilecek es zamanli baglanti sayisi
+ *   2. ayni adresten dakikada yapilabilecek HTTP istegi sayisi
+ *
+ * Amac saldiriyi durdurmak degil - onu ters vekil yapar - tek bir adresin
+ * sunucuyu kazara ya da kabaca yormasini engellemek.
+ *
+ * FOURHIT_TRUST_PROXY=1 verildiginde adres X-Forwarded-For'dan okunur.
+ * Vekil YOKKEN bu asla acilmamali: istemci basligi uydurup siniri atlar. */
+const TRUST_PROXY = process.env.FOURHIT_TRUST_PROXY === '1';
+const IP_SOKET_SINIRI = Number(process.env.FOURHIT_IP_SOCKETS || 12);
+const IP_ISTEK_SINIRI = Number(process.env.FOURHIT_IP_REQS || 240);
+
+const ipSoket = new Map();     // adres -> acik soket sayisi
+const ipIstek = new Map();     // adres -> { n, at }
+
+function adresOf(req) {
+  if (TRUST_PROXY) {
+    const xff = req.headers['x-forwarded-for'];
+    if (xff) return String(xff).split(',')[0].trim().slice(0, 45);
+  }
+  const s = req.socket;
+  return (s && (s.remoteAddress || '')).replace(/^::ffff:/, '') || '?';
+}
+
+function istekHakki(adres) {
+  const now = Date.now();
+  const k = ipIstek.get(adres);
+  if (!k || now - k.at > 60000) { ipIstek.set(adres, { n: 1, at: now }); return true; }
+  if (k.n >= IP_ISTEK_SINIRI) return false;
+  k.n++;
+  return true;
+}
+
+/* Sayaclar sonsuza kadar birikmesin. */
+setInterval(() => {
+  const now = Date.now();
+  for (const [a, k] of ipIstek) if (now - k.at > 120000) ipIstek.delete(a);
+  for (const [a, n] of ipSoket) if (n <= 0) ipSoket.delete(a);
+}, 120000).unref();
+
 const server = http.createServer((req, res) => {
+  const adres = adresOf(req);
+  if (!istekHakki(adres)) {
+    res.writeHead(429, { 'content-type': 'text/plain; charset=utf-8', 'retry-after': '60' });
+    return res.end('cok fazla istek');
+  }
   if (req.url === '/health') {
     const mem = process.memoryUsage();
     let botRooms = 0, liveRooms = 0;
@@ -1233,6 +1284,22 @@ function startWatching(player, stage, i) {
 wss.on('connection', (ws, req) => {
   let player = null;
 
+  /* Ayni adresten acilabilecek es zamanli baglanti sayisi sinirli: tek bir
+   * istemci soket acip birakarak sunucunun bellegini tuketemesin. Ev
+   * aglarinda birkac cihaz ayni adresten gelebilecegi icin sinir comert. */
+  const adres = adresOf(req);
+  const acik = (ipSoket.get(adres) || 0) + 1;
+  if (acik > IP_SOKET_SINIRI) {
+    log('soket siniri asildi', adres, acik);
+    try { ws.close(1013, 'cok fazla baglanti'); } catch (e) {}
+    return;
+  }
+  ipSoket.set(adres, acik);
+  ws.on('close', () => {
+    const n = (ipSoket.get(adres) || 1) - 1;
+    if (n > 0) ipSoket.set(adres, n); else ipSoket.delete(adres);
+  });
+
   ws.isAlive = true;
   ws.on('pong', () => { ws.isAlive = true; });
 
@@ -1606,7 +1673,17 @@ process.on('unhandledRejection', (e) => {
   log('YAKALANMAYAN SOZ:', e && e.stack || e);
 });
 
-server.listen(PORT, () => {
-  log('FourHit sunucu calisiyor  http://localhost:' + PORT + '   ws yolu ' + CONFIG.WS_PATH);
+/* Hangi adrese baglanacagi disaridan verilebilir.
+ *
+ * Su an 0.0.0.0: sunucu dogrudan internete bakiyor. Ters vekil (Caddy)
+ * arkasina alindiginda FOURHIT_BIND=127.0.0.1 verilir; o zaman surece
+ * yalnizca vekil ulasir, disaridan dogrudan baglanilamaz. */
+const BIND = process.env.FOURHIT_BIND || '0.0.0.0';
+
+server.listen(PORT, BIND, () => {
+  log('FourHit sunucu calisiyor  http://' + (BIND === '0.0.0.0' ? 'localhost' : BIND) +
+      ':' + PORT + '   ws yolu ' + CONFIG.WS_PATH);
   log('hesap dosyasi:', accounts.file, '(' + accounts.size + ' hesap)');
+  log('sinirlar: adres basina ' + IP_SOKET_SINIRI + ' soket, dakikada ' +
+      IP_ISTEK_SINIRI + ' istek' + (TRUST_PROXY ? '  (vekil basligina guveniliyor)' : ''));
 });
