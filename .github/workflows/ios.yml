@@ -43,7 +43,10 @@ env:
 
 jobs:
   derle:
-    runs-on: macos-14
+    # DIKKAT: 'macos-14' bu hesapta 'macos-14-arm64-us-xl' makinesine
+    # cozuldu ve "not supported" ile iptal oldu (XL makineler ayri plan
+    # ister). 'macos-latest' standart makineye duser.
+    runs-on: macos-latest
     timeout-minutes: 45
 
     steps:
