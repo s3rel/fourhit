@@ -6,18 +6,24 @@
 #   ./deploy/deploy.sh root@sunucu.ornek.com /var/www/fourhit
 #
 # Ne yapar:
-#   1. client/ server/ deploy/ dizinlerini sunucuya kopyalar (node_modules haric)
-#   2. sunucuda uretim bagimliliklarini kurar
-#   3. pm2 surecini yeniden baslatir (yoksa baslatir)
-#   4. saglik ucunu kontrol eder
+#   1. oyuncu hesaplarini yedekler  (yayinlama bir seyi bozarsa geri donulur)
+#   2. client/ server/ deploy/ dizinlerini gonderir (node_modules haric)
+#   3. uretim bagimliliklarini kurar
+#   4. pm2 surecini yeniden baslatir (yoksa baslatir)
+#   5. saglik ucunu kontrol eder; BASARISIZSA yedegi hatirlatir
 #
-# Ilk kurulumda sunucuda bir kez yapilmasi gerekenler asagida "ILK KURULUM"
-# basligi altinda yazili.
-
+# ILK KEZ KURUYORSANIZ once sunucuda kurulum betigini calistirin:
+#   ssh kullanici@sunucu 'bash -s' < deploy/kurulum.sh
+#
+# BASKA PROJELERLE AYNI SUNUCUDA: bu betik yalnizca $DIR dizinine yazar ve
+# yalnizca 'fourhit' adli pm2 surecine dokunur. nginx'e hic dokunmaz.
+#
 set -euo pipefail
 
 HOST="${1:-}"
 DIR="${2:-/var/www/fourhit}"
+VERI="/var/lib/fourhit"
+PORT=8090
 
 if [ -z "$HOST" ]; then
   echo "kullanim: $0 kullanici@sunucu [hedef-dizin]" >&2
@@ -33,54 +39,71 @@ echo "    kaynak : $KOK"
 echo "    hedef  : $HOST:$DIR"
 echo
 
-# --- 1. dosyalari gonder --------------------------------------------------
+# --- 0. servis iscisi surumu hatirlatmasi --------------------------------
+# client/sw.js icindeki SURUM degismezse oyuncularin tarayicisi eski
+# dosyalari onbellekten vermeye devam eder.
+SW_SURUM="$(grep -o "const SURUM = '[^']*'" client/sw.js | head -1 | cut -d"'" -f2)"
+echo "==> servis iscisi surumu: $SW_SURUM"
+echo "    (istemci dosyalarini degistirdiyseniz client/sw.js icindeki"
+echo "     SURUM degerini artirmayi unutmayin)"
+echo
+
+# --- 1. hesap yedegi -----------------------------------------------------
+echo "==> oyuncu hesaplari yedekleniyor"
+ssh "$HOST" "
+  set -e
+  if [ -f '$VERI/accounts.json' ]; then
+    mkdir -p '$VERI/yedek'
+    cp '$VERI/accounts.json' '$VERI/yedek/accounts-\$(date +%Y%m%d-%H%M%S).json'
+    # son 20 yedek tutulur
+    ls -1t '$VERI/yedek'/accounts-*.json 2>/dev/null | tail -n +21 | xargs -r rm -f
+    echo \"    yedek alindi (\$(ls -1 '$VERI/yedek' | wc -l) yedek var)\"
+  else
+    echo '    henuz hesap dosyasi yok (ilk yayinlama)'
+  fi
+"
+
+# --- 2. dosyalari gonder --------------------------------------------------
 # tar ile tek akis halinde gonderilir: Windows'ta rsync cogu zaman yok.
 echo "==> dosyalar kopyalaniyor"
 tar czf - \
   --exclude='node_modules' \
   --exclude='.git' \
+  --exclude='data' \
   --exclude='*.log' \
-  client server deploy README.md \
+  client server deploy test README.md \
 | ssh "$HOST" "mkdir -p '$DIR' && tar xzf - -C '$DIR'"
 
-# --- 2. bagimliliklar -----------------------------------------------------
+# --- 3. bagimliliklar -----------------------------------------------------
 echo "==> uretim bagimliliklari kuruluyor"
 ssh "$HOST" "cd '$DIR/server' && npm install --omit=dev --no-audit --no-fund"
 
-# --- 3. surec -------------------------------------------------------------
+# --- 4. surec -------------------------------------------------------------
 # ecosystem.config.js icindeki cwd mutlak yoldur; farkli bir dizine
 # kurduysaniz orayi da guncelleyin.
 echo "==> sunucu yeniden baslatiliyor"
-ssh "$HOST" "cd '$DIR' && (pm2 reload deploy/ecosystem.config.js --update-env || pm2 start deploy/ecosystem.config.js) && pm2 save"
+ssh "$HOST" "
+  mkdir -p '$VERI' /var/log/fourhit
+  cd '$DIR'
+  pm2 reload deploy/ecosystem.config.js --update-env 2>/dev/null \
+    || pm2 start deploy/ecosystem.config.js
+  pm2 save
+"
 
-# --- 4. kontrol -----------------------------------------------------------
+# --- 5. kontrol -----------------------------------------------------------
 echo "==> saglik kontrolu"
-sleep 2
-ssh "$HOST" "curl -fsS http://127.0.0.1:8080/health" && echo
-echo
-echo "==> bitti"
-echo "    gunluk:  ssh $HOST 'pm2 logs fourhit --lines 50'"
-echo "    durum :  ssh $HOST 'pm2 status'"
-
-# ---------------------------------------------------------------- ILK KURULUM
-#
-# Sunucuda yalnizca BIR KEZ yapilacaklar:
-#
-#   # node ve pm2
-#   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
-#   apt-get install -y nodejs nginx
-#   npm install -g pm2
-#   mkdir -p /var/log/fourhit
-#
-#   # nginx
-#   cp /var/www/fourhit/deploy/nginx.conf /etc/nginx/sites-available/fourhit
-#   # server_name satirini kendi alan adinizla degistirin
-#   ln -sf /etc/nginx/sites-available/fourhit /etc/nginx/sites-enabled/fourhit
-#   nginx -t && systemctl reload nginx
-#
-#   # HTTPS (magaza surumu icin ZORUNLU: WebView yalnizca wss:// kabul eder)
-#   apt-get install -y certbot python3-certbot-nginx
-#   certbot --nginx -d oyun.ornek.com
-#
-#   # pm2'yi acilista baslat
-#   pm2 startup && pm2 save
+sleep 3
+if ssh "$HOST" "curl -fsS http://127.0.0.1:$PORT/health"; then
+  echo
+  echo
+  echo "==> BITTI. Oyun ayakta."
+  echo "    adres  :  http://${HOST#*@}:$PORT"
+  echo "    gunluk :  ssh $HOST 'pm2 logs fourhit --lines 50'"
+  echo "    durum  :  ssh $HOST 'pm2 status'"
+else
+  echo
+  echo "!!! SAGLIK KONTROLU BASARISIZ" >&2
+  echo "    gunluge bakin :  ssh $HOST 'pm2 logs fourhit --lines 80 --err'" >&2
+  echo "    hesap yedegi  :  $VERI/yedek/ altinda duruyor" >&2
+  exit 1
+fi

@@ -1410,3 +1410,10 @@ body.is-gold .board-name {
 @media (max-width: 400px) {
   .acc-sum { grid-template-columns: repeat(2, 1fr); }
 }
+
+/* Baglanti olarak kullanilan dugme (gizlilik metni gibi gercek sayfalara
+ * gidenler <a> olmali: uzun basip yeni sekmede acmak calismali). */
+a.btn {
+  display: block; text-align: center; text-decoration: none;
+  line-height: normal;
+}

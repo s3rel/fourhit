@@ -5,7 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
 <title>FourHit</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f74e8'/%3E%3Ccircle cx='11' cy='11' r='5' fill='%23ffd42a'/%3E%3Ccircle cx='21' cy='21' r='5' fill='%23ff3b5c'/%3E%3C/svg%3E">
+<meta name="description" content="Dort tasi yan yana diz. Gunluk turnuva, 30 kupalik koleksiyon ve sunucu hakemli online maclar.">
+
+<!-- Uygulama olarak kurulabilmesi icin (telefon ana ekrani, magaza sarmalayicisi) -->
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/ikon-32.png" sizes="32x32">
+<link rel="icon" href="assets/ikon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="assets/ikon-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FourHit">
+<meta name="mobile-web-app-capable" content="yes">
+
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -127,7 +138,7 @@
       <div class="acc-sum" id="acc-sum"></div>
 
       <!-- konuk hesap: kullanici adi + sifre belirle -->
-      <div class="acc-box" id="acc-guest" hidden>
+      <form class="acc-box" id="acc-guest" hidden onsubmit="return false">
         <h3 class="acc-title">HESABINI KORU</h3>
         <p class="hint">Telefonunu degistirsen bile kariyerin ve koleksiyonun seninle gelsin.</p>
         <input class="name-input small" id="acc-user" maxlength="16" placeholder="Kullanici adi"
@@ -135,10 +146,10 @@
         <input class="name-input small" id="acc-pass" maxlength="64" type="password"
                placeholder="Sifre (en az 4)" autocomplete="new-password">
         <button class="btn btn-primary" data-action="accClaim" id="acc-claim-btn">KAYDET</button>
-      </div>
+      </form>
 
       <!-- korumali hesap: sifre degistir / cikis -->
-      <div class="acc-box" id="acc-safe" hidden>
+      <form class="acc-box" id="acc-safe" hidden onsubmit="return false">
         <h3 class="acc-title">SIFRENI DEGISTIR</h3>
         <input class="name-input small" id="acc-old" maxlength="64" type="password"
                placeholder="Eski sifre" autocomplete="current-password">
@@ -146,10 +157,10 @@
                placeholder="Yeni sifre" autocomplete="new-password">
         <button class="btn" data-action="accPass" id="acc-pass-btn">DEGISTIR</button>
         <button class="btn btn-ghost" data-action="accLogout" id="acc-logout-btn">BU CIHAZDAN CIK</button>
-      </div>
+      </form>
 
       <!-- baska cihazdaki hesaba gir -->
-      <div class="acc-box" id="acc-login" hidden>
+      <form class="acc-box" id="acc-login" hidden onsubmit="return false">
         <h3 class="acc-title">BASKA CIHAZDAKI HESABIM</h3>
         <p class="hint">Daha once bir hesap actiysan buradan gir. Bu cihazdaki konuk ilerleme kalir, hesaba karismaz.</p>
         <input class="name-input small" id="acc-luser" maxlength="16" placeholder="Kullanici adi"
@@ -157,7 +168,7 @@
         <input class="name-input small" id="acc-lpass" maxlength="64" type="password"
                placeholder="Sifre" autocomplete="current-password">
         <button class="btn" data-action="accLogin" id="acc-login-btn">GIRIS YAP</button>
-      </div>
+      </form>
 
       <p class="credit">
         Sifren sunucuda duz metin olarak tutulmaz. Hesap yalnizca oyun
@@ -284,6 +295,15 @@
         <div class="seg" id="seg-sound">
           <button class="seg-btn" data-set="muted" data-value="0">ACIK</button>
           <button class="seg-btn" data-set="muted" data-value="1">KAPALI</button>
+        </div>
+      </div>
+
+      <div class="setting">
+        <h3 class="setting-q">Hesap ve gizlilik</h3>
+        <p class="setting-note">Ilerlemen sunucudaki hesabinda durur. Hangi verilerin tutuldugunu gizlilik metninde gorebilirsin.</p>
+        <div class="menu">
+          <button class="btn" data-go="account">HESABIM</button>
+          <a class="btn btn-ghost" href="gizlilik.html">GIZLILIK POLITIKASI</a>
         </div>
       </div>
 
@@ -533,5 +553,19 @@
 <script src="js/ui.js"></script>
 <script src="js/screens.js"></script>
 <script src="js/main.js"></script>
+
+<!-- Servis iscisi: oyun cevrimdisi da acilsin ve ikinci acilis hizli olsun.
+     Kayit yalnizca https (ya da localhost) altinda calisir; dosyadan acilan
+     surumde sessizce atlanir. -->
+<script>
+(function () {
+  if (!('serviceWorker' in navigator)) return;
+  if (location.protocol !== 'https:' && location.hostname !== 'localhost'
+      && location.hostname !== '127.0.0.1') return;
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js').catch(function () { /* onbelleksiz de calisir */ });
+  });
+})();
+</script>
 </body>
 </html>

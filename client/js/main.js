@@ -1640,6 +1640,15 @@
     if (sessionStorage.getItem('fourhit.token')) ensureNet();
   } catch (e) { /* sessionStorage kapali olabilir */ }
 
+  /* Uygulama kisayollari (manifest.webmanifest -> shortcuts): telefonun
+   * simgesine uzun basip "Gunun turnuvasi" secildiginde dogrudan o ekran
+   * acilir. Ad henuz sorulmadiysa once ad ekrani gelir, kisayol yok sayilir. */
+  if (S.name) {
+    const git = new URLSearchParams(location.search).get('git');
+    if (git === 'tourney') { ensureNet(); renderTourney(); UI.show('tourney'); }
+    else if (git === 'online') { ensureNet(); UI.onlineMode('menu'); UI.show('online'); }
+  }
+
   app.view = view;
   root.FourHit = app;   // hata ayiklama kolayligi
 })(typeof self !== 'undefined' ? self : this);
