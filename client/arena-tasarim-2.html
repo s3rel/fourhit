@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<title>FourHit &mdash; Arena Zemini, 2. Tur</title>
+<link rel="icon" href="assets/ikon-32.png">
+<link rel="stylesheet" href="css/style.css">
+<style>
+/* Ikinci tur secenekler. Hepsinin ortak kurali: GOZ YORMAYACAK.
+   - hareket yavas ve donemsiz (ani sicrama yok)
+   - zit renk yok, her sey arenanin kendi paletinde
+   - tablanin durdugu MERKEZ sakin kalir, hareket kenarlara itilir       */
+html, body { overflow: auto; height: auto; }
+body { background: #070a18; }
+.a-wrap { max-width: 1400px; margin: 0 auto; padding: 26px 16px 100px; }
+.a-top { text-align: center; margin-bottom: 8px; }
+.a-top h1 { font-size: clamp(22px, 5vw, 34px); margin: 0 0 6px; letter-spacing: 3px; }
+.a-top h1 span { color: var(--p1); }
+.a-top p { color: var(--muted); font-size: 13.5px; line-height: 1.65; margin: 0 auto 6px; max-width: 78ch; }
+.a-top .vurgu { color: #ffd766; }
+
+.a-stil { border: 1px solid var(--line); border-radius: 18px; margin-top: 22px;
+          background: rgba(10,14,32,.5); overflow: hidden; }
+.a-stil.secili { border-color: #ffd766; box-shadow: 0 0 0 2px rgba(255,215,102,.25); }
+.a-stil.cepte { border-color: rgba(47,174,107,.45); }
+.a-stil-head { padding: 15px 18px 12px; border-bottom: 1px solid var(--line); }
+.a-kod { float: right; font-size: 11px; font-weight: 900; letter-spacing: 1px;
+         background: rgba(255,255,255,.08); padding: 3px 9px; border-radius: 999px; }
+.a-rozet { float: right; margin-right: 7px; font-size: 10px; font-weight: 900;
+           letter-spacing: 1px; padding: 3px 9px; border-radius: 999px;
+           background: rgba(47,174,107,.2); color: #7ae2ab; }
+.a-stil-head b { font-size: 14px; letter-spacing: 2px; color: var(--accent); display: block; }
+.a-stil-head em { font-style: normal; font-size: 12px; color: var(--muted);
+                  display: block; margin-top: 5px; line-height: 1.6; max-width: 84ch; }
+.a-olcu { display: inline-block; margin-top: 7px; font-size: 10.5px; letter-spacing: .6px;
+          color: var(--muted); background: rgba(255,255,255,.05);
+          padding: 3px 9px; border-radius: 7px; }
+.a-satir { display: grid; gap: 12px; padding: 14px;
+           grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+.a-hucre { border-radius: 13px; overflow: hidden; border: 1px solid var(--line); position: relative; }
+.a-hucre canvas { display: block; width: 100%; height: 215px; }
+.a-ad { position: absolute; left: 10px; top: 9px; z-index: 2; font-size: 10px;
+        font-weight: 900; letter-spacing: 2px; background: rgba(5,8,20,.6);
+        padding: 4px 9px; border-radius: 999px; }
+.a-tabla { position: absolute; left: 50%; top: 52%; transform: translate(-50%,-50%);
+           z-index: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+           padding: 8px; border-radius: 10px; opacity: .92; }
+.a-tabla i { width: 17px; height: 17px; border-radius: 50%;
+             background: rgba(4,10,24,.86); box-shadow: inset 0 1px 2px rgba(0,0,0,.6); }
+.a-stil-foot { padding: 12px 18px 18px; border-top: 1px solid var(--line); }
+.a-sec { width: 100%; padding: 12px; border-radius: 11px; border: 0; cursor: pointer;
+         font: inherit; font-weight: 900; letter-spacing: 1.4px; font-size: 13px;
+         background: rgba(122,162,255,.18); color: var(--ink); }
+.a-sec:hover { background: rgba(122,162,255,.3); }
+.a-stil.secili .a-sec { background: #ffd766; color: #241a06; }
+.a-sonuc { position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+           background: rgba(8,12,28,.96); border-top: 1px solid var(--line);
+           padding: 13px 16px; text-align: center; font-size: 13.5px; }
+.a-sonuc b { color: #ffd766; }
+</style>
+</head>
+<body>
+<div class="a-wrap">
+  <div class="a-top">
+    <h1>ARENA ZEMINI &mdash; <span>2. TUR</span></h1>
+    <p>
+      Hepsi <b>goz yormamak</b> uzere kuruldu: yavas ve donemsiz hareket, zit renk yok,
+      her sey arenanin kendi paletinde. Tablanin durdugu <b>merkez sakin kalir</b>,
+      hareket kenarlara itilir. Her kutunun altinda hareketin olculen siddeti yazili
+      (1.2 saniyede piksel basina ortalama renk degisimi).
+    </p>
+    <p class="vurgu">Begendigin stilin altindaki dugmeye bas, harfini bana soyle.</p>
+  </div>
+  <div id="stiller"></div>
+</div>
+<div class="a-sonuc" id="sonuc">Henuz secim yapilmadi &mdash; bir stile tikla.</div>
+
+<script src="js/config.js"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.CONFIG;
+  const ARENALAR = C.ARENAS;
+
+  function hexToRgb(h) {
+    const v = h.replace('#', '');
+    return [parseInt(v.slice(0,2),16), parseInt(v.slice(2,4),16), parseInt(v.slice(4,6),16)];
+  }
+  function rgba(c, a) { return 'rgba(' + (c[0]|0) + ',' + (c[1]|0) + ',' + (c[2]|0) + ',' + a + ')'; }
+  function karis(a, b, t) { return [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, a[2]+(b[2]-a[2])*t]; }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  /* Merkezde 0, kenarlarda 1: tablanin uzerinde hareket sonumlensin diye. */
+  function kenar(x, y, W, H) {
+    const dx = (x - W/2) / (W/2), dy = (y - H/2) / (H/2);
+    const d = Math.min(1, Math.sqrt(dx*dx + dy*dy) / 1.1);
+    return 0.18 + 0.82 * d * d;
+  }
+
+  /* Her stilin ortak zemini: arenanin dikey gecisi + tek yumusak parlama. */
+  function taban(x, th, W, H, t, parlakYer) {
+    const deep = hexToRgb(th.bgDeep), mid = hexToRgb(th.bgMid), gA = hexToRgb(th.glowA);
+    const g = x.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, rgba(deep, 1));
+    g.addColorStop(1, rgba(mid, 1));
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    const py = parlakYer === undefined ? 0.78 : parlakYer;
+    const rg = x.createRadialGradient(W*0.5, H*py, 0, W*0.5, H*py, Math.max(W,H)*0.75);
+    rg.addColorStop(0, rgba(gA, .34));
+    rg.addColorStop(1, rgba(gA, 0));
+    x.fillStyle = rg; x.fillRect(0, 0, W, H);
+  }
+
+  /* Merkezi sakinlestiren son kat: tabla alanindaki her seyi bastirir. */
+  function merkeziSakinlestir(x, W, H, guc) {
+    const v = x.createRadialGradient(W/2, H*0.5, 0, W/2, H*0.5, Math.max(W,H)*0.55);
+    v.addColorStop(0, 'rgba(3,6,16,' + (guc === undefined ? 0.34 : guc) + ')');
+    v.addColorStop(1, 'rgba(3,6,16,0)');
+    x.fillStyle = v; x.fillRect(0, 0, W, H);
+  }
+
+  /* =================================================================== B2
+   * Tematik parcaciklar - GELISTIRILMIS
+   *
+   * Ilk surumde parcaciklar tek katmandaydi, hepsi ayni boy ve parlaklikta
+   * ve ekranin her yerinde esit yogunluktaydi; lav kivilcimlari tablanin
+   * uzerinde gozu yoruyordu. Simdi uc derinlik katmani var (uzak kucuk ve
+   * sonuk, yakin iri ve yumusak), yogunluk kenarlara agirlikli ve en parlak
+   * deger belirgin sekilde dusuruldu.
+   */
+  const B2 = {
+    kod: 'B+', cepte: true,
+    ad: 'TEMATIK PARCACIKLAR — gelistirilmis',
+    not: 'Senin cepte tuttugun stil. Uc derinlik katmani eklendi: uzaktakiler ' +
+         'kucuk, sonuk ve yavas; yakindakiler iri ve yumusak. Yogunluk kenarlara ' +
+         'kaydirildi, en parlak deger yariya indirildi, lav kivilcimi artik ' +
+         'yukselirken soner. DERIN baloncuk, LAV kor, ZIRVE kar.',
+    kur(th) {
+      const n = 54;
+      return { ps: Array.from({length: n}, () => {
+        const k = Math.random();                       // 0 uzak, 1 yakin
+        return {
+          x: Math.random(), y: Math.random(), k,
+          r: 0.003 + k * 0.011,
+          v: (0.018 + k * 0.045),
+          sway: rnd(.15, .5), ph: Math.random() * 6.28,
+          a: 0.18 + k * 0.42
+        };
+      }) };
+    },
+    ciz(x, th, W, H, t, dt, d) {
+      taban(x, th, W, H, t, th.id === 'lav' ? 0.92 : 0.72);
+      const tur = th.id, acc = hexToRgb(th.accent);
+      const uzun = Math.max(W, H);
+
+      for (const p of d.ps) {
+        p.ph += dt * p.sway;
+        const yon = tur === 'zirve' ? 1 : -1;
+        p.y += yon * p.v * dt;
+        p.x += Math.cos(p.ph) * 0.0006 * (0.4 + p.k);
+        if (p.y < -0.06) { p.y = 1.06; p.x = Math.random(); }
+        if (p.y > 1.06) { p.y = -0.06; p.x = Math.random(); }
+
+        const px = p.x * W, py = p.y * H, pr = p.r * uzun;
+        // kenar agirligi + yakinlik: merkezde ve uzakta sonuk
+        let a = p.a * kenar(px, py, W, H);
+
+        if (tur === 'derin') {
+          // baloncuk: ince halka, ici neredeyse bos
+          x.strokeStyle = rgba(acc, a * .42);
+          x.lineWidth = Math.max(0.6, pr * 0.22);
+          x.beginPath(); x.arc(px, py, pr, 0, 6.28); x.stroke();
+          x.fillStyle = rgba(acc, a * .07);
+          x.beginPath(); x.arc(px, py, pr, 0, 6.28); x.fill();
+        } else if (tur === 'lav') {
+          // kor: yukseldikce soner (dogal ve gozu yormaz)
+          a *= Math.max(0, Math.min(1, p.y * 1.25));
+          const kor = karis([255, 214, 150], acc, 0.55);
+          const lg = x.createRadialGradient(px, py, 0, px, py, pr * 2.6);
+          lg.addColorStop(0, rgba(kor, a * .72));
+          lg.addColorStop(.45, rgba(acc, a * .30));
+          lg.addColorStop(1, rgba(acc, 0));
+          x.fillStyle = lg;
+          x.beginPath(); x.arc(px, py, pr * 2.6, 0, 6.28); x.fill();
+        } else {
+          // kar: yumusak kenarli, soguk beyaz
+          const kar = karis([226, 234, 255], acc, 0.25);
+          const sg = x.createRadialGradient(px, py, 0, px, py, pr * 1.9);
+          sg.addColorStop(0, rgba(kar, a * .65));
+          sg.addColorStop(1, rgba(kar, 0));
+          x.fillStyle = sg;
+          x.beginPath(); x.arc(px, py, pr * 1.9, 0, 6.28); x.fill();
+        }
+      }
+      merkeziSakinlestir(x, W, H, 0.30);
+    }
+  };
+
+  /* =================================================================== E
+   * Sis katmanlari: hareket var ama sekil yok. Goz takip edecek bir nesne
+   * bulamadigi icin en az yorulan secenek.
+   */
+  const E = {
+    kod: 'E',
+    ad: 'SIS KATMANLARI — takip edilecek nesne yok',
+    not: 'Dort yumusak sis bandi birbirinden farkli hizda suzulur. Gozun takip ' +
+         'edebilecegi kenar ya da nokta yok, bu yuzden en az yoran secenek. ' +
+         'DERIN su katmanlari, LAV alttan aydinlanan duman, ZIRVE soguk bulut.',
+    kur() {
+      return { b: Array.from({length: 4}, (_, i) => ({
+        y: i / 4, v: 0.012 + i * 0.008, kal: 0.16 + (i % 2) * 0.10, ph: i * 1.7
+      })) };
+    },
+    ciz(x, th, W, H, t, dt, d) {
+      taban(x, th, W, H, t, th.id === 'lav' ? 1.0 : 0.7);
+      const tur = th.id, acc = hexToRgb(th.accent), gA = hexToRgb(th.glowA);
+      const renk = tur === 'lav' ? karis([70, 32, 14], gA, .5)
+                 : tur === 'derin' ? karis(acc, [10, 40, 60], .55)
+                 : karis([210, 220, 255], acc, .35);
+
+      for (const b of d.b) {
+        b.y += b.v * dt * (tur === 'zirve' ? -1 : 1);
+        if (b.y > 1.25) b.y = -0.25;
+        if (b.y < -0.25) b.y = 1.25;
+        const salin = Math.sin(t * 0.25 + b.ph) * 0.03;
+        const py = (b.y + salin) * H;
+        const kal = b.kal * H;
+        const lg = x.createLinearGradient(0, py - kal, 0, py + kal);
+        lg.addColorStop(0, rgba(renk, 0));
+        lg.addColorStop(.5, rgba(renk, tur === 'lav' ? .20 : .14));
+        lg.addColorStop(1, rgba(renk, 0));
+        x.fillStyle = lg;
+        x.fillRect(0, py - kal, W, kal * 2);
+      }
+      if (tur === 'lav') {
+        // dumanin altindan vuran kor isigi
+        const rg = x.createRadialGradient(W*.5, H*1.05, 0, W*.5, H*1.05, H*.85);
+        rg.addColorStop(0, rgba(karis([255,150,60], acc, .4), .30 + Math.sin(t*.5)*.04));
+        rg.addColorStop(1, rgba(acc, 0));
+        x.fillStyle = rg; x.fillRect(0, 0, W, H);
+      }
+      merkeziSakinlestir(x, W, H, 0.26);
+    }
+  };
+
+  /* =================================================================== F
+   * Tek buyuk form: ekranda tek bir yavas nesne. Sinema hissi, dusuk yogunluk.
+   */
+  const F = {
+    kod: 'F',
+    ad: 'TEK BUYUK FORM — ekranda yalnizca bir sey oluyor',
+    not: 'Her arenada tek bir buyuk ve yavas oge: DERIN\'de dipten gecen koyu bir ' +
+         'siluet, LAV\'da nefes alan magma kubbesi, ZIRVE\'de altta suzulen bulut ' +
+         'denizi. Dikkat tek noktada toplanir ve o nokta tablanin disindadir.',
+    kur() { return { p: Math.random() }; },
+    ciz(x, th, W, H, t, dt, d) {
+      const tur = th.id;
+      taban(x, th, W, H, t, tur === 'lav' ? 1.0 : 0.72);
+      const acc = hexToRgb(th.accent), deep = hexToRgb(th.bgDeep);
+
+      if (tur === 'derin') {
+        // dipte agir agir gecen siluet
+        d.p += dt * 0.035; if (d.p > 1.5) d.p = -0.5;
+        const cx = d.p * W, cy = H * (0.76 + Math.sin(t * 0.3) * 0.03);
+        x.fillStyle = rgba(karis(deep, [0,0,0], .5), .55);
+        x.beginPath();
+        x.ellipse(cx, cy, W * 0.30, H * 0.085, Math.sin(t*0.3) * 0.08, 0, 6.28);
+        x.fill();
+        x.beginPath();
+        x.ellipse(cx - W * 0.26, cy - H * 0.02, W * 0.09, H * 0.045, -0.5, 0, 6.28);
+        x.fill();
+        // tepeden inen tek isik sutunu
+        const lg = x.createLinearGradient(W*0.5, 0, W*0.62, H);
+        lg.addColorStop(0, rgba(acc, .13)); lg.addColorStop(1, rgba(acc, 0));
+        x.fillStyle = lg;
+        x.beginPath(); x.moveTo(W*.38, 0); x.lineTo(W*.60, 0);
+        x.lineTo(W*.78, H); x.lineTo(W*.22, H); x.closePath(); x.fill();
+      } else if (tur === 'lav') {
+        const nefes = 0.5 + 0.5 * Math.sin(t * 0.42);
+        const kubbeY = H * 1.08;
+        const rg = x.createRadialGradient(W*.5, kubbeY, 0, W*.5, kubbeY, H * (0.85 + nefes*0.08));
+        rg.addColorStop(0, rgba(karis([255,170,70], acc, .35), .55 + nefes * .12));
+        rg.addColorStop(.55, rgba(acc, .16));
+        rg.addColorStop(1, rgba(acc, 0));
+        x.fillStyle = rg; x.fillRect(0, 0, W, H);
+        // kubbenin koyu kenari
+        x.fillStyle = rgba(karis(deep, [0,0,0], .45), .9);
+        x.beginPath();
+        x.ellipse(W*.5, H*1.16, W*.72, H*.34, 0, 0, 6.28);
+        x.fill();
+      } else {
+        // bulut denizi: iki yavas katman
+        d.p += dt * 0.02; if (d.p > 2) d.p -= 2;
+        for (let k = 0; k < 2; k++) {
+          const yy = H * (0.72 + k * 0.13);
+          const kay = (d.p * (k ? 0.6 : 1) * W) % (W * 2);
+          x.fillStyle = rgba(karis([180, 190, 235], acc, .3), k ? .14 : .20);
+          x.beginPath(); x.moveTo(-W, H);
+          for (let i = 0; i <= 30; i++) {
+            const px = (i / 30) * W * 2 - kay;
+            x.lineTo(px, yy - Math.sin(i * 0.8 + k) * H * 0.035);
+          }
+          x.lineTo(W * 2, H); x.closePath(); x.fill();
+        }
+      }
+      merkeziSakinlestir(x, W, H, 0.28);
+    }
+  };
+
+  /* =================================================================== G
+   * Dokulu yuzey: hareket neredeyse yok, derinligi DOKU verir.
+   */
+  const G = {
+    kod: 'G',
+    ad: 'DOKULU YUZEY — hareket degil, malzeme',
+    not: 'Zemin durur gibi durur: tek hareket, dakikada bir gecen cok sonuk bir ' +
+         'isik kaymasi. Derinligi dokunun kendisi verir — DERIN\'de su kirinimi agi, ' +
+         'LAV\'da catlamis bazalt, ZIRVE\'de buz grenleri. Hareketten rahatsiz ' +
+         'olanlar icin en guvenli secenek.',
+    kur(th) {
+      // doku bir kez uretilir, her karede yeniden cizilmez
+      return { doku: null, p: 0 };
+    },
+    ciz(x, th, W, H, t, dt, d) {
+      taban(x, th, W, H, t, 0.78);
+      const tur = th.id, acc = hexToRgb(th.accent);
+
+      if (!d.doku || d.dw !== Math.round(W) || d.dh !== Math.round(H)) {
+        d.dw = Math.round(W); d.dh = Math.round(H);
+        const c = document.createElement('canvas');
+        c.width = d.dw; c.height = d.dh;
+        const p = c.getContext('2d');
+        p.strokeStyle = rgba(acc, .16); p.fillStyle = rgba(acc, .13);
+        if (tur === 'derin') {
+          p.lineWidth = 1;
+          for (let i = 0; i < 26; i++) {
+            p.beginPath();
+            for (let j = 0; j <= 40; j++) {
+              const px = (j / 40) * W;
+              const py = (i / 26) * H + Math.sin(j * .5 + i) * H * .016 + Math.cos(j * .23 + i * 2) * H * .01;
+              j ? p.lineTo(px, py) : p.moveTo(px, py);
+            }
+            p.stroke();
+          }
+        } else if (tur === 'lav') {
+          p.lineWidth = 1.2;
+          for (let i = 0; i < 30; i++) {
+            let px = Math.random() * W, py = Math.random() * H;
+            p.beginPath(); p.moveTo(px, py);
+            for (let j = 0; j < 5; j++) {
+              px += rnd(-W*.10, W*.10); py += rnd(-H*.10, H*.10);
+              p.lineTo(px, py);
+            }
+            p.stroke();
+          }
+        } else {
+          for (let i = 0; i < 420; i++) {
+            const px = Math.random() * W, py = Math.random() * H;
+            p.globalAlpha = rnd(.12, .5);
+            p.fillRect(px, py, 1.4, 1.4);
+          }
+          p.globalAlpha = 1;
+        }
+        d.doku = c;
+      }
+      x.globalAlpha = 0.55;
+      x.drawImage(d.doku, 0, 0, W, H);
+      x.globalAlpha = 1;
+
+      // tek yavas isik kaymasi
+      d.p += dt * 0.045; if (d.p > 1.6) d.p = -0.6;
+      const sx = d.p * W;
+      const lg = x.createLinearGradient(sx - W*.3, 0, sx + W*.3, H);
+      lg.addColorStop(0, rgba(acc, 0));
+      lg.addColorStop(.5, rgba(acc, .07));
+      lg.addColorStop(1, rgba(acc, 0));
+      x.fillStyle = lg; x.fillRect(0, 0, W, H);
+
+      merkeziSakinlestir(x, W, H, 0.24);
+    }
+  };
+
+  /* =================================================================== H
+   * Ufuk: tek bir yatay cizgi ve onun atmosferi. Dikey hareket yok.
+   */
+  const H2 = {
+    kod: 'H',
+    ad: 'UFUK — tek yatay cizgi, dikey hareket yok',
+    not: 'Ekranin altinda tek bir ufuk ve uzerinde yavasca parlayan bir atmosfer. ' +
+         'DERIN\'de yukarida su yuzeyi, LAV\'da lav golu, ZIRVE\'de dag hatti ve ay. ' +
+         'Dikey hareket olmadigi icin tablaya dusen taslarla hic yarismaz — ' +
+         'oyun sirasinda en az karisan secenek.',
+    kur() { return { p: 0 }; },
+    ciz(x, th, W, H, t, dt, d) {
+      const tur = th.id;
+      const deep = hexToRgb(th.bgDeep), mid = hexToRgb(th.bgMid), acc = hexToRgb(th.accent);
+      const ufuk = tur === 'derin' ? H * 0.22 : H * 0.74;
+
+      // gokyuzu / su ustu
+      const g1 = x.createLinearGradient(0, 0, 0, ufuk);
+      const ust = tur === 'derin' ? karis(acc, deep, .55)
+                : tur === 'lav' ? karis(deep, [0,0,0], .3)
+                : karis(deep, [30, 20, 70], .4);
+      g1.addColorStop(0, rgba(ust, 1));
+      g1.addColorStop(1, rgba(karis(ust, mid, .6), 1));
+      x.fillStyle = g1; x.fillRect(0, 0, W, ufuk);
+
+      // asagisi
+      const g2 = x.createLinearGradient(0, ufuk, 0, H);
+      g2.addColorStop(0, rgba(karis(mid, deep, .2), 1));
+      g2.addColorStop(1, rgba(deep, 1));
+      x.fillStyle = g2; x.fillRect(0, ufuk, W, H - ufuk);
+
+      // ufuk parlamasi (yavas nefes)
+      const nefes = 0.5 + 0.5 * Math.sin(t * 0.38);
+      const ug = x.createLinearGradient(0, ufuk - H*.18, 0, ufuk + H*.18);
+      ug.addColorStop(0, rgba(acc, 0));
+      ug.addColorStop(.5, rgba(acc, .16 + .07 * nefes));
+      ug.addColorStop(1, rgba(acc, 0));
+      x.fillStyle = ug; x.fillRect(0, ufuk - H*.18, W, H*.36);
+
+      if (tur === 'derin') {
+        // su yuzeyinin dalgalanmasi + inen isik
+        x.strokeStyle = rgba(acc, .22); x.lineWidth = 1.4;
+        x.beginPath();
+        for (let i = 0; i <= 60; i++) {
+          const px = (i/60) * W;
+          const py = ufuk + Math.sin(i * .5 + t * 1.1) * H * .012;
+          i ? x.lineTo(px, py) : x.moveTo(px, py);
+        }
+        x.stroke();
+        for (let i = 0; i < 3; i++) {
+          const px = W * (0.22 + i * 0.28) + Math.sin(t * .3 + i) * W * .02;
+          const lg = x.createLinearGradient(px, ufuk, px, H);
+          lg.addColorStop(0, rgba(acc, .12)); lg.addColorStop(1, rgba(acc, 0));
+          x.fillStyle = lg;
+          x.beginPath(); x.moveTo(px - W*.03, ufuk); x.lineTo(px + W*.03, ufuk);
+          x.lineTo(px + W*.11, H); x.lineTo(px - W*.11, H); x.closePath(); x.fill();
+        }
+      } else if (tur === 'lav') {
+        // lav golunun yuzeyi: cok yavas akan kor damarlar
+        d.p += dt * 0.03;
+        for (let i = 0; i < 5; i++) {
+          const yy = ufuk + (i + 1) * (H - ufuk) / 6;
+          const kay = Math.sin(t * .22 + i) * W * .08;
+          x.strokeStyle = rgba(karis([255,160,60], acc, .4), .10 + .05 * Math.sin(t*.4+i));
+          x.lineWidth = 2 + i;
+          x.beginPath();
+          for (let j = 0; j <= 30; j++) {
+            const px = (j/30) * W + kay;
+            const py = yy + Math.sin(j * .4 + i * 2 + d.p) * H * .012;
+            j ? x.lineTo(px, py) : x.moveTo(px, py);
+          }
+          x.stroke();
+        }
+      } else {
+        // dag hatti + ay
+        x.fillStyle = rgba(karis(deep, [0,0,0], .35), .95);
+        x.beginPath(); x.moveTo(0, H);
+        for (let i = 0; i <= 24; i++) {
+          const px = (i/24) * W;
+          const py = ufuk - Math.abs(Math.sin(i * .9)) * H * .13 - Math.sin(i*2.1) * H * .03;
+          x.lineTo(px, py);
+        }
+        x.lineTo(W, H); x.closePath(); x.fill();
+        const ay = W * 0.76, ayY = ufuk - H * 0.42;
+        const mg = x.createRadialGradient(ay, ayY, 0, ay, ayY, H * .16);
+        mg.addColorStop(0, rgba([235, 238, 255], .55));
+        mg.addColorStop(.25, rgba([200, 210, 255], .16));
+        mg.addColorStop(1, rgba(acc, 0));
+        x.fillStyle = mg; x.beginPath(); x.arc(ay, ayY, H*.16, 0, 6.28); x.fill();
+      }
+      merkeziSakinlestir(x, W, H, 0.30);
+    }
+  };
+
+  /* --------------------------------------------------------------- kur */
+  const STILLER = [B2, E, F, G, H2];
+  const kok = document.getElementById('stiller');
+  const sonuc = document.getElementById('sonuc');
+  const canlilar = [];
+
+  STILLER.forEach(st => {
+    const kutu = document.createElement('div');
+    kutu.className = 'a-stil' + (st.cepte ? ' cepte' : '');
+    kutu.innerHTML =
+      '<div class="a-stil-head"><span class="a-kod">' + st.kod + '</span>' +
+      (st.cepte ? '<span class="a-rozet">CEPTEKI</span>' : '') +
+      '<b>' + st.ad + '</b><em>' + st.not + '</em>' +
+      '<span class="a-olcu" data-olcu>hareket olculuyor…</span></div>' +
+      '<div class="a-satir"></div>' +
+      '<div class="a-stil-foot"><button class="a-sec">BUNU SEC  (' + st.kod + ')</button></div>';
+    const satir = kutu.querySelector('.a-satir');
+
+    ARENALAR.forEach(th => {
+      const h = document.createElement('div');
+      h.className = 'a-hucre';
+      const ad = document.createElement('span');
+      ad.className = 'a-ad'; ad.textContent = th.name; ad.style.color = th.accent;
+      const cv = document.createElement('canvas');
+      const tabla = document.createElement('div');
+      tabla.className = 'a-tabla'; tabla.style.background = th.face;
+      for (let i = 0; i < 15; i++) tabla.appendChild(document.createElement('i'));
+      h.appendChild(ad); h.appendChild(cv); h.appendChild(tabla);
+      satir.appendChild(h);
+      canlilar.push({ cv, th, st, durum: st.kur(th), kutu });
+    });
+
+    kutu.querySelector('.a-sec').addEventListener('click', () => {
+      document.querySelectorAll('.a-stil').forEach(e => e.classList.remove('secili'));
+      kutu.classList.add('secili');
+      sonuc.innerHTML = '';
+      sonuc.appendChild(document.createTextNode('Sectigin stil: '));
+      const b = document.createElement('b');
+      b.textContent = st.kod + ' — ' + st.ad;
+      sonuc.appendChild(b);
+      sonuc.appendChild(document.createTextNode('   ·   Bana "' + st.kod + '" yazman yeterli.'));
+    });
+    kok.appendChild(kutu);
+  });
+
+  function boyutla() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    for (const c of canlilar) {
+      const r = c.cv.getBoundingClientRect();
+      c.cv.width = Math.max(1, Math.round(r.width * dpr));
+      c.cv.height = Math.max(1, Math.round(r.height * dpr));
+      c.W = r.width; c.H = r.height; c.dpr = dpr;
+      if (c.durum) c.durum.doku = null;      // doku yeni boyutta yeniden uretilsin
+    }
+  }
+  window.addEventListener('resize', boyutla);
+  boyutla();
+
+  let son = 0;
+  function dongu(ts) {
+    const dt = son ? Math.min(0.05, (ts - son) / 1000) : 0.016;
+    son = ts;
+    const t = ts / 1000;
+    for (const c of canlilar) {
+      if (!c.W) continue;
+      const x = c.cv.getContext('2d');
+      x.setTransform(c.dpr, 0, 0, c.dpr, 0, 0);
+      c.st.ciz(x, c.th, c.W, c.H, t, dt, c.durum);
+    }
+    requestAnimationFrame(dongu);
+  }
+  requestAnimationFrame(dongu);
+
+  /* Hareket siddetini OLC: iddia degil, sayi. Her stilin ilk hucresinden
+     1.2 saniye arayla iki kare alinir ve piksel basina ortalama renk
+     degisimi yazilir. Mevcut zeminin olcumu ~3.5 idi. */
+  setTimeout(() => {
+    STILLER.forEach(st => {
+      const c = canlilar.find(z => z.st === st);
+      if (!c) return;
+      const oku = () => {
+        const k = document.createElement('canvas');
+        k.width = 90; k.height = 90;
+        const q = k.getContext('2d');
+        q.drawImage(c.cv, 0, 0, 90, 90);
+        return q.getImageData(0, 0, 90, 90).data;
+      };
+      const a = oku();
+      setTimeout(() => {
+        const b = oku();
+        let f = 0;
+        for (let i = 0; i < a.length; i += 4) {
+          f += Math.abs(a[i]-b[i]) + Math.abs(a[i+1]-b[i+1]) + Math.abs(a[i+2]-b[i+2]);
+        }
+        const deger = (f / (a.length / 4)).toFixed(2);
+        const et = c.kutu.querySelector('[data-olcu]');
+        if (et) et.textContent = 'hareket siddeti: ' + deger +
+          '   (mevcut zemin 3.55 — kucuk sayi = daha sakin)';
+      }, 1200);
+    });
+  }, 1500);
+})();
+</script>
+</body>
+</html>
