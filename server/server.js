@@ -151,6 +151,17 @@ function attachAccount(p, m) {
   let yeni = null;
   let acc = (kimlik && anahtar) ? accounts.auth(String(kimlik), String(anahtar)) : null;
 
+  /* Anahtar gelmediyse ve bu oturumun zaten bir hesabi varsa onu KORU.
+   * Tarayici depolamasi kapaliysa (gizli sekme, izin reddi) istemci anahtari
+   * saklayamaz; her yeniden baglanmada yeni hesap acmak hem oyuncunun o
+   * oturumdaki ilerlemesini silerdi hem de bos hesap yigardi. */
+  if (!acc && p.acc && !kimlik) {
+    p.name = m.name ? (accounts.rename(p.acc, m.name), p.acc.name) : p.acc.name;
+    applyPending(p, m.pending);
+    refreshRank(p);
+    return null;
+  }
+
   if (!acc) {
     const r = accounts.create(p.name, p.color);
     acc = r.acc;

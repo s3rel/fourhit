@@ -333,3 +333,27 @@ test('devasa mesaj baglantiyi dusurur, sunucu ayakta kalir', async () => {
   const r = await fetch('http://127.0.0.1:' + PORT + '/health');
   assert.equal(r.status, 200, 'sunucu ayakta kalmali');
 });
+
+test('depolamasi kapali istemci her baglantida yeni hesap acmaz', async () => {
+  // Gizli sekmede localStorage calismaz: istemci anahtari saklayamaz ve
+  // 'hello' icinde auth gonderemez. Oturum ayakta oldugu surece ayni hesap
+  // kullanilmali, yoksa oyuncunun o oturumdaki ilerlemesi her kopusta silinir.
+  const c = istemci('GIZLI');
+  await c.acikBekle();
+  c.gonder({ t: 'hello', name: 'GIZLI' });
+  const hosgeldin = await c.al('welcome');
+  const oturum = hosgeldin.token;
+  const ilk = await c.al('account');
+
+  c.gonder({ t: 'xp', reason: 'cpu', level: 'hard' });
+  await c.al('xp');
+
+  // Yeniden baglanma: oturum anahtari var, HESAP anahtari yok.
+  c.gonder({ t: 'hello', name: 'GIZLI', token: oturum });
+  await c.al('welcome');
+  const ikinci = await c.al('account');
+
+  assert.equal(ikinci.profile.id, ilk.profile.id, 'ayni hesap korunmali');
+  assert.equal(ikinci.profile.xp, 280, 'oturum icindeki ilerleme silinmemeli');
+  c.kapat();
+});
