@@ -332,10 +332,15 @@
         // Kendi macin icin izleme dugmesi gosterilmez: zaten oynuyorsun.
         const benimMacim = m.a === v.you || m.b === v.you;
         if (m.live && o.onWatch && !benimMacim) {
+          /* Bu dugme tabloda OYNANACAK tek seydir: kendi macini bitirmis
+           * oyuncunun elindeki yegane eylem. Kartin icinde silik bir serit
+           * olarak durdugunda goze carpmiyordu; artik kendi zemini,
+           * nabiz atan canli noktasi ve gercek bir oynat ucgeni var. */
           const w = el('button', 'bs-watch');
           w.type = 'button';
-          w.appendChild(el('i', 'bs-watch-ico', '▶'));
-          w.appendChild(document.createTextNode(T('tour.izle')));
+          w.appendChild(el('span', 'bs-watch-dot'));
+          w.appendChild(el('span', 'bs-watch-play'));
+          w.appendChild(el('span', 'bs-watch-text', T('tour.izle')));
           w.addEventListener('click', () => o.onWatch(si, mi));
           card.appendChild(w);
         }

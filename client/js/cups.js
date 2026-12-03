@@ -233,6 +233,25 @@
       ctx.fillStyle = ufuk;
       ctx.fillRect(X, Y, W, Hh);
 
+      /* ---- KAVIS (donel yuzey) ----
+       *
+       * Kupa bir torna isidir: yuvarlak bir govde. Goze dik bakan orta
+       * serit en parlak, kenarlara dogru yuzey donup kacar ve kararir.
+       * Butun gradyanlar dikey oldugu surece kupa duz bir levha gibi
+       * duruyordu; "gercekci" ile "boyali siluet" arasindaki fark buydu.
+       *
+       * Parlak serit ortada degil, ana isigin geldigi yone kaymistir. */
+      const kavis = ctx.createLinearGradient(bb.x, 0, bb.x + bb.w, 0);
+      kavis.addColorStop(0.00, 'rgba(0,0,0,.34)');        // sol siluet kenari
+      kavis.addColorStop(0.13, 'rgba(0,0,0,.10)');
+      kavis.addColorStop(0.30, 'rgba(255,255,255,.17)');  // parlak serit
+      kavis.addColorStop(0.42, 'rgba(255,255,255,.05)');
+      kavis.addColorStop(0.58, 'rgba(0,0,0,.08)');
+      kavis.addColorStop(0.80, 'rgba(0,0,0,.20)');
+      kavis.addColorStop(1.00, 'rgba(0,0,0,.38)');        // sag siluet kenari
+      ctx.fillStyle = kavis;
+      ctx.fillRect(X, Y, W, Hh);
+
       /* ---- ANA ISIK ----
        * Sol ustten gelen tek kaynak. Dar ve parlak: genis ve sonuk bir
        * parlama metali degil, mat boyayi anlatir. */
@@ -244,6 +263,24 @@
       key.addColorStop(0.60, 'rgba(255,255,255,0)');
       ctx.fillStyle = key;
       ctx.fillRect(X, Y, W, Hh);
+
+      /* ---- KESKIN YANSIMA ----
+       *
+       * Cilali metalin ayirt edici ozelligi, cevresindeki isigi KESKIN
+       * kenarli bir aks olarak gostermesidir. Yumusak gecisli parlamalar
+       * plastik anlatir; burada gecis bilerek sert tutuldu. Serit kavisin
+       * parlak bolgesine oturur, yoksa isik iki yerden geliyormus gibi
+       * olur. */
+      const aks = ctx.createLinearGradient(bb.x + bb.w * 0.22, 0, bb.x + bb.w * 0.40, 0);
+      aks.addColorStop(0.00, 'rgba(255,255,255,0)');
+      aks.addColorStop(0.46, 'rgba(255,255,255,0)');
+      aks.addColorStop(0.50, 'rgba(255,255,255,.30)');
+      aks.addColorStop(0.62, 'rgba(255,255,255,.30)');
+      aks.addColorStop(0.66, 'rgba(255,255,255,0)');
+      // Aks yalnizca govdenin orta yuksekliginde cizilir: ustte agiz,
+      // altta kaide var, oralarda yuzey baska yone bakiyor.
+      ctx.fillStyle = aks;
+      ctx.fillRect(X, bb.y + bb.h * 0.18, W, bb.h * 0.58);
 
       /* ---- KENAR ISIGI (rim light) ----
        * Ana isigin KARSI tarafindan gelen sogukca ikinci kaynak. Nesneyi
@@ -258,10 +295,14 @@
       /* ---- SICAK NOKTA ----
        * Ana isigin en parlak oldugu kucuk, yumusak leke. Gozun "parliyor"
        * dedigi yer tam olarak burasi. */
+      /* Parlama METALIN RENGINI tasir: altin bembeyaz parlamaz, isigi
+       * kendi tonuna boyar. Merkez beyaza yakin kalir (en parlak yer her
+       * metalde beyaza doymustur), cevresi palete doner. */
       const hx = bb.x + bb.w * 0.33, hy = bb.y + bb.h * 0.22;
       const hot = ctx.createRadialGradient(hx, hy, 0, hx, hy, Math.max(bb.w, bb.h) * 0.30);
-      hot.addColorStop(0, 'rgba(255,255,255,.42)');
-      hot.addColorStop(0.45, 'rgba(255,255,255,.10)');
+      hot.addColorStop(0, 'rgba(255,255,255,.46)');
+      hot.addColorStop(0.22, hexA(pal.a, 0.34));
+      hot.addColorStop(0.55, hexA(pal.a, 0.08));
       hot.addColorStop(1, 'rgba(255,255,255,0)');
       ctx.fillStyle = hot;
       ctx.fillRect(X, Y, W, Hh);
@@ -285,11 +326,26 @@
     }
     ctx.restore();
 
-    // ---- kenar isigi (maske disinda, cunku cizgi disa tasmali)
+    /* ---- KENAR ----
+     *
+     * Tek renk bir kontur nesneyi yassi birakir. Gercek bir kenarin
+     * isiga bakan yuzu aydinlik, ters yuzu karanliktir; kupaya kalinlik
+     * duygusunu veren sey bu fark. Capraz bir gradyanla tek cizgide
+     * ikisi birden verilir. */
     ctx.lineJoin = 'round';
-    ctx.lineWidth = Icons.BOX * 0.012;
-    ctx.strokeStyle = dim ? 'rgba(160,175,215,.30)' : pal.a;
-    ctx.globalAlpha = (alpha === undefined ? 1 : alpha) * (dim ? 1 : 0.55);
+    ctx.lineWidth = Icons.BOX * 0.013;
+    if (dim) {
+      ctx.strokeStyle = 'rgba(160,175,215,.30)';
+      ctx.globalAlpha = (alpha === undefined ? 1 : alpha);
+    } else {
+      const kn = ctx.createLinearGradient(bb.x, bb.y, bb.x + bb.w, bb.y + bb.h);
+      kn.addColorStop(0.00, hexA(pal.a, 0.95));   // sol ust: isiga bakan yuz
+      kn.addColorStop(0.42, hexA(pal.b, 0.60));
+      kn.addColorStop(0.72, 'rgba(0,0,0,.42)');   // sag alt: ters yuz
+      kn.addColorStop(1.00, 'rgba(0,0,0,.55)');
+      ctx.strokeStyle = kn;
+      ctx.globalAlpha = (alpha === undefined ? 1 : alpha) * 0.85;
+    }
     ctx.stroke(p);
 
     ctx.restore();
