@@ -76,7 +76,18 @@ echo "==> oyuncu hesaplari yedekleniyor"
 "
 
 # --- 2. dosyalari gonder --------------------------------------------------
+#
 # tar ile tek akis halinde gonderilir: Windows'ta rsync cogu zaman yok.
+#
+# ONCE YAN DIZINE ACILIR, SONRA YER DEGISTIRILIR. Eskiden akis dogrudan
+# $DIR uzerine aciliyordu; tar yalnizca UZERINE YAZAR, SILMEZ. Depodan
+# kaldirilan bir dosya bu yuzden sunucuda sonsuza kadar erisilebilir
+# kaliyordu - gecici turnuva tasarim sayfasi, isi bittikten sonra da
+# canli sunucuda durmaya devam etti.
+#
+# Yan dizin yontemi hem bunu cozer hem de yayini ATOMIK yapar: aktarim
+# yarida kalirsa $DIR'e hic dokunulmamis olur. Bagimliliklar tasinir,
+# yeniden indirilmez. Oyuncu verisi zaten $DIR disinda ($VERI) durur.
 echo "==> dosyalar kopyalaniyor"
 tar czf - \
   --exclude='node_modules' \
@@ -85,7 +96,18 @@ tar czf - \
   --exclude='*.log' \
   --exclude='.playwright-mcp' \
   client server deploy test README.md \
-| "${SSH[@]}" "$HOST" "mkdir -p '$DIR' && tar xzf - -C '$DIR'"
+| "${SSH[@]}" "$HOST" "set -e; rm -rf '$DIR.yeni'; mkdir -p '$DIR.yeni'; tar xzf - -C '$DIR.yeni'"
+
+"${SSH[@]}" "$HOST" "
+  set -e
+  if [ -d '$DIR/server/node_modules' ]; then
+    mv '$DIR/server/node_modules' '$DIR.yeni/server/node_modules'
+  fi
+  rm -rf '$DIR.eski'
+  if [ -d '$DIR' ]; then mv '$DIR' '$DIR.eski'; fi
+  mv '$DIR.yeni' '$DIR'
+  rm -rf '$DIR.eski'
+"
 
 # --- 3. bagimliliklar -----------------------------------------------------
 echo "==> uretim bagimliliklari kuruluyor"
