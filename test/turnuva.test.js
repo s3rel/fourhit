@@ -197,6 +197,19 @@ test('elenen oyuncu tabloda kalir, kalan maclari izler ve sampiyonu gorur',
   assert.equal(bitti.won, false, 'elenen oyuncu sampiyon olamaz');
   assert.equal(bitti.bracket.done, true, 'tablo tamamlanmis olmali');
 
+  /* ---- SUNUCU BOSA DUSTU MU? ----
+   *
+   * Turnuvada ayni anda uc yapay zeka odasi acilabiliyor. Biri kapanmaz ya
+   * da bir arama donmeye devam ederse sunucu bostayken de CPU yakar -
+   * gelistirme makinesinde bir is parcaciginin saatlerce %100'de kaldigi
+   * gorulmustu. Burada olculen sey sayfanin acilip acilmadigi degil,
+   * tablonun ARDINDAN geriye is kalip kalmadigi. */
+  const sonDurum = await fetch('http://127.0.0.1:' + PORT + '/health').then(r => r.json());
+  assert.equal(sonDurum.brackets, 0, 'tablo kapanmis olmali');
+  assert.equal(sonDurum.liveRooms, 0, 'canli oda kalmamali');
+  assert.equal(sonDurum.botRooms, 0, 'yapay zeka odasi kalmamali');
+  assert.equal(sonDurum.rooms, 0, 'hic oda kalmamali');
+
   c.kapat();
 });
 

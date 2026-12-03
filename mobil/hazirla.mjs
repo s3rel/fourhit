@@ -45,6 +45,11 @@ const ATILACAK = new Set([
   'arena-tasarim-2.html',
   'arena-tasarim-3.html',
   'ornek-tablo.js',
+  // Vitrin bir GELISTIRICI sayfasidir (kupalar, madalyalar, tablo ve tepki
+  // kiti yan yana). Oyunun parcasi degil; magaza paketinde yeri yok -
+  // inceleme sirasinda karsilarina cikmasinin da anlami yok.
+  'vitrin.html',
+  'vitrin.js',
   'sw.js'
 ]);
 

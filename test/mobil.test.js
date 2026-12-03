@@ -55,11 +55,23 @@ test('servis iscisi uygulamadan cikarilir', () => {
   fs.rmSync(d, { recursive: true, force: true });
 });
 
-test('gecici secim sayfalari ipa icine girmez', () => {
+/* Magaza paketine YALNIZCA oyun girer.
+ *
+ * Gecici secim sayfalari depodan kaldirildi; artik korunmasi gereken sey
+ * VITRIN: kupalari, madalyalari ve tabloyu yan yana gosteren bir
+ * GELISTIRICI sayfasi. Depoda duruyor (web'de ise yariyor) ama uygulamanin
+ * parcasi degil - inceleyenin karsisina cikmamali.
+ *
+ * NOT: eleme listesi dosya ADIYLA karsilastirilir, yolla degil
+ * (hazirla.mjs/kopyala). 'js/vitrin.js' yazmak hicbir seyi elemiyordu. */
+test('gelistirici sayfalari ipa icine girmez', () => {
   const d = uret('wss://ornek.test/ws');
-  for (const f of ['turnuva-tasarim.html', 'arena-tasarim.html', 'ornek-tablo.js']) {
+  for (const f of ['vitrin.html', 'js/vitrin.js', 'turnuva-tasarim.html', 'ornek-tablo.js']) {
     assert.equal(fs.existsSync(path.join(d, f)), false, f + ' kopyalanmamali');
   }
+  // Elemenin gercekten calistigini gormek icin: oyunun kendi sayfasi DURMALI
+  assert.ok(fs.existsSync(path.join(d, 'index.html')), 'oyunun kendisi kopyalanmali');
+  assert.ok(fs.existsSync(path.join(d, 'js', 'main.js')), 'oyunun kodu kopyalanmali');
   fs.rmSync(d, { recursive: true, force: true });
 });
 

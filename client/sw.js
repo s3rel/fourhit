@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const SURUM = 'v13';
+const SURUM = 'v14';
 const ONBELLEK = 'fourhit-' + SURUM;
 
 /* Uygulama kabugu: ilk kurulumda indirilen dosyalar. Listede olmayan bir
@@ -27,7 +27,6 @@ const ONBELLEK = 'fourhit-' + SURUM;
 const KABUK = [
   './',
   './index.html',
-  './vitrin.html',
   './gizlilik.html',
   './manifest.webmanifest',
   './css/style.css',
