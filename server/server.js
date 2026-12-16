@@ -362,6 +362,15 @@ function roundSpecFor(room) {
 }
 
 function startRound(room, keepStarter) {
+  /* Oda kapanmis olabilir. Bu islev cogu cagri yerinde 900 ms'lik bir
+   * setTimeout icinden calisiyor ve o zamanlayicilar odaya kaydedilmedigi
+   * icin closeRoom onlari iptal EDEMIYOR. Koruma olmazsa kapanmis oda
+   * yeniden canlanir: sira zamanlayicisi kurulur, bot aramasi baslar ve
+   * kimse izlemiyorken CPU yanmaya devam eder. Yalnizca bir cagri yerinde
+   * (openBotRoom) bu kontrol vardi; kokte yapilinca hepsi kapanir.
+   * Kod degil KIMLIK karsilastirilir: kapanan odanin kodu serbest kalir ve
+   * yeni bir odaya verilebilir; o zaman "kod duruyor" demek yanlis olur. */
+  if (rooms.get(room.code) !== room) return;
   clearTimeout(room.breakTimer);
   room.spec = roundSpecFor(room);
   room.game = Engine.create(room.spec, room.connect);

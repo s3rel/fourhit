@@ -83,17 +83,54 @@ function istemci(ad) {
 
   c.gonder = (o) => { try { c.ws.send(JSON.stringify(o)); } catch (e) {} };
 
-  /* Sirasi geldiyse oynar. Her zaman ilk acik sutun: tahmin edilebilir ve
-   * zayif; depth 10 arayan rakip bunu kisa surede cezalandirir. */
+  /* Sirasi geldiyse BILEREK KAYBEDEN hamleyi oynar.
+   *
+   * Eskiden hep ilk acik sutun oynaniyordu. Bu yeterince guvenilir degildi:
+   * ceyrek final botunun "seviye hatasi" dali (client/js/ai.js, randomness
+   * 0.08) savunmayi ara sira kaciriyor, test istemcisi maci kazanip yari
+   * finale cikiyordu - ve "ceyrek finalde elenmeliydik" dogrulamasi sahte
+   * bir hata veriyordu. Kosularin yuzde birkaci bu yuzden kiriliyordu.
+   *
+   * Simdi rakibe ANLIK kazanma firsati veren bir sutun secilir. Bot her
+   * seviyede once KENDI kazanma hamlesini oynar (ai.js'teki 1. adim,
+   * rastgelelik dalindan ONCE gelir), yani bu firsati asla kacirmaz.
+   * Boylece eleme KESINLESIR - hizlandirmak amac degil. */
+  c.kaybedenHamle = (g) => {
+    const acik = Engine.legal(g);
+    const rakip = c.koltuk === 1 ? 2 : 1;
+    let yedek = -1;
+    for (const col of acik) {
+      Engine.play(g, col);
+      const kendimKazandim = g.winner === c.koltuk;
+      let rakipKazanir = false;
+      if (!kendimKazandim && g.winner === 0) {
+        for (const d of Engine.legal(g)) {
+          Engine.play(g, d);
+          if (g.winner === rakip) rakipKazanir = true;
+          Engine.undo(g);
+          if (rakipKazanir) break;
+        }
+      }
+      const beraberlik = g.winner === 3;
+      Engine.undo(g);
+      if (kendimKazandim) continue;      // kazanmak istemiyoruz
+      if (beraberlik) continue;          // beraberlik bu oyunda istenmiyor
+      if (rakipKazanir) return col;      // en iyisi: rakibe mac topu
+      if (yedek < 0) yedek = col;        // hic firsat yoksa kazanmayan hamle
+    }
+    return yedek >= 0 ? yedek : acik[0];
+  };
+
   c.oyna = () => {
     const g = c.oyun;
     if (!g || g.winner !== 0) return;
     if (g.turn !== c.koltuk) return;
     const acik = Engine.legal(g);
     if (!acik.length) return;
+    const sutun = c.kaybedenHamle(g);
     setTimeout(() => {
       if (c.oyun === g && g.turn === c.koltuk && g.winner === 0) {
-        c.gonder({ t: 'move', col: acik[0] });
+        c.gonder({ t: 'move', col: sutun });
       }
     }, 40);
   };
