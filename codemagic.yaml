@@ -87,6 +87,17 @@ workflows:
           cd mobil
           node ats-uygula.mjs
 
+      # ATS'den AYRI bir adim: ats-uygula.mjs sunucu wss:// olunca
+      # bilerek hicbir sey yapmaz, bu betik ise HER ZAMAN gerekli olan
+      # iki magaza ayarini yapar - ihracat uyumlulugu beyani
+      # (MISSING_EXPORT_COMPLIANCE'i onler) ve asgari iOS surumu 15.0
+      # (Apple uyarisi 90068). Derlemeden ONCE kosmali.
+      - name: Magaza uyumlulugu (ihracat beyani + asgari iOS 15.0)
+        script: |
+          set -e
+          cd mobil
+          node ios-uyumluluk-uygula.mjs
+
       - name: Imzalama
         script: |
           set -e
@@ -113,7 +124,14 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # NEDEN false (.github/workflows/ios.yml ile AYNI GEREKCE):
+        # true iken derleme DIS beta incelemeye gonderiliyor; dis inceleme
+        # App Store Connect panelinde BOS duran alanlari sart kosuyor
+        # (Feedback Email, Beta App Review Information: ad/soyad/telefon/
+        # e-posta). Ic test icin Apple incelemesi GEREKMIYOR, yukleme
+        # bu bayraktan bagimsiz zaten yapiliyor. Alanlar doldurulursa
+        # tekrar true yapilabilir.
+        submit_to_testflight: false
         # Dahili test grubu: kullanici kendi hesabiyla hemen deneyebilsin.
         # Grup adi ASC'de ONCEDEN acilmis olmali.
         beta_groups:
