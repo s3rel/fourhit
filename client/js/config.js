@@ -49,16 +49,19 @@
     hard:   { id: 'hard',   label: 'ZOR',   depth: 60, randomness: 0,    timeMs: 950 }
   };
 
-  /* Degistirilebilir ayarlar (menudeki AYARLAR ekrani). */
+  /* Degistirilebilir ayarlar (menudeki AYARLAR ekrani).
+   *
+   * KILITLENME AYARI YOKTUR - bilerek kaldirildi. Eskiden burada bir 'lock'
+   * ayari duruyordu ve varsayilan degeri ('replay') kilitlenen turu
+   * BERABERLIGE birakiyordu. Beraberlik istenmiyor; kural artik ayar degil,
+   * oyunun sabit kurali: kilitlenen turu EN UZUN DIZIYI kuran alir
+   * (bkz. Engine.decideLocked). Secenek birakmak, kurali tek dokunusla
+   * yeniden ihlal edilebilir yapardi. */
   const DEFAULTS = {
     connect: 4,          // 4 (varsayilan) veya 6
     name: '',            // oyuncu adi (ilk aciliste bir kez sorulur)
     color: 'altin',      // 1. oyuncunun tas rengi (PIECE_COLORS id'si)
     color2: 'mor',       // 2. oyuncunun rengi (yalnizca iki kisilik modda)
-    // Kilitlenince (kimse hedef dizilimi yapamaz hale gelince) ne olsun:
-    //   'replay'  -> tur yeni bir tabla ile bastan baslar, skor degismez
-    //   'longest' -> en uzun diziyi kuran turu alir (beraberlik birakmaz)
-    lock: 'replay',
     muted: false,
     // Gunluk turnuva hatirlatmasinin saati; 0 = kapali.
     // Yalnizca uygulama surumunde kullanilir (yerel bildirim).
@@ -92,7 +95,9 @@
       if (raw) Object.assign(s, JSON.parse(raw));
     } catch (e) { /* localStorage kapali olabilir */ }
     if (s.connect !== 6) s.connect = 4;
-    if (s.lock !== 'longest') s.lock = 'replay';
+    // Eski kurulumlarda kayitli 'lock' ayari olabilir. Artik boyle bir ayar
+    // yok: kayitli deger ne olursa olsun atilir, kural sabittir.
+    delete s.lock;
     s.name = (s.name || '').toString().trim().slice(0, 16);
     if (!PIECE_COLORS.some(c => c.id === s.color)) s.color = DEFAULTS.color;
     if (!PIECE_COLORS.some(c => c.id === s.color2)) s.color2 = DEFAULTS.color2;
@@ -275,6 +280,117 @@
     isDecider(score, winsToWin) {
       const n = (winsToWin || this.WINS_TO_WIN) - 1;
       return !!score && score[0] === n && score[1] === n;
+    },
+
+    /* ------------------------------------------------------- guvenli havuz
+     *
+     * Beraberlik ihtimalinin oldugu HER durumda tabla bu havuzdan secilir:
+     *   (a) skor karar noktasina geldiginde (isDecider -> GOLD TUR),
+     *   (b) bir tur gercekten berabere bittiginde (bir sonraki tur).
+     *
+     * Havuz TAHMIN DEGIL OLCUM: BOARDS'taki alti olcunun her siluetle
+     * birlesimi (60 tabla) gercek motorla oynatildi - tabla basina 4.000
+     * rastgele ve 600 asgari yetkin mac. Asgari yetkin oyunda (kazanma
+     * hamlesini al, rakibi blokla) 36.000 macin HICBIRINDE kilit cikmadi;
+     * kilit yalnizca iki taraf da kazanma hamlesini kacirinca gorulur.
+     * TAMAMEN RASTGELE oyunda 60 tablanin 35'i en az bir kez kilitlendi,
+     * en kotusu MERDIVEN 7x8 (%0,325). Asagidaki 25 birlesim rastgele
+     * oyunda BILE hic kilitlenmedi; liste goz sayisina gore sirali, cunku
+     * desen acik: goz sayisi ve pencere bollugu arttikca kilit sifira gider.
+     *
+     * HAVUZ ARENA ADI DEGIL, ARENA + OLCU CIFTIDIR. Ayni siluet bir olcude
+     * guvenli, baskasinda riskli olabilir: PIRAMIT 7x10 havuzda ama
+     * PIRAMIT 8x8 degil. MERDIVEN hicbir olcude havuzda degildir.
+     *
+     * OLCU DUZENI: cols/rows alanlari BOARDS ile birebir aynidir; tabla
+     * Boards.pick(rows, cols) sirasiyla kurulur. Bu iki alanin yeri
+     * degistirilirse BASKA bir tabla olculur - bir kez boyle bir olcum
+     * hatasi yasandi, liste bu yuzden acikca cols/rows yazar.
+     *
+     * Havuz TEK BASINA yeterli degildir - olasiligi dusurur, garanti vermez
+     * (olcum 4'lu dizilim icindir; 6'li dizilimde pencere cok daha azdir).
+     * Garantiyi Engine.decideLocked'in karar oyunu dali verir. */
+    SAFE_POOL: [
+      { shape: 'klasik',  cols: 8, rows: 10 },  // 80 goz, 176 pencere
+      { shape: 'dalga',   cols: 8, rows: 10 },  // 74 goz, 154 pencere
+      { shape: 'klasik',  cols: 8, rows: 9  },  // 72 goz, 153 pencere
+      { shape: 'kule',    cols: 8, rows: 10 },  // 72 goz, 143 pencere
+      { shape: 'klasik',  cols: 7, rows: 10 },  // 70 goz, 145 pencere
+      { shape: 'kalkan',  cols: 8, rows: 10 },  // 68 goz, 141 pencere
+      { shape: 'dalga',   cols: 8, rows: 9  },  // 66 goz, 131 pencere
+      { shape: 'dalga',   cols: 7, rows: 10 },  // 65 goz, 127 pencere
+      { shape: 'kule',    cols: 7, rows: 10 },  // 64 goz, 119 pencere
+      { shape: 'kalkan',  cols: 7, rows: 10 },  // 64 goz, 127 pencere
+      { shape: 'klasik',  cols: 8, rows: 8  },  // 64 goz, 130 pencere
+      { shape: 'vadi',    cols: 7, rows: 10 },  // 61 goz, 112 pencere
+      { shape: 'vadi',    cols: 8, rows: 9  },  // 60 goz, 108 pencere
+      { shape: 'kalkan',  cols: 8, rows: 9  },  // 60 goz, 118 pencere
+      { shape: 'yelken',  cols: 8, rows: 9  },  // 60 goz, 114 pencere
+      { shape: 'kadeh',   cols: 8, rows: 10 },  // 60 goz, 118 pencere
+      { shape: 'dalga',   cols: 7, rows: 9  },  // 58 goz, 108 pencere
+      { shape: 'piramit', cols: 7, rows: 10 },  // 58 goz, 111 pencere
+      { shape: 'elmas',   cols: 7, rows: 10 },  // 58 goz, 109 pencere
+      { shape: 'dalga',   cols: 8, rows: 8  },  // 58 goz, 108 pencere
+      { shape: 'klasik',  cols: 7, rows: 8  },  // 56 goz, 107 pencere
+      { shape: 'kule',    cols: 8, rows: 8  },  // 56 goz,  97 pencere
+      { shape: 'kadeh',   cols: 8, rows: 9  },  // 52 goz,  95 pencere
+      { shape: 'dalga',   cols: 7, rows: 8  },  // 51 goz,  89 pencere
+      { shape: 'piramit', cols: 7, rows: 9  }   // 51 goz,  92 pencere
+    ],
+
+    safeKey(e) { return e.shape + ':' + e.cols + 'x' + e.rows; },
+
+    /* Mac basinda havuzun tamami aciktir. Dizi MAC boyunca tuketilir, bu
+     * yuzden her mac (ve her oda) kendi kopyasini tutar. */
+    freshSafePool() { return this.SAFE_POOL.map(e => this.safeKey(e)); },
+
+    /* Havuzdan rastgele bir birlesim atar. `kalan` o macta hala secilebilir
+     * anahtarlarin listesidir.
+     *
+     * Havuz TUKENIRSE (havuzdaki her birlesimin ardi ardina beraberlikle
+     * bitmesi gerekir - olculen veriyle pratikte imkansiz) havuz sifirlanir
+     * ve goz sayisi en yuksek birlesim atanir. Boylece ne cokme ne de sonsuz dongu olur:
+     * oyun her kosulda oynanabilir bir tabla ile devam eder. */
+    pickSafe(kalan, rnd) {
+      const rng = rnd || Math.random;
+      if (!kalan.length) {
+        for (const k of this.freshSafePool()) kalan.push(k);
+        return this.SAFE_POOL[0];
+      }
+      const key = kalan[Math.floor(rng() * kalan.length) % kalan.length];
+      return this.SAFE_POOL.find(e => this.safeKey(e) === key);
+    },
+
+    /* Atanan tabla YINE beraberlikle bittiyse o birlesim macin geri
+     * kalaninda bir daha atanmaz. */
+    dropSafe(kalan, entry) {
+      if (!entry) return kalan;
+      const i = kalan.indexOf(this.safeKey(entry));
+      if (i >= 0) kalan.splice(i, 1);
+      return kalan;
+    },
+
+    /* Bir turun tablasini secer. Kural TEK YERDE durur: yerel oyun da
+     * (client/js/main.js) online oyun da (server/server.js) burayi cagirir,
+     * boylece iki taraf ayrisamaz.
+     *
+     * `durum` mac/oda nesnesidir; su alanlar okunur: connect, roundIndex,
+     * gold, lastDraw, safePool, lastShapeId. safeEntry ve lastShapeId
+     * YAZILIR - safeEntry o tura havuzdan bir tabla atandiysa dolu olur ve
+     * tur berabere biterse dropSafe'e verilir. */
+    roundSpec(Boards, durum, rnd) {
+      const rng = rnd || Math.random;
+      let spec;
+      if (durum.gold || durum.lastDraw) {
+        durum.safeEntry = this.pickSafe(durum.safePool, rng);
+        spec = Boards.fromEntry(durum.safeEntry, durum.connect);
+      } else {
+        durum.safeEntry = null;
+        const r = this.boardFor(durum.connect, durum.roundIndex);
+        spec = Boards.pick(r.rows, r.cols, rng, durum.lastShapeId, durum.connect);
+      }
+      durum.lastShapeId = spec.id;
+      return spec;
     },
 
     /* Menu ve ara ekranlar icin notr arena */

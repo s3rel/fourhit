@@ -372,6 +372,20 @@
     return pool[Math.floor(rng() * pool.length) % pool.length];
   }
 
+  /* Acik bir havuz ogesinden ({ shape, cols, rows }) dogrulanmis tabla
+   * uretir (bkz. CONFIG.SAFE_POOL). Siluet o olcude ve o dizilim uzunlugunda
+   * dogrulanamazsa duz dikdortgen tablaya dusulur: havuzun amaci kilitlenmeyi
+   * onlemektir, duz tabla da o olcunun en bol pencereli halidir. */
+  function fromEntry(e, n) {
+    const N = n || 4;
+    const found = shapesFor(e.rows, e.cols, N).find(s => s.id === e.shape);
+    if (found) return found;
+    const mask = blank(e.rows, e.cols, true);
+    return adli({ id: 'klasik', rows: e.rows, cols: e.cols, need: N, mask,
+                  stats: validate(e.rows, e.cols, mask, N) },
+                'arena.klasik', 'KLASIK');
+  }
+
   /* Ag uzerinde tasimak icin kompakt kodlama. */
   function encode(spec) {
     let bits = '';
@@ -411,7 +425,7 @@
   }
 
   return {
-    SHAPES, shapesFor, pick, validate, windows, encode, decode,
+    SHAPES, shapesFor, pick, fromEntry, validate, windows, encode, decode,
     fromHeights, raiseFloor, isSilhouette, columnSpans, DIRS,
     patternsFor, showcase, orientations, normalize
   };

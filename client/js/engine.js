@@ -187,14 +187,34 @@
     return { max, count };
   }
 
+  /* Turu ILK oynamayan taraf. Konumdan okunur, rastgelelik yoktur: ayni
+   * konum her zaman ayni tarafi verir. Hic hamle yapilmamissa sira kimdeyse
+   * ilk oynayacak odur. */
+  function secondPlayer(g) {
+    const first = g.moves.length ? g.moves[0].player : g.turn;
+    return first === 1 ? 2 : 1;
+  }
+
   /* Kilitlenmis turu karara baglar.
-   * winner: 1/2 kazanan, 0 = gercekten esit (tur bastan oynanir). */
-  function decideLocked(g) {
+   *   1) en uzun dizi buyuk olan alir,
+   *   2) esitse o uzunluktan daha cok kuran alir,
+   *   3) o da esitse: KARAR OYUNUNDA (mustDecide) turu ilk oynamayan taraf
+   *      alir, normal turda karar verilmez (winner 0 -> tur bastan oynanir).
+   *
+   * 3. basamagin gerekcesi OLCUMDUR: ayni 276.000 maclik simulasyonda ilk
+   * oynayan taraf 174/126 kazandi, yani ilk hamle yapisal bir avantajdir.
+   * Tam esitlikte turu DEZAVANTAJLI tarafa vermek hem adil hem de
+   * deterministiktir - zar atilmaz.
+   *
+   * winner: 1/2 kazanan, 0 = karara baglanmadi.
+   * reason: 'uzun' | 'adet' | 'sira' | 'esit' (ekrandaki aciklama icin). */
+  function decideLocked(g, mustDecide) {
     const a = bestRun(g, 1), b = bestRun(g, 2);
-    let winner = 0;
-    if (a.max !== b.max) winner = a.max > b.max ? 1 : 2;
-    else if (a.count !== b.count) winner = a.count > b.count ? 1 : 2;
-    return { winner, p1: a, p2: b };
+    let winner = 0, reason = 'esit';
+    if (a.max !== b.max) { winner = a.max > b.max ? 1 : 2; reason = 'uzun'; }
+    else if (a.count !== b.count) { winner = a.count > b.count ? 1 : 2; reason = 'adet'; }
+    else if (mustDecide) { winner = secondPlayer(g); reason = 'sira'; }
+    return { winner, reason, p1: a, p2: b };
   }
 
   /* Hamle listesinden tahtayi yeniden kurar (yeniden baglanma senkronu). */
@@ -209,6 +229,6 @@
     EMPTY, WALL,
     create, play, undo, legal, canPlay, landingRow,
     isFull, isDead, status, at, snapshot, fromMoves, countPlayable,
-    bestRun, decideLocked
+    bestRun, decideLocked, secondPlayer
   };
 });

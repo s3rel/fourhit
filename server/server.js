@@ -291,8 +291,11 @@ function createRoom(owner, isPublic, opts) {
   const room = {
     code, isPublic: !!isPublic, players: [owner],
     connect: o.connect === 6 ? 6 : 4,
-    lock: o.lock === 'longest' ? 'longest' : 'replay',
     roundIndex: 0, score: [0, 0], draws: 0,
+    // Beraberlik ihtimalinin oldugu turlarda tabla GUVENLI HAVUZDAN secilir
+    // (bkz. CONFIG.SAFE_POOL). Havuz MAC boyunca tuketilir, bu yuzden her
+    // oda kendi kopyasini tutar.
+    lastDraw: false, safePool: CONFIG.freshSafePool(), safeEntry: null,
     game: null, spec: null, starter: 1,
     turnTimer: null, turnEndsAt: 0, breakTimer: null,
     lastShapeId: null, over: false,
@@ -350,15 +353,12 @@ function seatColors(room) {
 
 function roundsOf(room) { return CONFIG.modeFor(room.connect).rounds; }
 
-/* Mac "ilk 3 galibiyet" ile biter; sabit tur sayisi yoktur. Tabla olcusu
- * ve arena her oyunda sirayla ilerler, liste bitince basa doner. */
-function boardOf(room) { return CONFIG.boardFor(room.connect, room.roundIndex); }
-
+/* Tur tablasi. Kural istemciyle ORTAKTIR (bkz. CONFIG.roundSpec):
+ * beraberlik ihtimalinin oldugu turlarda - karar oyununda (GOLD TUR) ve bir
+ * onceki tur berabere bittiginde - tabla GUVENLI HAVUZDAN gelir; normal
+ * turlarda sirali olcu ve tam siluet havuzu kullanilir. */
 function roundSpecFor(room) {
-  const r = boardOf(room);
-  const spec = Boards.pick(r.rows, r.cols, Math.random, room.lastShapeId, room.connect);
-  room.lastShapeId = spec.id;
-  return spec;
+  return CONFIG.roundSpec(Boards, room, Math.random);
 }
 
 function startRound(room, keepStarter) {
@@ -372,6 +372,10 @@ function startRound(room, keepStarter) {
    * yeni bir odaya verilebilir; o zaman "kod duruyor" demek yanlis olur. */
   if (rooms.get(room.code) !== room) return;
   clearTimeout(room.breakTimer);
+  /* Bu bayrak tabla SECIMINDEN ONCE kurulmalidir: karar oyununun tablasi
+   * guvenli havuzdan secilir, yani secim ani "bu bir karar oyunu mu"
+   * bilgisine muhtactir. */
+  room.gold = CONFIG.isDecider(room.score, room.winsToWin);
   room.spec = roundSpecFor(room);
   room.game = Engine.create(room.spec, room.connect);
   if (!keepStarter) {
@@ -382,8 +386,6 @@ function startRound(room, keepStarter) {
   }
   room.game.turn = room.starter;
 
-  const r = boardOf(room);
-  room.gold = CONFIG.isDecider(room.score, room.winsToWin);
   for (const p of room.players) {
     send(p, {
       t: 'start',
@@ -397,7 +399,6 @@ function startRound(room, keepStarter) {
       score: room.score,
       draws: room.draws,
       connect: room.connect,
-      lock: room.lock,
       colors: seatColors(room),
       gold: room.gold,
       winsToWin: room.winsToWin,
@@ -423,7 +424,7 @@ function startRound(room, keepStarter) {
   armTurn(room);
   maybeBotMove(room);
   log('oyun basladi', room.code, 'oyun', room.roundIndex + 1, room.spec.id,
-      r.rows + 'x' + r.cols, room.connect + 'lu',
+      room.spec.cols + 'x' + room.spec.rows, room.connect + 'lu',
       room.gold ? 'GOLD' : '', 'baslayan', room.starter);
 }
 
@@ -477,6 +478,7 @@ function applyMove(room, seat, col, byTimeout) {
   if (st === 'win') {
     const w = g.winner;
     room.lastWinner = w;
+    room.lastDraw = false;
     room.score[w - 1]++;
     broadcast(room, { t: 'roundEnd', result: 'win', winner: w, line: g.winLine, score: room.score });
     botReact(room, w === botSeat(room) ? 'oyunKazandi' : 'oyunKaybetti');
@@ -484,24 +486,28 @@ function applyMove(room, seat, col, byTimeout) {
     room.roundIndex++;
     room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
   } else {
-    // olu konum: kimse artik hedefe ulasamaz.
-    // 'longest' kuralinda tur en uzun diziyi kurana verilir, beraberlik kalmaz.
-    if (room.lock === 'longest') {
-      const d = Engine.decideLocked(g);
-      if (d.winner) {
-        room.lastWinner = d.winner;
-        room.score[d.winner - 1]++;
-        broadcast(room, { t: 'roundEnd', result: 'longest', winner: d.winner,
-                          runs: [d.p1.max, d.p2.max],
-                          counts: [d.p1.count, d.p2.count], score: room.score });
-        if (room.score[d.winner - 1] >= room.winsToWin) return endMatch(room);
-        room.roundIndex++;
-        room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
-        return;
-      }
+    /* Olu konum: kimse artik hedefe ulasamaz. Tur beraberlige birakilmaz,
+     * en uzun diziyi kuran alir. KARAR OYUNUNDA (GOLD TUR) tam esitlik bile
+     * karara baglanir - orada beraberlik maci sonucsuz birakirdi. */
+    const d = Engine.decideLocked(g, room.gold);
+    if (d.winner) {
+      room.lastWinner = d.winner;
+      room.lastDraw = false;
+      room.score[d.winner - 1]++;
+      broadcast(room, { t: 'roundEnd', result: 'longest', winner: d.winner,
+                        reason: d.reason,
+                        runs: [d.p1.max, d.p2.max],
+                        counts: [d.p1.count, d.p2.count], score: room.score });
+      botReact(room, d.winner === botSeat(room) ? 'oyunKazandi' : 'oyunKaybetti');
+      if (room.score[d.winner - 1] >= room.winsToWin) return endMatch(room);
+      room.roundIndex++;
+      room.breakTimer = setTimeout(() => startRound(room), ROUND_BREAK_MS);
+      return;
     }
-    // Beraberlik: skor DEGISMEZ, siradaki tabla ve arena ile bir oyun daha
-    // oynanir. Yine 3 galibiyete ulasan maci alir.
+    // Gercek beraberlik: skor DEGISMEZ, siradaki tabla GUVENLI HAVUZDAN gelir
+    // ve bu tabla macin geri kalaninda bir daha atanmaz.
+    CONFIG.dropSafe(room.safePool, room.safeEntry);
+    room.lastDraw = true;
     room.draws++;
     broadcast(room, { t: 'roundEnd', result: 'dead', winner: 0, score: room.score, draws: room.draws });
     botReact(room, 'beraberlik');
@@ -560,7 +566,6 @@ function endMatch(room, forfeitWinner) {
 function syncTo(p, room) {
   const g = room.game;
   if (!g) return;
-  const r = boardOf(room);
   send(p, {
     t: 'sync',
     roundIndex: room.roundIndex,
@@ -577,7 +582,6 @@ function syncTo(p, room) {
     msLeft: Math.max(0, room.turnEndsAt - Date.now()),
     turnMs: TURN_MS,
     connect: room.connect,
-    lock: room.lock,
     colors: seatColors(room),
     gold: !!room.gold,
     winsToWin: room.winsToWin,
@@ -735,7 +739,7 @@ function startBotMatch(player) {
   if (!player.ws || player.ws.readyState !== 1) return;
 
   queue = queue.filter(t => t !== player.token);
-  const pref = player.pref || { connect: 4, lock: 'replay' };
+  const pref = player.pref || { connect: 4 };
   const room = createRoom(player, true, pref);
 
   const bot = {
@@ -998,9 +1002,9 @@ function openTourRoom(b, f) {
     if (old) closeRoom(old, 'turnuva');
   }
 
-  const pref = host.pref || { connect: 4, lock: 'replay' };
+  const pref = host.pref || { connect: 4 };
   const room = createRoom(host, true, {
-    connect: pref.connect, lock: pref.lock,
+    connect: pref.connect,
     winsToWin: info.wins,
     botOpts: Tour.foeOpts(stage),
     tour: { id: b.id, stage, i: f.i, seat1: hostIdx, seat2: guestIdx }
@@ -1115,8 +1119,9 @@ function openBotRoom(b, f, esZamanli) {
   const code = freeCode();
   const room = {
     code, isPublic: false, players: [a],
-    connect: 4, lock: 'replay',
+    connect: 4,
     roundIndex: 0, score: [0, 0], draws: 0,
+    lastDraw: false, safePool: CONFIG.freshSafePool(), safeEntry: null,
     game: null, spec: null, starter: 1,
     turnTimer: null, turnEndsAt: 0, breakTimer: null,
     lastShapeId: null, over: false,
@@ -1342,7 +1347,6 @@ function watchTo(p, room) {
     score: room.score,
     draws: room.draws,
     connect: room.connect,
-    lock: room.lock,
     colors: seatColors(room),
     gold: !!room.gold,
     winsToWin: room.winsToWin,
@@ -1494,7 +1498,7 @@ wss.on('connection', (ws, req) => {
       case 'quickmatch': {
         if (player.room) return;
         if (m.color) player.color = CONFIG.colorById(m.color).id;
-        player.pref = { connect: m.connect === 6 ? 6 : 4, lock: m.lock === 'longest' ? 'longest' : 'replay' };
+        player.pref = { connect: m.connect === 6 ? 6 : 4 };
         if (!queue.includes(player.token)) queue.push(player.token);
 
         /* Bekleme suresi HER ARAMADA YENIDEN secilir (6-12 sn). Sabit bir
@@ -1521,7 +1525,7 @@ wss.on('connection', (ws, req) => {
         queue = queue.filter(t => t !== player.token);
         clearWait(player);
         if (m.color) player.color = CONFIG.colorById(m.color).id;
-        const r = createRoom(player, false, { connect: m.connect, lock: m.lock });
+        const r = createRoom(player, false, { connect: m.connect });
         send(player, { t: 'room', code: r.code, you: 1, waiting: true, connect: r.connect });
         log('oda kuruldu', r.code, player.name, r.connect + 'lu');
         break;
@@ -1557,6 +1561,10 @@ wss.on('connection', (ws, req) => {
         if (opp.isBot) {
           room.roundIndex = 0; room.score = [0, 0]; room.draws = 0;
           room.over = false; room.lastWinner = 0;
+          // yeni mac -> guvenli havuz bastan acilir
+          room.lastDraw = false;
+          room.safePool = CONFIG.freshSafePool();
+          room.safeEntry = null;
           broadcast(room, { t: 'rematchStart' });
           setTimeout(() => startRound(room), 700);
           return;
@@ -1567,7 +1575,7 @@ wss.on('connection', (ws, req) => {
           req = {
             id: uid(8), from: player.token, to: opp.token,
             fromReady: true, toReady: false,
-            opts: { connect: room.connect, lock: room.lock }
+            opts: { connect: room.connect }
           };
           req.timer = setTimeout(() => dropRematch(req, 'sure'), CONFIG.REMATCH_TTL_MS);
           rematches.set(req.id, req);

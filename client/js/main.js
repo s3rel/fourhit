@@ -45,6 +45,10 @@
     roundIndex: 0,
     score: [0, 0],
     draws: 0,
+    connect: 4,        // bu macin dizilim uzunlugu (CONFIG.roundSpec okur)
+    lastDraw: false,   // onceki tur berabere mi bitti (guvenli havuzu tetikler)
+    safePool: [],      // bu macta hala atanabilir guvenli tablalar
+    safeEntry: null,   // bu tura atanan guvenli tabla (yoksa null)
     youSeat: 1,
     starter: 1,
     names: ['SEN', 'CPU'],
@@ -182,6 +186,10 @@
     app.roundIndex = 0;
     app.score = [0, 0];
     app.draws = 0;
+    // Guvenli havuz MAC BASINA tutulur: yeni mac, tamamen acik havuz.
+    app.lastDraw = false;
+    app.safePool = C.freshSafePool();
+    app.safeEntry = null;
     app.over = false;
     app.youSeat = 1;
     app.lastWinner = 0;
@@ -211,12 +219,15 @@
   }
 
   function startRound(keepStarter) {
-    const r = C.boardFor(S.connect, app.roundIndex);
     // GOLD TUR yalnizca MAC yapisi olan modlarda anlamlidir. Tek kisilik mod
     // bir seridir: skor 2-2 olsa bile belirlenecek bir sey yoktur.
     app.gold = app.mode !== 'cpu' && C.isDecider(app.score);
-    app.spec = root.Boards.pick(r.rows, r.cols, Math.random, app.lastShapeId, S.connect);
-    app.lastShapeId = app.spec.id;
+    /* Tabla secimi ORTAK kuraldir (bkz. CONFIG.roundSpec): beraberlik
+     * ihtimalinin oldugu turlarda - karar oyununda ve bir onceki tur
+     * berabere bittiginde - guvenli havuz kullanilir, normal turlarda
+     * sirali olcu ve tam siluet havuzu. */
+    app.connect = S.connect;
+    app.spec = C.roundSpec(root.Boards, app, Math.random);
     app.game = root.Engine.create(app.spec, S.connect);
     if (!keepStarter) {
       app.starter = app.roundIndex === 0
@@ -233,12 +244,13 @@
     view.setEnabled(true);
     UI.overlay(null);
     const label = app.gold ? T('oyun.gold') : T('oyun.tur', { n: app.roundIndex + 1 });
-    UI.setRound(label + '  ' + r.cols + 'x' + r.rows + '  ' + connLabel(S.connect), app.spec.name);
+    const olcu = app.spec.cols + 'x' + app.spec.rows;
+    UI.setRound(label + '  ' + olcu + '  ' + connLabel(S.connect), app.spec.name);
     UI.arenaCard(
       app.gold ? T('oyun.goldNot') : label,
       arena.name,
-      (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' + r.cols + 'x' + r.rows);
-    UI.status(app.lastDraw ? 'Onceki oyun berabere bitti' : '');
+      (app.gold ? T('oyun.sonOyun') + ' ' : '') + app.spec.name + '  ' + olcu);
+    UI.status(app.gold ? T('oyun.goldKural') : '');
     refreshHud();
     beginTurn();
   }
@@ -288,12 +300,17 @@
   }
 
   /* Kilitlenen turun neden o oyuncuya gittigini insanca anlatir.
-   * Esit uzunlukta ise karar ADET farkindan gelir; bunu gizlemek yaniltici olur. */
-  function lockReason(m1, m2, c1, c2) {
-    if (m1 !== m2) {
-      return T('kilit.uzun', { a1: seatName(1), m1: m1, a2: seatName(2), m2: m2 });
+   * Karar Engine.decideLocked'tan gelir; hangi basamakta verildigini
+   * ('uzun' / 'adet' / 'sira') gizlemek yaniltici olur. */
+  function lockReason(res) {
+    if (res.reason === 'uzun') {
+      return T('kilit.uzun', { a1: seatName(1), m1: res.p1.max, a2: seatName(2), m2: res.p2.max });
     }
-    return T('kilit.esit', { m: m1, a1: seatName(1), c1: c1, a2: seatName(2), c2: c2 });
+    if (res.reason === 'adet') {
+      return T('kilit.esit', { m: res.p1.max, a1: seatName(1), c1: res.p1.count,
+                               a2: seatName(2), c2: res.p2.count });
+    }
+    return T('kilit.sira', { a: seatName(res.winner) });
   }
 
   function onRoundWin(winner, line, reason) {
@@ -365,20 +382,23 @@
     view.setEnabled(false);
     UI.banner('');
 
-    // "En uzun dizi kazansin" ayari aciksa tur beraberlige birakilmaz
-    if (S.lock === 'longest') {
-      const d = root.Engine.decideLocked(app.game);
-      if (d.winner) {
-        UI.status(lockReason(d.p1.max, d.p2.max, d.p1.count, d.p2.count));
-        return onRoundWin(d.winner, null, lockReason(d.p1.max, d.p2.max, d.p1.count, d.p2.count));
-      }
+    /* Kilitlenen tur beraberlige birakilmaz: en uzun diziyi kuran alir.
+     * KARAR OYUNUNDA (GOLD TUR) tam esitlik bile karara baglanir - orada
+     * beraberlik maci sonucsuz birakirdi. */
+    const d = root.Engine.decideLocked(app.game, app.gold);
+    if (d.winner) {
+      const neden = lockReason(d);
+      UI.status(neden);
+      return onRoundWin(d.winner, null, neden);
     }
 
+    // Gercek beraberlik: bu tabla bir daha atanmaz (bkz. CONFIG.SAFE_POOL).
+    C.dropSafe(app.safePool, app.safeEntry);
     app.draws++;
     Sfx.play('draw');
     setTimeout(() => {
       UI.overlay({
-        title: T('ayar.beraberlik'),
+        title: T('son.berabere'),
         sub: T('son.beraberlikAciklama', { n: connLabel(S.connect) }),
         score: app.score,
         actions: [
@@ -789,7 +809,7 @@
     /* Asamanin KISA adi (CEYREK / QF / VF / CF): T('tour.' + id + 'Kisa'). */
     const tourSt = app.tourStage ? C.TOURNEY.STAGES[app.tourStage.stage] : null;
     const tourTag = tourSt ? T('tour.' + tourSt.id + 'Kisa') + ' · ' : '';
-    UI.setRound(tourTag + (app.gold ? 'GOLD TUR' : ('OYUN ' + (m.roundIndex + 1))) + '  ' +
+    UI.setRound(tourTag + (app.gold ? T('oyun.gold') : T('oyun.tur', { n: m.roundIndex + 1 })) + '  ' +
       app.spec.cols + 'x' + app.spec.rows + '  ' + connLabel(app.spec.need),
       /* Tabla adi YEREL sozlukten gelir: sunucuda i18n yoktur, m.boardName
        * her zaman yedek (Turkce) addir ve normalde KULLANILMAZ.
@@ -797,7 +817,7 @@
        * gonderirse decode ad uretemez, ham id'yi buyuk harfe cevirir
        * ("YOKBOYLE") - o durumda sunucunun gercek adi ham id'den iyidir. */
       app.spec.bilinmiyor ? (m.boardName || app.spec.name) : app.spec.name);
-    UI.status('');
+    UI.status(app.gold ? T('oyun.goldKural') : '');
     const arena = app.gold ? C.GOLD : C.arenaFor(m.roundIndex);
     applyArena(arena, app.gold);
     if (m.colors) applySeatColors(m.colors[0], m.colors[1]);
@@ -811,9 +831,9 @@
     refreshHud();
     startTimer(m.turnMs);
     UI.arenaCard(
-      app.gold ? 'KAZANANI BELIRLER' : ('OYUN ' + (m.roundIndex + 1)),
+      app.gold ? T('oyun.goldNot') : T('oyun.tur', { n: m.roundIndex + 1 }),
       arena.name,
-      (app.gold ? 'Son oyun — ' : '') + app.spec.name + '  ' +
+      (app.gold ? T('oyun.sonOyun') + ' ' : '') + app.spec.name + '  ' +
         app.spec.cols + 'x' + app.spec.rows);
     maybeShowHowto(app.spec.need);
   }
@@ -914,8 +934,9 @@
       const youWon = m.winner === app.youSeat;
       Sfx.play(youWon ? 'win' : 'lose');
       const sub = m.result === 'longest'
-        ? lockReason(m.runs[0], m.runs[1],
-                     (m.counts || [0, 0])[0], (m.counts || [0, 0])[1])
+        ? lockReason({ winner: m.winner, reason: m.reason,
+                       p1: { max: m.runs[0], count: (m.counts || [0, 0])[0] },
+                       p2: { max: m.runs[1], count: (m.counts || [0, 0])[1] } })
         : (C.isDecider(app.score, winsNeeded())
             ? T('son.gold', { skor: app.score.join('-') })
             : T('son.siradakiHazir'));
@@ -930,7 +951,7 @@
       app.draws = m.draws || app.draws + 1;
       Sfx.play('draw');
       UI.overlay({
-        title: T('ayar.beraberlik'),
+        title: T('son.berabere'),
         sub: T('son.beraberlikSira', { n: connLabel(app.netConnect || 4) }),
         score: app.score,
         actions: []
@@ -1184,8 +1205,7 @@
     $('#menu-mode').textContent = T('menu.ozet', {
       n: C.WINS_TO_WIN,
       dizi: connLabel(S.connect),
-      tablalar: R.map(r => r.cols + 'x' + r.rows).join(' / '),
-      kilit: T(S.lock === 'longest' ? 'menu.kilitUzun' : 'menu.kilitBerabere')
+      tablalar: R.map(r => r.cols + 'x' + r.rows).join(' / ')
     });
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
     settingsDemo().setNeed(S.connect);
@@ -1199,10 +1219,6 @@
   function applySetting(key, value) {
     if (key === 'connect') {
       S.connect = value === '6' ? 6 : 4;
-      // 6'li modda beraberlik cok sik: kullanici aksini secmedikce karara bagla
-      if (S.connect === 6 && S.lock === 'replay') S.lock = 'longest';
-    } else if (key === 'lock') {
-      S.lock = value === 'longest' ? 'longest' : 'replay';
     } else if (key === 'color') {
       if (value === S.color2) return;          // obur oyuncu almis
       S.color = C.colorById(value).id;
@@ -1246,7 +1262,7 @@
     UI.overlay(null);
     closeInvite();
     app.net.send({ t: 'leave' });
-    app.net.send({ t: 'quickmatch', connect: S.connect, lock: S.lock, color: S.color });
+    app.net.send({ t: 'quickmatch', connect: S.connect, color: S.color });
     app.mode = null;
     app.over = true;
     bg.setMode('menu');
@@ -1778,12 +1794,12 @@
       case 'howtoOpen': return openHowto(app.game ? app.game.need : S.connect);
       case 'howtoClose': return closeHowto();
       case 'quickmatch':
-        ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock, color: S.color });
+        ensureNet().send({ t: 'quickmatch', connect: S.connect, color: S.color });
         UI.onlineMode('waiting', { text: T('online.rakipAraniyor') });
         startQueueTicker();
         return;
       case 'createRoom':
-        ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock, color: S.color });
+        ensureNet().send({ t: 'createRoom', connect: S.connect, color: S.color });
         return UI.onlineMode('waiting', { text: T('online.odaKuruluyor') });
       case 'joinRoom': {
         const code = ($('#room-code').value || '').toUpperCase().trim();
