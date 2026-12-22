@@ -19,6 +19,39 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* ---------------- ekrana cikan adlar ----------------
+   *
+   * Tabla ve kazanma sekli adlari oyuncuya ROZET olarak gorunur, bu yuzden
+   * oyunun diliyle yazilmalari gerekir. Ad artik sozlukten gelir.
+   *
+   * boards.js hem tarayicida hem Node'da (sunucu, isci, testler) yuklenir.
+   * Node tarafinda i18n YOKTUR; orada cevirici bulunamaz ve YEDEK ad doner.
+   * Yedekler eski sabit adlarin ta kendisidir, boylece sunucu mesajlari ve
+   * testler bozulmaz. id alanlarina DOKUNULMAZ: kayitli ayarlar, ag
+   * mesajlari ve testler id'lere baglidir. */
+  const KOK = (typeof self !== 'undefined') ? self
+            : (typeof globalThis !== 'undefined') ? globalThis : {};
+
+  function cevir(anahtar, yedek) {
+    const T = KOK.T;
+    // Anahtari olmayan ad (taninmayan tabla) ve sozluksuz kosu (Node).
+    if (!anahtar || typeof T !== 'function') return yedek;
+    const m = T(anahtar);
+    // T() eksik anahtarda anahtarin kendisini dondurur; o da ekrana cikmasin.
+    return (m && m !== anahtar) ? m : yedek;
+  }
+
+  /* Nesneye, her okunusunda o anki dilde ad veren bir 'name' alani takar.
+   * Dil oyun acikken degisebilir; sabit bir dize takilsaydi rozet eski
+   * dilde kalirdi. */
+  function adli(nesne, anahtar, yedek) {
+    Object.defineProperty(nesne, 'name', {
+      enumerable: true, configurable: true,
+      get() { return cevir(anahtar, yedek); }
+    });
+    return nesne;
+  }
+
   const DIRS = [
     { dc: 1, dr: 0, kind: 'h' },   // yatay
     { dc: 0, dr: 1, kind: 'v' },   // dikey
@@ -100,18 +133,18 @@
     const N = n || 4;
     const lin = linearPatterns(N);
     const items = [
-      { kind: 'h', name: 'YATAY', cells: lin[0].cells },
-      { kind: 'v', name: 'DIKEY', cells: lin[1].cells },
-      { kind: 'd', name: 'CAPRAZ /', cells: lin[2].cells },
-      { kind: 'a', name: 'CAPRAZ \\', cells: lin[3].cells }
+      adli({ kind: 'h', cells: lin[0].cells }, 'kazan.yatay', 'YATAY'),
+      adli({ kind: 'v', cells: lin[1].cells }, 'kazan.dikey', 'DIKEY'),
+      adli({ kind: 'd', cells: lin[2].cells }, 'kazan.caprazSag', 'CAPRAZ /'),
+      adli({ kind: 'a', cells: lin[3].cells }, 'kazan.caprazSol', 'CAPRAZ \\')
     ];
     if (N === 6) {
-      items.push({ kind: 'block', name: 'BLOK 2x3', cells: normalize(SHAPE6[0].base) });
-      items.push({ kind: 'block', name: 'BLOK 3x2', cells: orientations(SHAPE6[0].base)[1] });
-      items.push({ kind: 'L', name: 'L SEKLI', cells: normalize(SHAPE6[1].base) });
-      items.push({ kind: 'L', name: 'L (DONMUS)', cells: orientations(SHAPE6[1].base)[3] });
-      items.push({ kind: 'T', name: 'T SEKLI', cells: normalize(SHAPE6[2].base) });
-      items.push({ kind: 'T', name: 'T (DONMUS)', cells: orientations(SHAPE6[2].base)[2] });
+      items.push(adli({ kind: 'block', cells: normalize(SHAPE6[0].base) }, 'kazan.blok23', 'BLOK 2x3'));
+      items.push(adli({ kind: 'block', cells: orientations(SHAPE6[0].base)[1] }, 'kazan.blok32', 'BLOK 3x2'));
+      items.push(adli({ kind: 'L', cells: normalize(SHAPE6[1].base) }, 'kazan.lSekli', 'L SEKLI'));
+      items.push(adli({ kind: 'L', cells: orientations(SHAPE6[1].base)[3] }, 'kazan.lDonmus', 'L (DONMUS)'));
+      items.push(adli({ kind: 'T', cells: normalize(SHAPE6[2].base) }, 'kazan.tSekli', 'T SEKLI'));
+      items.push(adli({ kind: 'T', cells: orientations(SHAPE6[2].base)[2] }, 'kazan.tDonmus', 'T (DONMUS)'));
     }
     return items;
   }
@@ -221,11 +254,11 @@
 
   const SHAPES = [
     {
-      id: 'klasik', name: 'KLASIK',
+      id: 'klasik', adAnahtar: 'arena.klasik', adYedek: 'KLASIK',
       build: (rows, cols, N) => fromHeights(rows, cols, Array.from({ length: cols }, () => rows))
     },
     {
-      id: 'piramit', name: 'PIRAMIT',
+      id: 'piramit', adAnahtar: 'arena.piramit', adYedek: 'PIRAMIT',
       build: (rows, cols, N) => {
         const mid = (cols - 1) / 2;
         return fromHeights(rows, cols, Array.from({ length: cols },
@@ -233,7 +266,7 @@
       }
     },
     {
-      id: 'vadi', name: 'VADI',
+      id: 'vadi', adAnahtar: 'arena.vadi', adYedek: 'VADI',
       build: (rows, cols, N) => {
         const mid = (cols - 1) / 2;
         return fromHeights(rows, cols, Array.from({ length: cols },
@@ -241,17 +274,17 @@
       }
     },
     {
-      id: 'merdiven', name: 'MERDIVEN',
+      id: 'merdiven', adAnahtar: 'arena.merdiven', adYedek: 'MERDIVEN',
       build: (rows, cols, N) => fromHeights(rows, cols, Array.from({ length: cols },
         (_, c) => Math.max(N, Math.round(N + (rows - N) * (c / (cols - 1))))))
     },
     {
-      id: 'kule', name: 'KULELER',
+      id: 'kule', adAnahtar: 'arena.kule', adYedek: 'KULELER',
       build: (rows, cols, N) => fromHeights(rows, cols, Array.from({ length: cols },
         (_, c) => Math.max(N, c % 2 === 0 ? rows : rows - 2)))
     },
     {
-      id: 'kalkan', name: 'KALKAN',
+      id: 'kalkan', adAnahtar: 'arena.kalkan', adYedek: 'KALKAN',
       build: (rows, cols, N) => {
         const mid = (cols - 1) / 2;
         return fromHeights(rows, cols, Array.from({ length: cols },
@@ -259,7 +292,7 @@
       }
     },
     {
-      id: 'elmas', name: 'ELMAS',
+      id: 'elmas', adAnahtar: 'arena.elmas', adYedek: 'ELMAS',
       build: (rows, cols, N) => {
         // ust kose kirpilir, taban kenarlarda yukselir -> baklava silueti
         const mid = (cols - 1) / 2;
@@ -274,7 +307,7 @@
       }
     },
     {
-      id: 'kadeh', name: 'KADEH',
+      id: 'kadeh', adAnahtar: 'arena.kadeh', adYedek: 'KADEH',
       build: (rows, cols, N) => {
         // taban merkeze dogru alcalir, ust duz kalir
         const mid = (cols - 1) / 2;
@@ -288,7 +321,7 @@
       }
     },
     {
-      id: 'yelken', name: 'YELKEN',
+      id: 'yelken', adAnahtar: 'arena.yelken', adYedek: 'YELKEN',
       build: (rows, cols, N) => {
         // sol yari yukselen rampa, sag yari duz
         const half = Math.floor(cols / 2);
@@ -297,7 +330,7 @@
       }
     },
     {
-      id: 'dalga', name: 'DALGA',
+      id: 'dalga', adAnahtar: 'arena.dalga', adYedek: 'DALGA',
       build: (rows, cols, N) => {
         const amp = Math.max(1, Math.min(2, rows - N));
         return fromHeights(rows, cols, Array.from({ length: cols }, (_, c) =>
@@ -305,6 +338,10 @@
       }
     }
   ];
+
+  /* Havuzdaki her seklin 'name' alani sozluge baglanir. Disaridan
+   * Boards.SHAPES okuyan kod (vitrin, testler) da cevrilmis ad gorur. */
+  for (const s of SHAPES) adli(s, s.adAnahtar, s.adYedek);
 
   /* Verilen olcu ve birlestirme uzunlugu icin dogrulanmis sekilleri dondurur. */
   function shapesFor(rows, cols, n) {
@@ -314,7 +351,8 @@
       let mask;
       try { mask = s.build(rows, cols, N); } catch (e) { continue; }
       const v = validate(rows, cols, mask, N);
-      if (v.ok) out.push({ id: s.id, name: s.name, rows, cols, need: N, mask, stats: v });
+      if (v.ok) out.push(adli({ id: s.id, rows, cols, need: N, mask, stats: v },
+                              s.adAnahtar, s.adYedek));
     }
     return out;
   }
@@ -326,7 +364,8 @@
     let pool = shapesFor(rows, cols, N);
     if (!pool.length) {
       const mask = blank(rows, cols, true);
-      return { id: 'klasik', name: 'KLASIK', rows, cols, need: N, mask, stats: validate(rows, cols, mask, N) };
+      return adli({ id: 'klasik', rows, cols, need: N, mask, stats: validate(rows, cols, mask, N) },
+                  'arena.klasik', 'KLASIK');
     }
     const filtered = pool.filter(s => s.id !== avoidId);
     if (filtered.length) pool = filtered;
@@ -348,10 +387,13 @@
     const mask = new Uint8Array(rows * cols);
     for (let i = 0; i < mask.length; i++) mask[i] = bits[i] === '1' ? 1 : 0;
     const shape = SHAPES.find(s => s.id === id);
-    return {
-      id, name: shape ? shape.name : id.toUpperCase(),
-      rows, cols, need, mask, stats: validate(rows, cols, mask, need)
-    };
+    /* Taninmayan id (surum farki: sunucu bizde olmayan bir tabla gonderdi)
+     * olursa cevrilecek bir karsilik YOKTUR; ad olarak id'nin buyuk harfi
+     * kullanilir. 'bilinmiyor' bunu cagirana soyler, boylece cagiran daha
+     * iyi bir ad biliyorsa (orn. mesajin icindeki boardName) onu secebilir. */
+    return adli({ id, rows, cols, need, mask, bilinmiyor: !shape,
+                  stats: validate(rows, cols, mask, need) },
+                shape ? shape.adAnahtar : '', shape ? shape.adYedek : id.toUpperCase());
   }
 
   /* Cizici icin: her sutunun oynanabilir alt ve ust satiri (siluet sinirlari). */

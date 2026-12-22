@@ -265,11 +265,7 @@
           <button class="seg-btn" data-conn-label="4" data-set="connect" data-value="4">4</button>
           <button class="seg-btn" data-conn-label="6" data-set="connect" data-value="6">6</button>
         </div>
-        <p class="setting-warn" id="warn-connect" hidden>
-          6'li modda duz dizilimin yani sira <strong data-i18n="ayar.kalip">BLOK, L ve T</strong>
-          sekilleri de kazandirir &mdash; 6 tasi duz dizmek tek basina cok zor
-          oldugu icin. Tablalar da buyur: 7x7 &rarr; 7x9 &rarr; 11x11.
-        </p>
+        <p class="setting-warn" id="warn-connect" hidden><span data-i18n="ayar.kalipOnce">6'li modda duz dizilimin yani sira </span><strong data-i18n="ayar.kalip">BLOK, L ve T</strong><span data-i18n="ayar.kalipSonra"> sekilleri de kazandirir &mdash; 6 tasi duz dizmek tek basina cok zor oldugu icin. Tablalar da buyur: 7x7 &rarr; 7x9 &rarr; 11x11.</span></p>
 
         <div class="demo-box">
           <canvas id="demo-canvas"></canvas>
@@ -298,7 +294,7 @@
       </div>
 
       <div class="setting">
-        <h3 class="setting-q">Ses</h3>
+        <h3 class="setting-q" data-i18n="ayar.ses">Ses</h3>
         <div class="seg" id="seg-sound">
           <button class="seg-btn" data-set="muted" data-value="0" data-i18n="ortak.acik">ACIK</button>
           <button class="seg-btn" data-set="muted" data-value="1" data-i18n="ortak.kapali">KAPALI</button>
@@ -320,7 +316,7 @@
         <p class="setting-note" data-i18n="ayar.gizlilikNot">Ilerlemen sunucudaki hesabinda durur. Hangi verilerin tutuldugunu gizlilik metninde gorebilirsin.</p>
         <div class="menu">
           <button class="btn btn-renk btn-hesap" data-ikon="hesap" data-go="account" data-i18n="kariyer.hesabim">HESABIM</button>
-          <a class="btn btn-ghost" href="gizlilik.html">GIZLILIK POLITIKASI</a>
+          <a class="btn btn-ghost" href="gizlilik.html" data-i18n="ayar.gizlilikBtn">GIZLILIK POLITIKASI</a>
         </div>
       </div>
 
@@ -365,7 +361,7 @@
           <strong data-i18n="cpu.orta">ORTA</strong><em data-i18n="cpu.ortaNot">Dikkatli oynamak gerek</em>
         </button>
         <button class="btn btn-level btn-primary" data-level="hard">
-          <strong>ZOR</strong><em data-i18n="cpu.zorNot">Tam guc arama &mdash; hata affetmez</em>
+          <strong data-i18n="cpu.zor">ZOR</strong><em data-i18n="cpu.zorNot">Tam guc arama &mdash; hata affetmez</em>
         </button>
       </div>
     </div>

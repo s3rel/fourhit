@@ -95,18 +95,26 @@
     };
   }
 
-  /* Sunucu hata kodlarinin oyuncuya gosterilecek karsiliklari. */
+  /* Sunucu hata kodlarinin oyuncuya gosterilecek karsiliklari.
+   *
+   * Kod -> anahtar esleme BURADA durur ki sozlukte hangi 'hata.*'
+   * anahtarlarinin gercekten kullanildigi okunabilsin; metinler sozlukte,
+   * yani dort dilde. Taninmayan kod genel mesaja duser. */
   const HATA = {
-    kullanici: 'Kullanici adi 3-16 karakter olmali; harf, rakam, nokta ve alt cizgi.',
-    sifre: 'Sifre en az 4 karakter olmali.',
-    dolu: 'Bu kullanici adi alinmis. Baska bir tane dene.',
-    zaten: 'Bu hesap zaten korumali.',
-    hatali: 'Kullanici adi ya da sifre hatali.',
-    korumasiz: 'Once hesabini koru, sonra sifreni degistirebilirsin.',
-    macta: 'Once mactan ya da turnuvadan cik.',
-    cokHizli: 'Cok fazla deneme. Biraz bekle.'
+    kullanici: 'hata.kullanici',
+    sifre: 'hata.sifre',
+    dolu: 'hata.dolu',
+    zaten: 'hata.zaten',
+    hatali: 'hata.hatali',
+    korumasiz: 'hata.korumasiz',
+    macta: 'hata.macta',
+    cokHizli: 'hata.cokHizli'
   };
-  function hataMetni(kod) { return HATA[kod] || 'Islem tamamlanamadi.'; }
+  function hataMetni(kod) {
+    const T = root.T;
+    const anahtar = HATA[kod] || 'hata.genel';
+    return typeof T === 'function' ? T(anahtar) : anahtar;
+  }
 
   root.Account = {
     durum, oku, sil, helloFields, apply, info, hataMetni

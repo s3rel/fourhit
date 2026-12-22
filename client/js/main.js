@@ -327,7 +327,7 @@
         tone: app.mode === 'local' ? '' : (youWon ? 'win' : 'lose'),
         sub: reason || (C.isDecider(app.score)
           ? T('son.gold', { skor: app.score.join('-') })
-          : 'Siradaki oyun: yeni tabla, yeni arena.'),
+          : T('son.siradaki')),
         score: app.score,
         actions: [
           {
@@ -491,7 +491,7 @@
       if (!app.game || app.game.winner || app.over) return;
       // yalnizca arama derinligi gosterilir; 'seviye hatasi' gibi ic etiketler
       // oyuncuya gosterilmez
-      UI.status(m.depth ? ('CPU: ' + m.depth + ' hamle ileri') : '');
+      UI.status(m.depth ? T('cpu.derinlik', { n: m.depth }) : '');
       if (m.col >= 0) doLocalMove(m.col);
     }, wait);
   }
@@ -523,16 +523,16 @@
     app.net = net;
 
     net.on('state', (s) => {
-      if (s === 'bagli') UI.netState('Sunucuya baglandi', 'ok');
-      else if (s === 'baglaniyor') UI.netState('Baglaniyor…');
-      else if (s === 'yeniden') UI.netState('Baglanti koptu, yeniden deneniyor…', 'bad');
-      else UI.netState('Baglanti yok', 'bad');
+      if (s === 'bagli') UI.netState(T('online.bagli'), 'ok');
+      else if (s === 'baglaniyor') UI.netState(T('online.baglaniyor'));
+      else if (s === 'yeniden') UI.netState(T('online.koptu'), 'bad');
+      else UI.netState(T('online.yok'), 'bad');
       if (app.mode === 'online' && UI.current === 'game') {
         if (s === 'bagli') UI.toast('');
         else UI.toast(T('online.koptu'), 0, 'bad');
       }
     });
-    net.on('gaveup', () => UI.netState('Sunucuya ulasilamadi', 'bad'));
+    net.on('gaveup', () => UI.netState(T('online.ulasilamadi'), 'bad'));
 
     net.on('welcome', (m) => {
       try { sessionStorage.setItem('fourhit.token', m.token); } catch (e) {}
@@ -786,10 +786,17 @@
     UI.show('game');
     UI.overlay(null);
     UI.setGone(1, false); UI.setGone(2, false);
-    const tourTag = app.tourStage ? (C.TOURNEY.STAGES[app.tourStage.stage] || {}).short + ' · ' : '';
+    /* Asamanin KISA adi (CEYREK / QF / VF / CF): T('tour.' + id + 'Kisa'). */
+    const tourSt = app.tourStage ? C.TOURNEY.STAGES[app.tourStage.stage] : null;
+    const tourTag = tourSt ? T('tour.' + tourSt.id + 'Kisa') + ' · ' : '';
     UI.setRound(tourTag + (app.gold ? 'GOLD TUR' : ('OYUN ' + (m.roundIndex + 1))) + '  ' +
       app.spec.cols + 'x' + app.spec.rows + '  ' + connLabel(app.spec.need),
-      m.boardName || app.spec.name);
+      /* Tabla adi YEREL sozlukten gelir: sunucuda i18n yoktur, m.boardName
+       * her zaman yedek (Turkce) addir ve normalde KULLANILMAZ.
+       * Tek istisna surum farki: sunucu bizim tanimadigimiz bir tabla
+       * gonderirse decode ad uretemez, ham id'yi buyuk harfe cevirir
+       * ("YOKBOYLE") - o durumda sunucunun gercek adi ham id'den iyidir. */
+      app.spec.bilinmiyor ? (m.boardName || app.spec.name) : app.spec.name);
     UI.status('');
     const arena = app.gold ? C.GOLD : C.arenaFor(m.roundIndex);
     applyArena(arena, app.gold);
@@ -1055,9 +1062,11 @@
       const mine = e.score[e.you - 1];
       const theirs = e.score[e.you === 1 ? 1 : 0];
       const o = root.History.outcome(e);
-      const mod = e.mode === 'cpu' ? 'Tek kisi'
-                : e.mode === 'local' ? 'Iki kisi' : 'Online';
-      const parts = [mod, (e.connect || 4) + '’lu', tarih(e.at)];
+      const mod = e.mode === 'cpu' ? T('ayar.tekKisi')
+                : e.mode === 'local' ? T('ayar.ikiKisi') : 'Online';
+      // Dizilim eki dile gore degisir ("4'LU" yalnizca Turkcede dogru):
+      // sayiyi ham birlestirmek yerine connLabel() kullanilir.
+      const parts = [mod, connLabel(e.connect || 4), tarih(e.at)];
       if (e.forfeit) parts.push(T('gecmis.hukmen'));
       if (e.mode === 'local') {
         const w = e.score[0] > e.score[1] ? 1 : (e.score[1] > e.score[0] ? 2 : 0);
@@ -1243,7 +1252,7 @@
     bg.setMode('menu');
     applyArena(C.LOBBY);
     UI.show('online');
-    UI.onlineMode('waiting', { text: 'Rakip araniyor…' });
+    UI.onlineMode('waiting', { text: T('online.rakipAraniyor') });
     startQueueTicker();
   }
 
@@ -1770,12 +1779,12 @@
       case 'howtoClose': return closeHowto();
       case 'quickmatch':
         ensureNet().send({ t: 'quickmatch', connect: S.connect, lock: S.lock, color: S.color });
-        UI.onlineMode('waiting', { text: 'Rakip araniyor…' });
+        UI.onlineMode('waiting', { text: T('online.rakipAraniyor') });
         startQueueTicker();
         return;
       case 'createRoom':
         ensureNet().send({ t: 'createRoom', connect: S.connect, lock: S.lock, color: S.color });
-        return UI.onlineMode('waiting', { text: 'Oda kuruluyor…' });
+        return UI.onlineMode('waiting', { text: T('online.odaKuruluyor') });
       case 'joinRoom': {
         const code = ($('#room-code').value || '').toUpperCase().trim();
         if (code.length < 4) return UI.toast(T('online.kodGir'), 1800, 'warn');

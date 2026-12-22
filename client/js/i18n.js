@@ -149,8 +149,18 @@
     'ayar.ad':         { en: 'Your name', tr: 'Adınız', de: 'Ihr Name', es: 'Tu nombre' },
     'ayar.tas':        { en: 'How many in a row?', tr: 'Kaç taş yan yana gelsin?',
                          de: 'Wie viele in einer Reihe?', es: '¿Cuántas fichas en línea?' },
+    /* Uc parca tek bir cumle kurar; ortadaki parca kalin yazilir, bu yuzden
+     * ayri anahtarlar. Parcalar birlestiginde her dilde dogru okunmali. */
+    'ayar.kalipOnce':  { en: 'In 6-mode, besides straight lines, ',
+                         tr: '6\'lı modda düz dizilimin yanı sıra ',
+                         de: 'Im 6er-Modus gewinnen neben geraden Reihen auch ',
+                         es: 'En el modo de 6, además de las líneas rectas, las formas ' },
     'ayar.kalip':      { en: 'BLOCK, L and T', tr: 'BLOK, L ve T',
                          de: 'BLOCK, L und T',  es: 'BLOQUE, L y T' },
+    'ayar.kalipSonra': { en: ' shapes win as well — six in a straight row alone is far too hard. The boards grow too: 7x7 → 7x9 → 11x11.',
+                         tr: ' şekilleri de kazandırır — 6 taşı düz dizmek tek başına çok zor olduğu için. Tablalar da büyür: 7x7 → 7x9 → 11x11.',
+                         de: '-Formen — sechs Steine gerade zu legen ist allein viel zu schwer. Auch die Bretter wachsen: 7x7 → 7x9 → 11x11.',
+                         es: ' también ganan: alinear seis fichas en línea recta es demasiado difícil. Los tableros también crecen: 7x7 → 7x9 → 11x11.' },
     'ayar.sonrakiKalip': { en: 'NEXT SHAPE', tr: 'SONRAKİ KALIP',
                          de: 'NÄCHSTE FORM',   es: 'SIGUIENTE FORMA' },
     'oyun.turBitti':   { en: 'GAME OVER', tr: 'TUR BİTTİ', de: 'SPIEL VORBEI', es: 'JUEGO TERMINADO' },
@@ -501,6 +511,37 @@
                          tr: 'Tam güç arama — hata affetmez',
                          de: 'Suche mit voller Stärke — verzeiht nichts',
                          es: 'Búsqueda a máxima potencia — no perdona' },
+    /* Arama derinligi oyuncuya gosterilir: "CPU: 14 hamle ileri". */
+    'cpu.derinlik':    { en: 'CPU: {n} moves ahead', tr: 'CPU: {n} hamle ileri',
+                         de: 'CPU: {n} Züge voraus', es: 'CPU: {n} jugadas por delante' },
+
+    /* ================= TABLA (ARENA) ADLARI =================
+     * boards.js icindeki SHAPES listesinin adlari. id'ler (klasik, piramit…)
+     * kayitli ayarlarda ve ag mesajlarinda gectigi icin DEGISMEZ; yalnizca
+     * ekrandaki ad buradan gelir. */
+    'arena.klasik':    { en: 'CLASSIC', tr: 'KLASİK',   de: 'KLASSISCH', es: 'CLÁSICO' },
+    'arena.piramit':   { en: 'PYRAMID', tr: 'PİRAMİT',  de: 'PYRAMIDE', es: 'PIRÁMIDE' },
+    'arena.vadi':      { en: 'VALLEY',  tr: 'VADİ',     de: 'TAL',      es: 'VALLE' },
+    'arena.merdiven':  { en: 'STAIRS',  tr: 'MERDİVEN', de: 'TREPPE',   es: 'ESCALERA' },
+    'arena.kule':      { en: 'TOWERS',  tr: 'KULELER',  de: 'TÜRME',    es: 'TORRES' },
+    'arena.kalkan':    { en: 'SHIELD',  tr: 'KALKAN',   de: 'SCHILD',   es: 'ESCUDO' },
+    'arena.elmas':     { en: 'DIAMOND', tr: 'ELMAS',    de: 'DIAMANT',  es: 'DIAMANTE' },
+    'arena.kadeh':     { en: 'GOBLET',  tr: 'KADEH',    de: 'KELCH',    es: 'COPA' },
+    'arena.yelken':    { en: 'SAIL',    tr: 'YELKEN',   de: 'SEGEL',    es: 'VELA' },
+    'arena.dalga':     { en: 'WAVE',    tr: 'DALGA',    de: 'WELLE',    es: 'OLA' },
+
+    /* ================= KAZANMA SEKILLERI =================
+     * "Nasil kazanilir" gosteriminde her kalibin altinda yazan ad. */
+    'kazan.yatay':     { en: 'HORIZONTAL', tr: 'YATAY', de: 'WAAGERECHT', es: 'HORIZONTAL' },
+    'kazan.dikey':     { en: 'VERTICAL',   tr: 'DİKEY', de: 'SENKRECHT',  es: 'VERTICAL' },
+    'kazan.caprazSag': { en: 'DIAGONAL /', tr: 'ÇAPRAZ /', de: 'DIAGONAL /', es: 'DIAGONAL /' },
+    'kazan.caprazSol': { en: 'DIAGONAL \\', tr: 'ÇAPRAZ \\', de: 'DIAGONAL \\', es: 'DIAGONAL \\' },
+    'kazan.blok23':    { en: 'BLOCK 2x3', tr: 'BLOK 2x3', de: 'BLOCK 2x3', es: 'BLOQUE 2x3' },
+    'kazan.blok32':    { en: 'BLOCK 3x2', tr: 'BLOK 3x2', de: 'BLOCK 3x2', es: 'BLOQUE 3x2' },
+    'kazan.lSekli':    { en: 'L SHAPE',   tr: 'L ŞEKLİ', de: 'L-FORM',  es: 'FORMA L' },
+    'kazan.lDonmus':   { en: 'L (ROTATED)', tr: 'L (DÖNMÜŞ)', de: 'L (GEDREHT)', es: 'L (GIRADA)' },
+    'kazan.tSekli':    { en: 'T SHAPE',   tr: 'T ŞEKLİ', de: 'T-FORM',  es: 'FORMA T' },
+    'kazan.tDonmus':   { en: 'T (ROTATED)', tr: 'T (DÖNMÜŞ)', de: 'T (GEDREHT)', es: 'T (GIRADA)' },
 
     /* ================= ONLINE ================= */
     'online.baglaniyor': { en: 'Connecting…', tr: 'Bağlanıyor…', de: 'Verbinden…', es: 'Conectando…' },
