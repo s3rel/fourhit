@@ -5,6 +5,10 @@
   const $ = (sel, ctx) => (ctx || document).querySelector(sel);
   const $$ = (sel, ctx) => Array.prototype.slice.call((ctx || document).querySelectorAll(sel));
 
+  /* Metinler sozlukten gelir (bkz. js/i18n.js). I18N yuklenmemisse anahtarin
+   * kendisi doner - ekran bos kalmaz, eksiklik gorunur olur. */
+  const T = (a, d) => (root.I18N ? root.I18N.T(a, d) : a);
+
   let toastTimer = null;
 
   const UI = {
@@ -169,7 +173,7 @@
         b.type = 'button';
         if (!taken) { b.dataset.set = setKey; b.dataset.value = c.id; }
         b.disabled = taken;
-        b.title = taken ? c.name + ' (alindi)' : c.name;
+        b.title = taken ? T('ayar.renkAlindi', { ad: c.name }) : c.name;
         b.setAttribute('aria-label', b.title);
         b.setAttribute('aria-pressed', c.id === selectedId ? 'true' : 'false');
         b.style.setProperty('--sw-main', c.main);
@@ -207,13 +211,13 @@
         return d;
       };
       v.appendChild(chip(mine));
-      v.appendChild(document.createTextNode(mine.name + ' ' + (leftLabel || 'sen')));
+      v.appendChild(document.createTextNode(mine.name + (leftLabel ? ' ' + leftLabel : '')));
       const sep = document.createElement('span');
       sep.textContent = '—';
       sep.style.opacity = '.5';
       v.appendChild(sep);
       v.appendChild(chip(theirs));
-      v.appendChild(document.createTextNode(theirs.name + ' ' + (rightLabel || 'rakip')));
+      v.appendChild(document.createTextNode(theirs.name + (rightLabel ? ' ' + rightLabel : '')));
     },
 
     /* Mac gecmisi listesi. */
@@ -232,15 +236,15 @@
         d.appendChild(b); d.appendChild(s);
         return d;
       };
-      sum.appendChild(col(stats.wins, 'galibiyet'));
-      sum.appendChild(col(stats.losses, 'maglubiyet'));
-      sum.appendChild(col('%' + stats.rate, 'kazanma'));
+      sum.appendChild(col(stats.wins, T('gecmis.galibiyet')));
+      sum.appendChild(col(stats.losses, T('gecmis.maglubiyet')));
+      sum.appendChild(col(T('gecmis.oranDeger', { n: stats.rate }), T('gecmis.oran')));
 
       box.textContent = '';
       if (!list.length) {
         const e = document.createElement('p');
         e.className = 'hist-empty';
-        e.textContent = 'Henuz bitmis bir mac yok. Bir mac oyna, buraya dussun.';
+        e.textContent = T('gecmis.bos');
         box.appendChild(e);
         return;
       }
@@ -250,7 +254,9 @@
 
         const badge = document.createElement('span');
         badge.className = 'hist-badge';
-        badge.textContent = it.badge || (it.outcome === 'win' ? 'G' : (it.outcome === 'lose' ? 'M' : '='));
+        badge.textContent = it.badge ||
+          (it.outcome === 'win' ? T('gecmis.rozetG')
+                                : (it.outcome === 'lose' ? T('gecmis.rozetM') : '='));
         badge.title = it.title || labels[it.outcome] || '';
 
         const mid = document.createElement('div');
@@ -284,7 +290,7 @@
       $('#online-waiting').hidden = mode !== 'waiting';
       $('#online-back').hidden = mode === 'waiting';
       if (mode === 'waiting') {
-        $('#waiting-text').textContent = (opts && opts.text) || 'Rakip araniyor…';
+        $('#waiting-text').textContent = (opts && opts.text) || T('online.rakipAraniyor');
         const cb = $('#code-box');
         if (opts && opts.code) { cb.hidden = false; $('#code-value').textContent = opts.code; }
         else cb.hidden = true;

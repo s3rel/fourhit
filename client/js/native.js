@@ -31,6 +31,11 @@
     return (Cap && Cap.Plugins && Cap.Plugins[ad]) || null;
   }
 
+  /* Bildirim yazilari oyuncunun gordugu metindir, sozlukten gelir
+   * (bkz. js/i18n.js). I18N yuklenmemisse anahtar doner - bos bildirim
+   * gondermektense eksiklik gorunur olsun. */
+  const cevir = (a) => (root.I18N ? root.I18N.T(a) : a);
+
   /* --------------------------------------------------------------- haptik
    *
    * Dokunsal geri bildirim, ekrandaki olayi parmaga tasir. Siddetler
@@ -97,8 +102,8 @@
       await N.schedule({
         notifications: [{
           id: BILDIRIM_ID,
-          title: 'Gunun turnuvasi acildi',
-          body: 'Bugunun kupasi seni bekliyor. Gunde tek hak.',
+          title: cevir('bildirim.baslik'),
+          body: cevir('bildirim.govde'),
           // her gun ayni saatte
           schedule: { on: { hour: saat | 0, minute: dakika | 0 }, allowWhileIdle: true },
           smallIcon: 'ic_stat_icon'

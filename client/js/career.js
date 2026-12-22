@@ -17,18 +17,47 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* ---------------- ekrana cikan derece adlari ----------------
+   *
+   * Derece adi ana menudeki seritte, kariyer ve hesap ekranlarinda ve
+   * siralamada yazar. Ad sozlukten gelir.
+   *
+   * career.js hem tarayicida hem SUNUCUDA calisir; sunucuda i18n yoktur ve
+   * YEDEK ad doner. id alanlarina DOKUNULMAZ: madalya gorseli ve derece
+   * karsilastirmasi id'ye baglidir. */
+  const KOK = (typeof self !== 'undefined') ? self
+            : (typeof globalThis !== 'undefined') ? globalThis : {};
+
+  function cevir(anahtar, yedek) {
+    const T = KOK.T;
+    if (!anahtar || typeof T !== 'function') return yedek;
+    const m = T(anahtar);
+    // T() eksik anahtarda anahtarin kendisini dondurur; o ekrana cikmasin.
+    return (m && m !== anahtar) ? m : yedek;
+  }
+
+  /* Her okunusunda o anki dilde ad veren 'name' alani; dil oyun acikken
+   * degisebilir. */
+  function adli(nesne) {
+    Object.defineProperty(nesne, 'name', {
+      enumerable: true, configurable: true,
+      get() { return cevir(nesne.adAnahtar, nesne.adYedek); }
+    });
+    return nesne;
+  }
+
   /* Sekiz basamak, her biri bes seviye. 36. seviyeden sonrasi EFSANE'dir:
    * tavan yok, seviye artmaya devam eder. */
   const TIERS = [
-    { id: 0, name: 'CIRAK',        color: '#8d99b8' },
-    { id: 1, name: 'ACEMI',        color: '#cd7f32' },
-    { id: 2, name: 'OYUNCU',       color: '#e2703a' },
-    { id: 3, name: 'USTA ADAYI',   color: '#dfe7f5' },
-    { id: 4, name: 'USTA',         color: '#cfd9e8' },
-    { id: 5, name: 'KIDEMLI USTA', color: '#ffc93c' },
-    { id: 6, name: 'SAMPIYON',     color: '#2fae6b' },
-    { id: 7, name: 'EFSANE',       color: '#a855f7' }
-  ];
+    { id: 0, adAnahtar: 'derece.cirak',    adYedek: 'APPRENTICE',  color: '#8d99b8' },
+    { id: 1, adAnahtar: 'derece.acemi',    adYedek: 'ROOKIE',      color: '#cd7f32' },
+    { id: 2, adAnahtar: 'derece.oyuncu',   adYedek: 'PLAYER',      color: '#e2703a' },
+    { id: 3, adAnahtar: 'derece.aday',     adYedek: 'CHALLENGER',  color: '#dfe7f5' },
+    { id: 4, adAnahtar: 'derece.usta',     adYedek: 'MASTER',      color: '#cfd9e8' },
+    { id: 5, adAnahtar: 'derece.kidemli',  adYedek: 'GRANDMASTER', color: '#ffc93c' },
+    { id: 6, adAnahtar: 'derece.sampiyon', adYedek: 'CHAMPION',    color: '#2fae6b' },
+    { id: 7, adAnahtar: 'derece.efsane',   adYedek: 'LEGEND',      color: '#a855f7' }
+  ].map(adli);
   const LEVELS_PER_TIER = 5;
 
   /* n. seviyeden (n+1)'e gecmek icin gereken puan.

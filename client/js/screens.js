@@ -253,12 +253,12 @@
     if (o.win) {
       const rb = el('span', 'bribbon');
       rb.appendChild(el('i', 'bribbon-ico', '🏆'));
-      rb.appendChild(el('b', null, 'WON'));
+      rb.appendChild(el('b', null, T('tour.rozetKazandi')));
       d.appendChild(rb);
     }
 
     d.appendChild(el('span', 'bname', e.name));
-    if (!e.bot && !e.you) d.appendChild(el('span', 'btag', 'oyuncu'));
+    if (!e.bot && !e.you) d.appendChild(el('span', 'btag', T('tour.insan')));
     return d;
   }
 
@@ -279,7 +279,7 @@
 
     const head = el('div', 'bracket-head');
     head.appendChild(el('b', null, v.cupName));
-    head.appendChild(el('span', null, 'ayin ' + v.cupDay + '. gunu'));
+    head.appendChild(el('span', null, T('tour.gunu', { n: v.cupDay })));
     box.appendChild(head);
 
     v.rounds.forEach((ms, si) => {
@@ -445,10 +445,14 @@
 
   /* ------------------------------------------------------------- tepkiler */
 
-  /* Kit bir kez kurulur: alti emoji ustte, alti yazili tepki altta. */
+  /* Kit her acilista BASTAN kurulur: alti emoji ustte, alti yazili tepki
+   * altta. Bir kez kurulup saklansaydi oyuncu dili degistirdiginde kit eski
+   * dilde kalirdi - tepki yazilari sozlukten gelir. */
   function buildReactKit(onPick) {
     const em = $('#react-emojis'), tx = $('#react-texts');
-    if (!em || !tx || em.childElementCount) return;
+    if (!em || !tx) return;
+    em.textContent = '';
+    tx.textContent = '';
     const add = (box, r) => {
       const b = el('button', 'react-btn-item ' + r.tone);
       b.type = 'button';
@@ -499,8 +503,8 @@
     const note = $('#react-note');
     if (note) {
       note.textContent = left > 0
-        ? left + ' tepki hakkin kaldi (oyun basina ' + React.MAX_PER_GAME + ')'
-        : 'Bu oyunda tepki hakkin doldu.';
+        ? T('tepki.kalan', { n: left, max: React.MAX_PER_GAME })
+        : T('tepki.doldu');
     }
   }
 
@@ -633,7 +637,11 @@
       const orta = el('div', 'board-who');
       orta.appendChild(el('b', null, r.name));
       const alt = el('span', 'board-sub');
-      alt.textContent = r.tier + ' — ' + T('ortak.seviye') + ' ' + r.level;
+      // Derece adi SEVIYEDEN hesaplanir; sunucudan ad beklenirse o ad
+      // sunucunun dilinde (yedek) gelir ve listede tek dil kalirdi.
+      const derece = root.Career ? root.Career.tierOf(r.level) : null;
+      alt.textContent = (derece ? derece.name + ' — ' : '') +
+                        T('ortak.seviye') + ' ' + r.level;
       orta.appendChild(alt);
       satir.appendChild(orta);
 

@@ -438,7 +438,6 @@ function open(opts) {
         id: a.id,
         name: a.name,
         level: lv.level,
-        tier: Career.tierOf(lv.level).name,
         xp: a.xp,
         cups: kupaSayisi,
         farkli: Object.keys(a.cups).length,

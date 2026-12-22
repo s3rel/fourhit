@@ -358,6 +358,9 @@
     'tour.rakipBekleniyor': { en: 'WAITING FOR OPPONENT', tr: 'RAKİP BEKLENİYOR',
                          de: 'WARTET AUF GEGNER', es: 'ESPERANDO RIVAL' },
     'tour.kazandi':    { en: '{ad} WON', tr: '{ad} KAZANDI', de: '{ad} GEWINNT', es: '{ad} GANÓ' },
+    /* Tablodaki kazanan kurdelesi ve insan rakip rozeti (turnuva ekrani). */
+    'tour.rozetKazandi': { en: 'WON', tr: 'KAZANDI', de: 'SIEG', es: 'GANÓ' },
+    'tour.insan':      { en: 'player', tr: 'oyuncu', de: 'Spieler', es: 'jugador' },
     'tour.gunu':       { en: 'day {n} of the month', tr: 'ayın {n}. günü',
                          de: '{n}. Tag des Monats',  es: 'día {n} del mes' },
     'tour.yokKoleksiyon': { en: 'Not in your collection — today is your only chance to win it',
@@ -659,6 +662,133 @@
     'sebep.turnuvaCeyrek': { en: 'quarter-final', tr: 'çeyrek final',    de: 'Viertelfinale',    es: 'cuartos de final' },
     'sebep.turnuvaYari': { en: 'semi-final',    tr: 'yarı final',        de: 'Halbfinale',       es: 'semifinal' },
     'sebep.turnuvaSampiyon': { en: 'THE TITLE', tr: 'ŞAMPİYONLUK',       de: 'DER TITEL',        es: 'EL TÍTULO' },
+
+    /* ================= ARENA (MEKAN) =================
+     *
+     * Her tur baska bir mekanda gecer; adi tur basinda arena kartinda
+     * yazilir. boards.js'teki 'arena.*' anahtarlari TABLA SEKILLERINE
+     * aittir, burasi MEKANLAR icin ayri tutuldu.
+     * GOLD TUR'un adi 'oyun.gold' anahtarindan gelir, ikinci bir karsilik
+     * tutulmaz. */
+    'mekan.derin':     { en: 'THE DEEP', tr: 'DERİN', de: 'TIEFE', es: 'ABISMO' },
+    'mekan.lav':       { en: 'LAVA',     tr: 'LAV',   de: 'LAVA',  es: 'LAVA' },
+    'mekan.zirve':     { en: 'SUMMIT',   tr: 'ZİRVE', de: 'GIPFEL', es: 'CUMBRE' },
+    'mekan.lobi':      { en: 'LOBBY',    tr: 'LOBİ',  de: 'LOBBY', es: 'VESTÍBULO' },
+
+    /* ================= KARIYER DERECELERI =================
+     *
+     * Sekiz basamak (bkz. js/career.js). Ana menudeki serit, kariyer
+     * ekrani, hesap ekrani ve siralama bu adlari gosterir. */
+    'derece.cirak':    { en: 'APPRENTICE',  tr: 'ÇIRAK',        de: 'LEHRLING',      es: 'APRENDIZ' },
+    'derece.acemi':    { en: 'ROOKIE',      tr: 'ACEMİ',        de: 'NEULING',       es: 'NOVATO' },
+    'derece.oyuncu':   { en: 'PLAYER',      tr: 'OYUNCU',       de: 'SPIELER',       es: 'JUGADOR' },
+    'derece.aday':     { en: 'CHALLENGER',  tr: 'USTA ADAYI',   de: 'ANWÄRTER',      es: 'ASPIRANTE' },
+    'derece.usta':     { en: 'MASTER',      tr: 'USTA',         de: 'MEISTER',       es: 'MAESTRO' },
+    'derece.kidemli':  { en: 'GRANDMASTER', tr: 'KIDEMLİ USTA', de: 'GROSSMEISTER',  es: 'GRAN MAESTRO' },
+    'derece.sampiyon': { en: 'CHAMPION',    tr: 'ŞAMPİYON',     de: 'CHAMPION',      es: 'CAMPEÓN' },
+    'derece.efsane':   { en: 'LEGEND',      tr: 'EFSANE',       de: 'LEGENDE',       es: 'LEYENDA' },
+
+    /* ================= TEPKILER =================
+     *
+     * Oyunda sohbet yok; oyuncu kapali bir kitten secer (bkz. js/reactions.js).
+     * Bunlar SOZLUK cevirisi degil, DUYGU cevirisidir: her dilde o anda
+     * gercekten soylenecek sey yazilir. Yazili tepkiler balonun icinde
+     * BUYUK harfle gorunur ve 1/3 genislikte bir dugmeye sigmak zorunda,
+     * bu yuzden kisa tutulur. */
+    'tepki.sasir':     { en: 'Whoa!',      tr: 'Şaşırdım!',   de: 'Krass!',       es: '¡Vaya!' },
+    'tepki.guldum':    { en: 'Close one',  tr: 'Zor atlattım', de: 'Knapp!',      es: 'Por poco' },
+    'tepki.sinir':     { en: 'Annoyed',    tr: 'Sinir',       de: 'Genervt',      es: 'Qué rabia' },
+    'tepki.rahat':     { en: 'Too easy',   tr: 'Rahatım',     de: 'Ganz locker',  es: 'Qué fácil' },
+    'tepki.patla':     { en: 'Mind blown', tr: 'İnanılmaz',   de: 'Unglaublich',  es: 'Alucinante' },
+    'tepki.alkis':     { en: 'Nice one',   tr: 'Bravo',       de: 'Bravo',        es: 'Bravo' },
+    'tepki.iyiHamle':  { en: 'NICE MOVE',  tr: 'İYİ HAMLE',   de: 'GUTER ZUG',    es: 'BIEN JUGADO' },
+    'tepki.oh':        { en: 'PHEW!',      tr: 'OH!',         de: 'PUH!',         es: '¡UF!' },
+    'tepki.hayir':     { en: 'NO WAY!',    tr: 'HAYIR!',      de: 'NEIN!',        es: '¡NO!' },
+    'tepki.siraSende': { en: 'YOUR TURN',  tr: 'SIRA SENDE',  de: 'DEIN ZUG',     es: 'TE TOCA' },
+    'tepki.birDaha':   { en: 'AGAIN!',     tr: 'BİR DAHA',    de: 'NOCHMAL!',     es: '¡OTRA VEZ!' },
+    'tepki.helal':     { en: 'RESPECT',    tr: 'HELAL',       de: 'RESPEKT',      es: 'RESPETO' },
+    'tepki.kalan':     { en: '{n} reactions left ({max} per game)',
+                         tr: '{n} tepki hakkınız kaldı (oyun başına {max})',
+                         de: 'Noch {n} Reaktionen ({max} pro Spiel)',
+                         es: 'Te quedan {n} reacciones ({max} por partida)' },
+    'tepki.doldu':     { en: 'No reactions left in this game',
+                         tr: 'Bu oyunda tepki hakkınız doldu',
+                         de: 'In diesem Spiel keine Reaktionen mehr',
+                         es: 'No te quedan reacciones en esta partida' },
+    'tepki.bekle':     { en: 'Hold on — {sn} s between reactions',
+                         tr: 'Biraz bekleyin — tepkiler arasında {sn} sn var',
+                         de: 'Moment — {sn} s zwischen den Reaktionen',
+                         es: 'Espera — {sn} s entre reacciones' },
+
+    /* ---- online bekleme ekrani ---- */
+    'online.rakipAraniyorSn': { en: 'Looking for an opponent… {sn} s',
+                         tr: 'Rakip aranıyor… {sn} sn',
+                         de: 'Suche nach einem Gegner… {sn} s',
+                         es: 'Buscando rival… {sn} s' },
+    'online.rakipBulundu': { en: 'Opponent found: {kim}', tr: 'Rakip bulundu: {kim}',
+                         de: 'Gegner gefunden: {kim}',   es: 'Rival encontrado: {kim}' },
+    'online.arkadasBekleniyor': { en: 'Waiting for your friend', tr: 'Arkadaşınızı bekliyorsunuz',
+                         de: 'Warten auf deinen Freund', es: 'Esperando a tu amigo' },
+    'online.odayaKatiliniyor': { en: 'Joining the room…', tr: 'Odaya katılınıyor…',
+                         de: 'Raum wird betreten…',     es: 'Entrando en la sala…' },
+
+    /* ---- mac gecmisi ---- */
+    'gecmis.bos':      { en: 'No finished matches yet. Play one and it will land here.',
+                         tr: 'Henüz bitmiş bir maç yok. Bir maç oynayın, buraya düşsün.',
+                         de: 'Noch keine beendeten Spiele. Spiel eins, dann steht es hier.',
+                         es: 'Aún no hay partidas terminadas. Juega una y aparecerá aquí.' },
+    'gecmis.oran':     { en: 'Win rate', tr: 'Kazanma', de: 'Siegquote', es: 'Victorias' },
+    /* Yuzde isaretinin yeri dile gore degisir: Turkcede onde, Ingilizcede
+     * arkada, Almanca ve Ispanyolcada arada bosluk vardir. */
+    'gecmis.oranDeger': { en: '{n}%', tr: '%{n}', de: '{n} %', es: '{n} %' },
+    /* Rozetteki tek harf: galibiyet / maglubiyet bas harfi, dile gore. */
+    'gecmis.rozetG':   { en: 'W', tr: 'G', de: 'S', es: 'V' },
+    'gecmis.rozetM':   { en: 'L', tr: 'M', de: 'N', es: 'D' },
+    'gecmis.bugun':    { en: 'today {saat}', tr: 'bugün {saat}',
+                         de: 'heute {saat}',  es: 'hoy {saat}' },
+    'gecmis.dun':      { en: 'yesterday {saat}', tr: 'dün {saat}',
+                         de: 'gestern {saat}',   es: 'ayer {saat}' },
+
+    /* ---- nasil kazanilir ---- */
+    'oyun.nasilDort':  { en: 'Line up 4 pieces side by side — horizontal, vertical or diagonal — and the game is yours.',
+                         tr: '4 taşı yatay, dikey ya da çapraz yan yana dizerseniz turu alırsınız.',
+                         de: 'Bring 4 Steine waagerecht, senkrecht oder diagonal in eine Reihe, und das Spiel gehört dir.',
+                         es: 'Alinea 4 fichas en horizontal, vertical o diagonal y la partida es tuya.' },
+    'oyun.nasilAlti':  { en: 'Line up 6 pieces in a STRAIGHT line (horizontal, vertical or diagonal), or build one of the BLOCK, L or T shapes, and the game is yours.',
+                         tr: '6 taşı DÜZ dizerseniz (yatay, dikey ya da çapraz) veya BLOK, L, T şekillerinden birini kurarsanız turu alırsınız.',
+                         de: 'Bring 6 Steine in eine GERADE Reihe (waagerecht, senkrecht oder diagonal) oder baue eine der Formen BLOCK, L oder T, und das Spiel gehört dir.',
+                         es: 'Alinea 6 fichas en LÍNEA RECTA (horizontal, vertical o diagonal) o forma una de las figuras BLOQUE, L o T y la partida es tuya.' },
+    /* 'oyun.oyuncu' BUYUK harfli HUD icindir; bu kucuk hali renk seridi gibi
+     * cumle icinde gecen yerlerde kullanilir. */
+    'oyun.oyuncuKucuk': { en: 'player {n}', tr: 'oyuncu {n}', de: 'Spieler {n}', es: 'jugador {n}' },
+
+    /* ---- rovans daveti ---- */
+    'rovans.istiyor':  { en: '{ad} wants a rematch with you.',
+                         tr: '{ad} sizinle rövanş oynamak istiyor.',
+                         de: '{ad} möchte eine Revanche gegen dich.',
+                         es: '{ad} quiere la revancha contigo.' },
+
+    /* ---- kupa paylasimi ---- */
+    'paylas.kupa':     { en: 'I won the {ad} cup in FourHit! One entry a day — today was mine.',
+                         tr: 'FourHit oyununda {ad} kupasını kazandım! Günde tek hak, bugün benimdi.',
+                         de: 'Ich habe bei FourHit den {ad}-Pokal gewonnen! Ein Versuch pro Tag — heute war meiner.',
+                         es: '¡He ganado la copa {ad} en FourHit! Un intento al día: hoy fue el mío.' },
+    'paylas.kupaKez':  { en: 'I won the {ad} cup in FourHit ({n} times now)! One entry a day — today was mine.',
+                         tr: 'FourHit oyununda {ad} kupasını kazandım ({n}. kez)! Günde tek hak, bugün benimdi.',
+                         de: 'Ich habe bei FourHit den {ad}-Pokal gewonnen (schon zum {n}. Mal)! Ein Versuch pro Tag — heute war meiner.',
+                         es: '¡He ganado la copa {ad} en FourHit (ya {n} veces)! Un intento al día: hoy fue el mío.' },
+
+    /* ---- renk secici ---- */
+    'ayar.renkAlindi': { en: '{ad} (taken)', tr: '{ad} (alındı)',
+                         de: '{ad} (vergeben)', es: '{ad} (ocupado)' },
+
+    /* ---- gunluk hatirlatma bildirimi (bkz. js/native.js) ---- */
+    'bildirim.baslik': { en: "Today's tournament is open", tr: 'Günün turnuvası açıldı',
+                         de: 'Das Turnier des Tages ist offen', es: 'El torneo del día está abierto' },
+    'bildirim.govde':  { en: "Today's cup is waiting for you. One entry a day.",
+                         tr: 'Bugünün kupası sizi bekliyor. Günde tek hak.',
+                         de: 'Der Pokal von heute wartet auf dich. Ein Versuch pro Tag.',
+                         es: 'La copa de hoy te espera. Un intento al día.' },
 
     /* ================= HESAP ================= */
     'hesap.baslik':    { en: 'MY ACCOUNT', tr: 'HESABIM', de: 'MEIN KONTO', es: 'MI CUENTA' },

@@ -14,6 +14,37 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* ---------------- ekrana cikan arena adlari ----------------
+   *
+   * Arena adi her turun basinda arena kartinda yazilir (bkz. main.js
+   * refreshHud -> UI.arenaCard), yani oyuncunun online macta GORDUGU ilk
+   * yazilardan biridir. Ad sozlukten gelir.
+   *
+   * config.js hem tarayicida hem Node'da (sunucu, testler) yuklenir; Node
+   * tarafinda i18n YOKTUR ve YEDEK ad doner. id alanlarina DOKUNULMAZ:
+   * kayitli ayarlar ve ag mesajlari id'lere baglidir. */
+  const KOK = (typeof self !== 'undefined') ? self
+            : (typeof globalThis !== 'undefined') ? globalThis : {};
+
+  function cevir(anahtar, yedek) {
+    const T = KOK.T;
+    if (!anahtar || typeof T !== 'function') return yedek;
+    const m = T(anahtar);
+    // T() eksik anahtarda anahtarin kendisini dondurur; o ekrana cikmasin.
+    return (m && m !== anahtar) ? m : yedek;
+  }
+
+  /* Nesneye, her okunusunda o anki dilde ad veren bir 'name' alani takar.
+   * Dil oyun acikken degisebilir; sabit bir dize takilsaydi arena karti
+   * eski dilde kalirdi. */
+  function adli(nesne, anahtar, yedek) {
+    Object.defineProperty(nesne, 'name', {
+      enumerable: true, configurable: true,
+      get() { return cevir(anahtar, yedek); }
+    });
+    return nesne;
+  }
+
   /* TABLA DONGUSU (tum modlar icin ayni).
    *
    * Mac "ilk 3 galibiyet" ile biter; sabit tur sayisi yoktur. Her oyunda sirada
@@ -110,7 +141,7 @@
     return s;
   }
 
-  return {
+  const CONFIG = {
     MODES,
     LEVELS,
     DEFAULTS,
@@ -244,20 +275,20 @@
      * benzemez. */
     ARENAS: [
       {
-        id: 'derin', name: 'DERIN',
+        id: 'derin', adAnahtar: 'mekan.derin', adYedek: 'THE DEEP',
         bgDeep: '#04141a', bgMid: '#0a2831', glowA: '#0e5566', glowB: '#123445',
         face: '#157d8f', dark: '#0a3d49', light: '#2bb3c7', rim: '#06222a',
         hole: '#04161c', accent: '#35d6e8'
       },
       {
         // 'OCAK' adi Ocak AYI ile karistiriliyordu; arena bir yerdir, ay degil
-        id: 'lav', name: 'LAV',
+        id: 'lav', adAnahtar: 'mekan.lav', adYedek: 'LAVA',
         bgDeep: '#150802', bgMid: '#35150a', glowA: '#8a3209', glowB: '#4a1a09',
         face: '#8c3a0c', dark: '#471a04', light: '#bf5c18', rim: '#2a1004',
         hole: '#190802', accent: '#ff9545'
       },
       {
-        id: 'zirve', name: 'ZIRVE',
+        id: 'zirve', adAnahtar: 'mekan.zirve', adYedek: 'SUMMIT',
         bgDeep: '#0b0618', bgMid: '#1e1040', glowA: '#4a1f9e', glowB: '#2a1366',
         face: '#3a2185', dark: '#1a0d4a', light: '#5634ab', rim: '#160a3f',
         hole: '#0a0520', accent: '#a98bff'
@@ -268,7 +299,7 @@
      * Siyah-altin: plaka neredeyse siyah oldugu icin alti tas renginin
      * hicbiriyle karismaz, altin yalnizca isik ve kenar olarak girer. */
     GOLD: {
-      id: 'gold', name: 'GOLD TUR',
+      id: 'gold', adAnahtar: 'oyun.gold', adYedek: 'GOLD ROUND',
       bgDeep: '#0a0702', bgMid: '#241a06', glowA: '#7a5c10', glowB: '#3a2a06',
       face: '#3d2f0c', dark: '#1b1304', light: '#705516', rim: '#0a0701',
       hole: '#070500', accent: '#ffd766'
@@ -395,7 +426,7 @@
 
     /* Menu ve ara ekranlar icin notr arena */
     LOBBY: {
-      id: 'lobi', name: 'LOBI',
+      id: 'lobi', adAnahtar: 'mekan.lobi', adYedek: 'LOBBY',
       bgDeep: '#07091a', bgMid: '#131b3c', glowA: '#2a3a8f', glowB: '#5a2a7a',
       face: '#2f5fd0', dark: '#16306e', light: '#5d8dff', rim: '#0d1a40',
       hole: '#090d22', accent: '#7aa2ff'
@@ -412,4 +443,12 @@
       return r[((gameIndex % r.length) + r.length) % r.length];
     }
   };
+
+  /* Arena adlarini sozluge bagla. Tek yerde yapilir ki yeni bir arena
+   * eklendiginde adAnahtar/adYedek koymak yetsin. */
+  for (const a of CONFIG.ARENAS.concat([CONFIG.GOLD, CONFIG.LOBBY])) {
+    adli(a, a.adAnahtar, a.adYedek);
+  }
+
+  return CONFIG;
 });

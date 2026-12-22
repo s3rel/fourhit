@@ -277,10 +277,6 @@ const DINAMIK = [
 
 const BAGLANMAMIS = [
   'ad.dil',          // dil secici kutusunun basligi: kutu simdilik yalnizca bayrak gosteriyor
-  'hesap.cikisOnay', // cikis onay metni: cikis dogrudan yapiliyor, onay ekrani yok
-  'kol.bugun',       // koleksiyon kupasi ipuclari: kart simdilik yalnizca 'kol.adet' yaziyor
-  'kol.sende',
-  'kol.siradaki',
   'online.limit',    // oda limiti hatasini sunucu kendi mesajiyla gonderiyor
   'ortak.kapat',     // kapatma dugmeleri yazi degil simge (x) kullaniyor
   'ortak.kupa',      // 'puan'/'kupa' sozcukleri bugun hep birlesik anahtarlarin icinde geciyor
@@ -586,4 +582,382 @@ test('hesap hata kodlarinin anahtarlari sozlukte ve dort dilde', () => {
     assert.ok(M[a], 'sozlukte yok: ' + a);
     for (const d of DILLER) assert.ok(M[a][d], a + ' [' + d + ']');
   }
+});
+
+/* ==================================================================
+ * TEPKI KITI  (client/js/reactions.js)
+ *
+ * Tepkiler oyuncunun ekraninda balon olarak belirir ve ONLINE macin ilk
+ * dakikasinda gorunur. Yukaridaki ters yon testlerinin hicbiri bu dosyaya
+ * BAKMIYORDU: (b) yalnizca index.html agacini gezer, (c) yalnizca
+ * boards.js'i yukler. Tepki yazilari ikisinin de disinda, bir VERI
+ * TABLOSUNUN icinde duruyordu - ve tamami Turkceydi.
+ *
+ * Olculen sey boards.js'teki ile ayni: yazi sozlukten gelmeli, sozluksuz
+ * kosuda (sunucu reactions.js'i yukler) YEDEK yazi donmeli.
+ * ================================================================== */
+
+function reactionsYukle(T) {
+  const kutu = { module: { exports: {} }, console };
+  kutu.self = kutu;
+  if (T) kutu.T = T;
+  vm.createContext(kutu);
+  vm.runInContext(fs.readFileSync(path.join(KOK, 'client/js/reactions.js'), 'utf8'), kutu);
+  return kutu.module.exports;
+}
+
+test('tepki yazilari sozlukten geliyor, sabit Turkce kalmadi', () => {
+  const R = reactionsYukle(ISARET);
+  assert.equal(R.KIT.length, 12, 'kit 12 tepkiden olusur');
+
+  for (const r of R.KIT) {
+    assert.ok(r.anahtar, r.id + ' icin sozluk anahtari yok');
+    assert.ok(M[r.anahtar], 'sozlukte yok: ' + r.anahtar);
+    for (const d of DILLER) {
+      assert.ok(M[r.anahtar][d] && String(M[r.anahtar][d]).trim(),
+                r.anahtar + ' [' + d + ']');
+    }
+    /* Ipucu (title/aria-label) ve - yazili tepkide - balonun yazisi. */
+    assert.equal(r.label, ISARET(r.anahtar),
+      r.id + ' etiketi sozlukten gelmiyor (sabit mi kaldi?): ' + r.label);
+    if (r.kind === 'text') {
+      assert.equal(r.text, ISARET(r.anahtar),
+        r.id + ' balon yazisi sozlukten gelmiyor: ' + r.text);
+      assert.equal(R.render(r.id), r.glyph + ' ' + ISARET(r.anahtar), r.id + ' render');
+    } else {
+      assert.equal(R.render(r.id), r.glyph, r.id + ' emoji balonu yalnizca simge olmali');
+    }
+  }
+});
+
+test('i18n yokken reactions.js patlamaz, yedek yazi doner', () => {
+  /* Sunucu reactions.js'i T olmadan yukler (bkz. server/server.js). */
+  const R = reactionsYukle(null);
+  for (const r of R.KIT) {
+    assert.equal(r.label, r.yedek, r.id + ' yedek yazi vermedi: ' + r.label);
+    if (r.kind === 'text') assert.equal(r.text, r.yedek, r.id);
+    assert.ok(/^[\x20-\x7E]+$/.test(r.yedek), 'yedek yazi saf ASCII olmali: ' + r.yedek);
+  }
+  /* Sunucunun kullandigi iki kapi calismaya devam etmeli. */
+  assert.ok(R.isValid('hayir'));
+  assert.ok(R.KIT.some(r => r.id === R.pickFor('oyunKaybetti', () => 0)));
+});
+
+test('cevirisi olmayan tepki anahtar olarak ekrana dusmez', () => {
+  const R = reactionsYukle((a) => a);            // her anahtar "eksik"
+  for (const r of R.KIT) assert.equal(r.label, r.yedek, r.id);
+});
+
+/* ==================================================================
+ * EKRANA GIDEN SABIT METIN  (client/js/*.js)
+ *
+ * Yukaridaki "Turkceye ozgu harf" tarayicisi yalnizca Turkceye ozgu
+ * harfleri arar. SAF ASCII yazilmis Turkce ondan KACAR: 'Rakip araniyor',
+ * 'Tablo kuruluyor', 'Henuz bitmis bir mac yok' hepsi o deligin icinden
+ * gecti. Bu kontrol delige baska yonden bakar: DILE bakmaz, metnin NEREYE
+ * gittigine bakar.
+ *
+ * Yontem: ekrana yazi koyan cagrilar ve atamalar bulunur, metni tasiyan
+ * ARGUMAN ayiklanir ve orada DIZGI SABITI aranir. Oyuncunun gordugu her
+ * metin T() uzerinden gelmeli; T()'nin ciktisi dizgi sabiti degildir, bu
+ * yuzden dogru kod kendiliginden temiz cikar.
+ *
+ * SINIRI (bilerek dar tutuldu, yanlis alarm uretmesin diye):
+ *   - Yalnizca BOSLUK iceren dizgiler sayilir. Tek sozcuk ('Rakip')
+ *     kacar; CSS sinif adlarini ve veri etiketlerini ayirmanin baska
+ *     ucuz bir yolu yok.
+ *   - Metin once bir degiskene ya da yardimci fonksiyona konursa
+ *     (howtoText() gibi) izlenemez.
+ *   - Veri tablolarindaki adlar buraya dusmez; onlarin kendi testleri var
+ *     (boards.js ve yukaridaki tepki testleri).
+ * ================================================================== */
+
+/* Kaynaktan yorumlari siler ama uzunlugu KORUR, boylece konumlar kaymaz. */
+function yorumsuz(kaynak) {
+  return kaynak.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, ' '))
+               .replace(/(^|[^:])\/\/[^\n]*/g, (m, a) => a + ' '.repeat(m.length - a.length));
+}
+
+function dizgiSonu(s, i) {
+  const q = s[i];
+  for (let j = i + 1; j < s.length; j++) {
+    if (s[j] === '\\') { j++; continue; }
+    if (s[j] === q) return j;
+  }
+  return s.length;
+}
+
+/* s[i] bir '(' iken cagrinin UST DUZEY argumanlarini dondurur. */
+function argumanlar(s, i) {
+  const out = [];
+  let derinlik = 0, bas = i + 1;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (c === "'" || c === '"' || c === '`') { j = dizgiSonu(s, j); continue; }
+    if (c === '(' || c === '[' || c === '{') derinlik++;
+    else if (c === ')' || c === ']' || c === '}') {
+      derinlik--;
+      if (derinlik === 0) { out.push(s.slice(bas, j)); return out; }
+    } else if (c === ',' && derinlik === 1) { out.push(s.slice(bas, j)); bas = j + 1; }
+  }
+  return out;
+}
+
+/* Atamanin sag tarafi: ust duzey ';' ya da kapanan parantez gorulene dek. */
+function atamaSagi(s, i) {
+  let derinlik = 0;
+  for (let j = i; j < s.length; j++) {
+    const c = s[j];
+    if (c === "'" || c === '"' || c === '`') { j = dizgiSonu(s, j); continue; }
+    if (c === '(' || c === '[' || c === '{') derinlik++;
+    else if (c === ')' || c === ']' || c === '}') { if (derinlik === 0) return s.slice(i, j); derinlik--; }
+    else if (c === ';' && derinlik === 0) return s.slice(i, j);
+  }
+  return s.slice(i);
+}
+
+/* Karsilastirma operandlarini ('win', 'limit' gibi) atar: bunlar ekrana
+ * giden metin degil, bir KOSULUN degeridir ve sink ifadesinin icinde
+ * siklikla bulunurlar. Yalnizca ===/!==/==/!= ile BITISIK duranlar atilir;
+ * ucuncu bir dalda duran gercek bir metin elenmez. */
+const DIZGI_DESENI = /'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/.source;
+function kosullariAt(parca) {
+  return parca
+    .replace(new RegExp('([=!]==?)\\s*(' + DIZGI_DESENI + ')', 'g'), '$1')
+    .replace(new RegExp('(' + DIZGI_DESENI + ')\\s*([=!]==?)', 'g'), '$2');
+}
+
+/* Sozluk anahtari gorunumunde mi? ('tour.izle', 'ayar.hatirlatmaAcildi')
+ * Bunlar T()'ye verilen anahtarlardir, ekrana giden metin degil. */
+const ANAHTAR_GIBI = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9]+)+$/;
+
+function parcaDizgileri(parca) {
+  const out = [];
+  for (const m of kosullariAt(parca).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)) {
+    out.push(m[1] !== undefined ? m[1] : m[2]);
+  }
+  return out;
+}
+
+/* Ekrana yazi koyan cagrilar: [desen, metni tasiyan arguman sirasi].
+ * el() ve el2() ikisi de (etiket, sinif, metin) imzasini kullanir. */
+const YAZI_CAGRILARI = [
+  [/\bUI\.toast\(/g, 0], [/\bUI\.status\(/g, 0], [/\bUI\.netState\(/g, 0],
+  [/\bUI\.onlineMode\(/g, 1],
+  [/(?<![\w.$])alert\(/g, 0], [/(?<![\w.$])confirm\(/g, 0],
+  [/(?<![\w.$])el\(/g, 2], [/(?<![\w.$])el2\(/g, 2]
+];
+
+/* Verilen KAYNAK METINDE ekrana giden dizgi sabitlerini bulur. */
+function ekranDizgileriKaynak(kaynak) {
+  const s = yorumsuz(kaynak);
+  const bulgu = [];
+  const ekle = (parca, nerede) => {
+    for (const v of parcaDizgileri(parca)) {
+      if (!/[A-Za-z]/.test(v)) continue;
+      if (v.length < 2) continue;              // 'x' gibi tek harfli ayraclar
+      if (ANAHTAR_GIBI.test(v)) continue;      // T()'ye verilen sozluk anahtari
+      bulgu.push({ nerede, v });
+    }
+  };
+  for (const [re, idx] of YAZI_CAGRILARI) {
+    for (const m of s.matchAll(re)) {
+      const a = argumanlar(s, m.index + m[0].length - 1);
+      if (a[idx] !== undefined) ekle(a[idx], m[0]);
+    }
+  }
+  for (const m of s.matchAll(/\.setAttribute\(/g)) {
+    const a = argumanlar(s, m.index + m[0].length - 1);
+    if (a.length > 1 && /'(aria-label|title|placeholder)'/.test(a[0])) ekle(a[1], 'setAttribute');
+  }
+  for (const m of s.matchAll(/\.(textContent|innerText|innerHTML|title)\s*=\s*(?!=)/g)) {
+    ekle(atamaSagi(s, m.index + m[0].length), '.' + m[1] + ' =');
+  }
+  return bulgu;
+}
+
+function ekranDizgileri(dosya) {
+  return ekranDizgileriKaynak(fs.readFileSync(path.join(KOK, 'client/js', dosya), 'utf8'))
+    .map(b => Object.assign({ dosya }, b));
+}
+
+/* MUAFIYET: tek tek dizgi, aile degil - tam esitlikle sinanir.
+ * Buraya yalnizca HER DILDE AYNI kalan isaretler girer. */
+const EKRAN_MUAF = [
+  ' vs ',       // online macta iki oyuncu adinin arasindaki ayrac
+  'VS'          // turnuva tablosunda eslesme ayraci
+];
+
+/* vitrin.js OYUNUN parcasi degil: tasarim vitrini (client/vitrin.html)
+ * icin yazilmis, index.html onu HIC yuklemez. Muafiyet kor nokta olmasin
+ * diye bu iki iddia asagidaki testte dogrulanir. */
+const VITRIN = 'vitrin.js';
+
+function ekranTaranacakDosyalar() {
+  return fs.readdirSync(path.join(KOK, 'client/js'))
+    .filter(f => f.endsWith('.js') && f !== 'i18n.js' && f !== VITRIN);
+}
+
+test('ekrana giden sabit metin yok, hepsi T() uzerinden geliyor', () => {
+  const kacak = [];
+  for (const f of ekranTaranacakDosyalar()) {
+    for (const b of ekranDizgileri(f)) {
+      if (EKRAN_MUAF.includes(b.v)) continue;
+      kacak.push(b.dosya + ' [' + b.nerede + '] ' + JSON.stringify(b.v));
+    }
+  }
+  assert.deepEqual(kacak, [],
+    'ekrana dogrudan yazilan sabit metin (sozluge tasi, T() ile cagir):\n  ' +
+    kacak.join('\n  '));
+});
+
+test('ekran metni taramasinin muafiyetleri hala gecerli', () => {
+  /* 1) vitrin.js gercekten oyunun disinda mi? */
+  const index = fs.readFileSync(path.join(KOK, 'client/index.html'), 'utf8');
+  const vitrin = fs.readFileSync(path.join(KOK, 'client/vitrin.html'), 'utf8');
+  assert.ok(!index.includes(VITRIN),
+    'vitrin.js artik index.html tarafindan yukleniyor; muafiyeti kaldir');
+  assert.ok(vitrin.includes(VITRIN),
+    'vitrin.html artik vitrin.js yuklemiyor; muafiyeti gozden gecir');
+
+  /* 2) Muaf tutulan her dizgi hala kodda mi? Degilse liste curumus demektir. */
+  const tum = [];
+  for (const f of ekranTaranacakDosyalar()) for (const b of ekranDizgileri(f)) tum.push(b.v);
+  for (const v of EKRAN_MUAF) {
+    assert.ok(tum.includes(v), 'EKRAN_MUAF listesinde karsiliksiz dizgi: ' + JSON.stringify(v));
+  }
+});
+
+/* Taramanin KENDISI calisiyor mu?
+ *
+ * Depoda kacak kalmadigi icin "hicbir sey bulamayan" bir tarama da sessizce
+ * gecerdi. Burada taramaya, HER sink ailesinden birer ornek tasiyan yapma
+ * bir kaynak verilir: bir aile listeden dusurulurse bu test duser.
+ * Ayrica dort OLUMSUZ ornek var: sinif adi, T() cagrisi, yorum ve
+ * karsilastirma operandi yakalanmamali. */
+const YAPMA_KAYNAK = [
+  "UI.toast('aa bb');",
+  "UI.status('cc dd');",
+  "UI.netState('ee ff');",
+  "UI.onlineMode('waiting', { text: 'gg hh' });",
+  "alert('ii jj');",
+  "confirm('kk ll');",
+  "box.appendChild(el('span', 'sinif', 'mm nn'));",
+  "box.appendChild(el2('b', 'sinif', 'oo pp'));",
+  "b.setAttribute('aria-label', 'qq rr');",
+  "d.textContent = 'ss tt';",
+  "d.innerText = 'uu vv';",
+  "d.innerHTML = 'ww xx';",
+  "d.title = 'yy zz';",
+  /* --- yakalanmamasi gerekenler --- */
+  "d.className = 'bir iki uc';",
+  "UI.toast(T('ornek.anahtar'), 1800, 'ok');",
+  "/* yorumdaki 'gizli metin' sayilmaz */",
+  "d.textContent = (x === 'win') ? T('a.b') : T('c.d');"
+].join('\n');
+
+test('ekran metni taramasi her sink ailesini gercekten tariyor', () => {
+  const bulunan = ekranDizgileriKaynak(YAPMA_KAYNAK).map(b => b.v).sort();
+  const beklenen = ['aa bb', 'cc dd', 'ee ff', 'gg hh', 'ii jj', 'kk ll',
+                    'mm nn', 'oo pp', 'qq rr', 'ss tt', 'uu vv', 'ww xx', 'yy zz'].sort();
+  assert.deepEqual(bulunan, beklenen,
+    'tarama sink ailelerinden birini kaybetti ya da yanlis alarm uretti');
+});
+
+test('ekran metni taramasi tek sozcuklu metni de goruyor', () => {
+  /* 'oyuncu' rozeti ve 'WON' kurdelesi tam bu desende kacmisti: bosluksuz,
+   * tek sozcuk. Sozluk anahtari gorunumunde olmadiklari icin yakalanirlar. */
+  const bulunan = ekranDizgileriKaynak(
+    "d.appendChild(el('span', 'btag', 'oyuncu'));\n" +
+    "rb.appendChild(el('b', null, 'WON'));").map(b => b.v).sort();
+  assert.deepEqual(bulunan, ['WON', 'oyuncu']);
+});
+
+/* ==================================================================
+ * VERI TABLOLARINDAKI ADLAR  (config.js arenalari, career.js dereceleri)
+ *
+ * Bu adlar ekrana sink uzerinden DEGIL, bir nesnenin 'name' alani olarak
+ * gider; yukaridaki tarama onlari goremez. boards.js ve reactions.js gibi
+ * onlarin da kendi kapisi var: adAnahtar/adYedek + ceviren 'name' getter.
+ *
+ * Arena adi HER TURUN BASINDA arena kartinda, derece adi ANA MENUDEKI
+ * seritte gorunur - ikisi de oyuncunun ilk saniyede gordugu yazilardir.
+ * ================================================================== */
+
+function modulYukle(yol, T) {
+  const kutu = { module: { exports: {} }, console };
+  kutu.self = kutu;
+  if (T) kutu.T = T;
+  vm.createContext(kutu);
+  vm.runInContext(fs.readFileSync(path.join(KOK, yol), 'utf8'), kutu);
+  return kutu.module.exports;
+}
+
+function arenalar(C) { return C.ARENAS.concat([C.GOLD, C.LOBBY]); }
+
+test('arena adlari sozlukten geliyor, sabit Turkce ad kalmadi', () => {
+  const C = modulYukle('client/js/config.js', ISARET);
+  const liste = arenalar(C);
+  assert.equal(liste.length, 5, 'uc tur arenasi + GOLD + LOBI');
+  for (const a of liste) {
+    assert.ok(a.adAnahtar, a.id + ' icin ad anahtari yok');
+    assert.ok(M[a.adAnahtar], 'sozlukte yok: ' + a.adAnahtar);
+    for (const d of DILLER) assert.ok(M[a.adAnahtar][d], a.adAnahtar + ' [' + d + ']');
+    assert.equal(a.name, ISARET(a.adAnahtar),
+      a.id + ' adi sozlukten gelmiyor (sabit mi kaldi?): ' + a.name);
+  }
+  // GOLD TUR'un adi oyun ekranindaki rozetle AYNI anahtardan gelmeli,
+  // ikinci bir karsilik tutulmamali.
+  assert.equal(C.GOLD.adAnahtar, 'oyun.gold');
+  // arenaFor() ile secilen arena da cevrilmis ad vermeli.
+  assert.equal(C.arenaFor(1).name, ISARET(C.ARENAS[1].adAnahtar));
+});
+
+test('i18n yokken config.js patlamaz, arena yedek adi doner', () => {
+  // Sunucu ve testler config.js'i T olmadan yukler.
+  const C = modulYukle('client/js/config.js', null);
+  for (const a of arenalar(C)) {
+    assert.equal(a.name, a.adYedek, a.id + ' yedek ad vermedi: ' + a.name);
+    assert.ok(/^[\x20-\x7E]+$/.test(a.adYedek), 'yedek ad saf ASCII olmali: ' + a.adYedek);
+  }
+});
+
+test('kariyer derece adlari sozlukten geliyor, sabit Turkce ad kalmadi', () => {
+  const Career = modulYukle('client/js/career.js', ISARET);
+  assert.equal(Career.TIERS.length, 8, 'sekiz basamak');
+  for (const t of Career.TIERS) {
+    assert.ok(t.adAnahtar, t.id + ' icin ad anahtari yok');
+    assert.ok(M[t.adAnahtar], 'sozlukte yok: ' + t.adAnahtar);
+    for (const d of DILLER) assert.ok(M[t.adAnahtar][d], t.adAnahtar + ' [' + d + ']');
+    assert.equal(t.name, ISARET(t.adAnahtar),
+      t.id + ' derece adi sozlukten gelmiyor: ' + t.name);
+  }
+  // Oyuncunun gordugu ad tierOf() ciktisindan okunur.
+  assert.equal(Career.tierOf(1).name, ISARET(Career.TIERS[0].adAnahtar));
+  assert.ok(Career.tierOf(999).name.startsWith('<<derece.'));
+});
+
+test('i18n yokken career.js patlamaz, derece yedek adi doner', () => {
+  // career.js SUNUCUDA da calisir (server/accounts.js).
+  const Career = modulYukle('client/js/career.js', null);
+  for (const t of Career.TIERS) {
+    assert.equal(t.name, t.adYedek, t.id + ' yedek ad vermedi: ' + t.name);
+    assert.ok(/^[\x20-\x7E]+$/.test(t.adYedek), 'yedek ad saf ASCII olmali: ' + t.adYedek);
+  }
+  // Derece KARSILASTIRMASI id'ye bagli kalmali, ada degil.
+  assert.ok(Career.tierOf(40).id > Career.tierOf(1).id);
+});
+
+/* Siralama listesindeki derece adi: sunucu artik ad GONDERMEZ, istemci
+ * seviyeden kendi dilinde uretir. Sunucu yine ad gondermeye baslarsa o ad
+ * tek dilde (yedek) olur ve listedeki herkes Ingilizce gorurdu. */
+test('siralamada derece adi istemcide uretiliyor', () => {
+  const accounts = fs.readFileSync(path.join(KOK, 'server/accounts.js'), 'utf8');
+  assert.ok(!/tier:\s*Career\.tierOf\(lv\.level\)\.name/.test(accounts),
+    'sunucu siralamada derece ADINI gonderiyor; istemci cevirisi devre disi kalir');
+  const screens = fs.readFileSync(path.join(KOK, 'client/js/screens.js'), 'utf8');
+  assert.ok(/root\.Career\.tierOf\(r\.level\)/.test(screens),
+    'siralama satiri dereceyi seviyeden uretmiyor');
+  assert.ok(!/r\.tier\b/.test(screens),
+    'siralama satiri hala sunucunun gonderdigi r.tier alanini okuyor');
 });

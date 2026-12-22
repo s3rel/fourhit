@@ -103,7 +103,7 @@
 
   /* ---------------------------------------------------------------- yardimcilar */
 
-  function seatName(seat) { return app.names[seat - 1] || ('OYUNCU ' + seat); }
+  function seatName(seat) { return app.names[seat - 1] || T('oyun.oyuncu', { n: seat }); }
 
   function isHumanTurn() {
     if (!app.game || app.game.winner || app.over) return false;
@@ -526,7 +526,7 @@
     const paint = () => {
       const sn = Math.floor((Date.now() - queueFrom) / 1000);
       const el = $('#waiting-text');
-      if (el) el.textContent = 'Rakip araniyor… ' + sn + ' sn';
+      if (el) el.textContent = T('online.rakipAraniyorSn', { sn: sn });
     };
     paint();
     queueT = setInterval(paint, 1000);
@@ -562,7 +562,7 @@
     net.on('queued', () => startQueueTicker());
 
     net.on('room', (m) => {
-      UI.onlineMode('waiting', { text: 'Arkadasini bekliyorsun', code: m.code });
+      UI.onlineMode('waiting', { text: T('online.arkadasBekleniyor'), code: m.code });
     });
 
     net.on('matched', (m) => {
@@ -575,7 +575,8 @@
         UI.toast(m.tour.name + ' — ' + (m.names || []).join(' vs '), 2800, 'ok');
         return;
       }
-      UI.onlineMode('waiting', { text: 'Rakip bulundu: ' + (m.names || []).join(' vs ') });
+      UI.onlineMode('waiting',
+        { text: T('online.rakipBulundu', { kim: (m.names || []).join(' vs ') }) });
     });
 
     net.on('error', (m) => {
@@ -792,9 +793,10 @@
     app.oppGone = false;
     if (m.roundIndex === 0 && (!m.score || (!m.score[0] && !m.score[1]))) app.recorded = false;
     // HUD buyuk harf kullanir; gecmiste ad oldugu gibi gorunsun diye ham hali saklanir
-    app.rawNames = (m.names || ['Oyuncu 1', 'Oyuncu 2']).slice();
+    app.rawNames = (m.names ||
+      [T('oyun.oyuncuKucuk', { n: 1 }), T('oyun.oyuncuKucuk', { n: 2 })]).slice();
     app.names = app.rawNames.map((n, i) =>
-      (i + 1 === m.you ? 'SEN' : (n || 'Rakip')).toUpperCase());
+      (i + 1 === m.you ? T('oyun.sen') : (n || T('rovans.rakip'))).toUpperCase());
     app.spec = root.Boards.decode(m.board);
     app.game = root.Engine.create(app.spec, app.spec.need);
     app.game.turn = m.starter;
@@ -1048,7 +1050,17 @@
 
   /* ---------------------------------------------------------------- gecmis */
 
-  const AY = ['Oca','Sub','Mar','Nis','May','Haz','Tem','Agu','Eyl','Eki','Kas','Ara'];
+  /* Gun + kisa ay adi, secili dilin kendi tablosundan ("3 Ara" / "3 Dec").
+   * Elde ay listesi tutmak dort dilde dort liste demekti; tarayici bunu
+   * zaten biliyor. */
+  function kisaTarih(d) {
+    const dil = root.I18N ? root.I18N.dil : 'en';
+    try {
+      return new Intl.DateTimeFormat(dil, { day: 'numeric', month: 'short' }).format(d);
+    } catch (e) {
+      return d.getDate() + '.' + (d.getMonth() + 1);
+    }
+  }
 
   function tarih(ts) {
     const d = new Date(ts), now = new Date();
@@ -1056,9 +1068,9 @@
                  String(d.getMinutes()).padStart(2, '0');
     const gun = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
     const fark = Math.round((gun(now) - gun(d)) / 86400000);
-    if (fark === 0) return 'bugun ' + hhmm;
-    if (fark === 1) return 'dun ' + hhmm;
-    return d.getDate() + ' ' + AY[d.getMonth()] + ' ' + hhmm;
+    if (fark === 0) return T('gecmis.bugun', { saat: hhmm });
+    if (fark === 1) return T('gecmis.dun', { saat: hhmm });
+    return kisaTarih(d) + ' ' + hhmm;
   }
 
   /* Biten maci gecmise yazar. Bir mac yalnizca bir kez kaydedilir. */
@@ -1144,9 +1156,7 @@
   }
 
   function howtoText(need) {
-    return need === 6
-      ? '6 tasi DUZ dizersen (yatay, dikey ya da capraz) veya BLOK, L, T sekillerinden birini kurarsan turu alirsin.'
-      : '4 tasi yatay, dikey ya da capraz yan yana dizersen turu alirsin.';
+    return T(need === 6 ? 'oyun.nasilAlti' : 'oyun.nasilDort');
   }
 
   function openHowto(need) {
@@ -1180,7 +1190,7 @@
     UI.renderSwatches('#sw-p1', C.PIECE_COLORS, S.color, 'color', S.color2);
     UI.renderSwatches('#sw-p2', C.PIECE_COLORS, S.color2, 'color2', S.color);
     UI.renderVersus('#versus-2p', C.colorById(S.color), C.colorById(S.color2),
-                    'oyuncu 1', 'oyuncu 2');
+                    T('oyun.oyuncuKucuk', { n: 1 }), T('oyun.oyuncuKucuk', { n: 2 }));
   }
 
   /* ---------------------------------------------------------------- ayarlar */
@@ -1274,7 +1284,7 @@
 
   function showInvite(id, name) {
     app.inviteId = id;
-    $('#invite-sub').textContent = name + ' seninle rovans oynamak istiyor.';
+    $('#invite-sub').textContent = T('rovans.istiyor', { ad: name });
     $('#invite').hidden = false;
     Sfx.play('join');
   }
@@ -1333,18 +1343,6 @@
   };
   function xpAdi(r) { return XP_ADI[r] ? T(XP_ADI[r]) : (r || ''); }
 
-  function award(n, reason) {
-    const r = root.Profile.addXp(n, reason);
-    if (r.leveledUp) {
-      Sfx.play('match');
-      root.Screens.levelUp(r);
-    } else if (n > 0) {
-      UI.toast('+' + n + ' puan' + (reason ? ' — ' + reason : ''), 1800, 'ok');
-    }
-    refreshCareerChip();
-    return r;
-  }
-
   function refreshCareerChip() {
     const s = root.Profile.summary();
     root.Screens.menuChip(s);
@@ -1358,8 +1356,9 @@
    * Uygulamada yerli paylasim sayfasi, tarayicida Web Share API acilir;
    * ikisi de yoksa dugme zaten gosterilmez. */
   function paylasKupa(cup, adet) {
-    const metin = 'FourHit oyununda ' + cup.name + ' kupasini kazandim' +
-      (adet > 1 ? ' (' + adet + '. kez)' : '') + '! Gunde tek hak, bugun benimdi.';
+    const metin = adet > 1
+      ? T('paylas.kupaKez', { ad: cup.name, n: adet })
+      : T('paylas.kupa', { ad: cup.name });
     N.paylas('FourHit — ' + cup.name, metin, 'http://72.60.178.166:8090/');
   }
 
@@ -1408,7 +1407,7 @@
   function accLogout() {
     const bilgi = root.Account.info();
     if (!bilgi.korumali) return UI.toast(T('hesap.konukCikis'), 2600, 'warn');
-    if (!confirm('Bu cihazdan cikilsin mi? Ilerlemen hesapta kalir, geri girmek icin kullanici adin ve sifren gerekir.')) return;
+    if (!confirm(T('hesap.cikisOnay'))) return;
     root.Screens.accountBusy(true);
     ensureNet().send({ t: 'accountLogout' });
   }
@@ -1424,14 +1423,13 @@
     root.Screens.collection(root.Profile.collection(), (it) => {
       const c = it.cup;
       if (it.count > 0) {
-        UI.toast(c.name + ' — koleksiyonunda ' + it.count + ' tane', 2600, 'ok');
+        UI.toast(T('kol.sende', { ad: c.name, n: it.count }), 2600, 'ok');
         return;
       }
       const d = root.Profile.nextChanceFor(c.day);
       const bugun = d.toDateString() === new Date().toDateString();
-      UI.toast(c.name + ' — ' + (bugun
-        ? 'bugunku turnuvanin kupasi, kazanirsan senin'
-        : 'siradaki sans ' + d.getDate() + ' ' + AY[d.getMonth()]), 3200, 'info');
+      UI.toast(bugun ? T('kol.bugun', { ad: c.name })
+                     : T('kol.siradaki', { ad: c.name, tarih: kisaTarih(d) }), 3200, 'info');
     });
   }
 
@@ -1611,13 +1609,13 @@
   function tourJoin() {
     const net = ensureNet();
     if (!root.Profile.canEnter()) {
-      UI.toast('Bugunluk hakkin bitti. Yeni turnuva ' +
-               root.Screens.sureMetni(root.Profile.msToTomorrow()) + ' sonra.', 3400, 'warn');
+      UI.toast(T('tour.hakBitti',
+               { sure: root.Screens.sureMetni(root.Profile.msToTomorrow()) }), 3400, 'warn');
       return;
     }
     net.send({ t: 'tourJoin' });
     root.Screens.tourneyMode('waiting');
-    $('#tourney-waiting-text').textContent = 'Tablo kuruluyor…';
+    $('#tourney-waiting-text').textContent = T('tour.kuruluyor');
   }
 
   /* -------------------------------------------------------------- tepkiler */
@@ -1639,9 +1637,9 @@
     const chk = reactLimit.check();
     if (!chk.ok) {
       UI.toast(chk.reason === 'limit'
-        ? 'Bu oyunda tepki hakkin doldu'
-        : 'Biraz bekle — tepkiler arasinda ' +
-          Math.ceil(root.Reactions.COOLDOWN_MS / 1000) + ' sn var', 1800, 'warn');
+        ? T('tepki.doldu')
+        : T('tepki.bekle', { sn: Math.ceil(root.Reactions.COOLDOWN_MS / 1000) }),
+        1800, 'warn');
       return;
     }
     reactLimit.note();
@@ -1805,7 +1803,7 @@
         const code = ($('#room-code').value || '').toUpperCase().trim();
         if (code.length < 4) return UI.toast(T('online.kodGir'), 1800, 'warn');
         ensureNet().send({ t: 'joinRoom', code, color: S.color });
-        return UI.onlineMode('waiting', { text: 'Odaya katiliniyor…' });
+        return UI.onlineMode('waiting', { text: T('online.odayaKatiliniyor') });
       }
       case 'cancelQueue':
         stopQueueTicker();

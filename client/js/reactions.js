@@ -3,7 +3,7 @@
  * Oyunda SOHBET YOKTUR. Serbest metin, moderasyon gerektirir ve iki
  * yabancinin arasinda ise cogu zaman hakarete doner. Onun yerine kapali bir
  * kit var: alti emoji, alti yazili tepki. Hepsi oyunun icinden cikar
- * ("IYI HAMLE", "HAYIR!"), hicbiri rakibi asagilamak icin kullanilamaz.
+ * (NICE MOVE, NO WAY!), hicbiri rakibi asagilamak icin kullanilamaz.
  *
  * Tepki, gonderen oyuncunun ADININ ALTINDA bir balon olarak belirir ve kisa
  * surede soner. Kotuye kullanimi sinirlayan iki fren var:
@@ -11,8 +11,8 @@
  *   - oyun basina toplam ust sinir (MAX_PER_GAME)
  * Sinira takilan oyuncu engellenmez, yalnizca tepkisi gonderilmez.
  *
- * Yapay rakipler de ayni kiti kullanir (bkz. sunucu): kaybedince "HAYIR!",
- * iyi bir hamleden sonra "IYI HAMLE". Masanin karsisinda biri varmis hissi
+ * Yapay rakipler de ayni kiti kullanir (bkz. sunucu): kaybedince 'hayir',
+ * iyi bir hamleden sonra 'iyiHamle'. Masanin karsisinda biri varmis hissi
  * buyuk olcude bundan gelir.
  *
  * Bu dosyayi sunucu da yukler (gelen tepki kimligini dogrular), bu yuzden
@@ -25,6 +25,38 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  /* ---------------- ekrana cikan tepki yazilari ----------------
+   *
+   * Tepki metni oyuncunun GORDUGU seydir, yani oyunun diliyle yazilmali.
+   * Ad artik sozlukten gelir (bkz. js/i18n.js, 'tepki.*').
+   *
+   * Bu dosyayi sunucu da yukler ve orada i18n YOKTUR; cevirici bulunamazsa
+   * YEDEK yazi doner. Yedekler saf ASCII'dir, sunucu gunlukleri ve testler
+   * bozulmaz. id alanlarina DOKUNULMAZ: ag mesajlari onlara baglidir. */
+  const KOK = (typeof self !== 'undefined') ? self
+            : (typeof globalThis !== 'undefined') ? globalThis : {};
+
+  function cevir(anahtar, yedek) {
+    const T = KOK.T;
+    if (!anahtar || typeof T !== 'function') return yedek;
+    const m = T(anahtar);
+    // T() eksik anahtarda anahtarin kendisini dondurur; o ekrana cikmasin.
+    return (m && m !== anahtar) ? m : yedek;
+  }
+
+  /* Tepkiye, her okunusunda o anki dilde yazi veren alanlar takar. Dil oyun
+   * acikken degisebilir; sabit dize takilsaydi kit eski dilde kalirdi.
+   * Emoji tepkisinde yalnizca 'label' (ipucu), yazili tepkide hem 'text'
+   * (balonun icindeki yazi) hem 'label' ayni metni verir. */
+  function adli(r) {
+    const oku = () => cevir(r.anahtar, r.yedek);
+    Object.defineProperty(r, 'label', { enumerable: true, configurable: true, get: oku });
+    if (r.kind === 'text') {
+      Object.defineProperty(r, 'text', { enumerable: true, configurable: true, get: oku });
+    }
+    return r;
+  }
+
   /* kind : 'emoji' yalnizca simge, 'text' simge + kisa yazi
    * tone : balonun rengi (css: .react.<tone>)
    * mood : sunucudaki yapay rakibin durumuna gore secim yapmasi icin
@@ -32,21 +64,21 @@
    */
   const KIT = [
     /* --- alti emoji --------------------------------------------------- */
-    { id: 'sasir', kind: 'emoji', glyph: '😮', label: 'Saskinlik',   tone: 'info', mood: 'notr' },
-    { id: 'guldum', kind: 'emoji', glyph: '😅', label: 'Zor atlattim', tone: 'ok',   mood: 'iyi'  },
-    { id: 'sinir',  kind: 'emoji', glyph: '😤', label: 'Sinir',       tone: 'bad',  mood: 'kotu' },
-    { id: 'rahat',  kind: 'emoji', glyph: '😎', label: 'Rahatim',     tone: 'cool', mood: 'iyi'  },
-    { id: 'patla',  kind: 'emoji', glyph: '🤯', label: 'Inanilmaz',   tone: 'hype', mood: 'notr' },
-    { id: 'alkis',  kind: 'emoji', glyph: '👏', label: 'Bravo',       tone: 'ok',   mood: 'ovgu' },
+    { id: 'sasir',  kind: 'emoji', glyph: '😮', anahtar: 'tepki.sasir',  yedek: 'Whoa!',      tone: 'info', mood: 'notr' },
+    { id: 'guldum', kind: 'emoji', glyph: '😅', anahtar: 'tepki.guldum', yedek: 'Close one',  tone: 'ok',   mood: 'iyi'  },
+    { id: 'sinir',  kind: 'emoji', glyph: '😤', anahtar: 'tepki.sinir',  yedek: 'Annoyed',    tone: 'bad',  mood: 'kotu' },
+    { id: 'rahat',  kind: 'emoji', glyph: '😎', anahtar: 'tepki.rahat',  yedek: 'Too easy',   tone: 'cool', mood: 'iyi'  },
+    { id: 'patla',  kind: 'emoji', glyph: '🤯', anahtar: 'tepki.patla',  yedek: 'Mind blown', tone: 'hype', mood: 'notr' },
+    { id: 'alkis',  kind: 'emoji', glyph: '👏', anahtar: 'tepki.alkis',  yedek: 'Nice one',   tone: 'ok',   mood: 'ovgu' },
 
     /* --- alti yazili tepki -------------------------------------------- */
-    { id: 'iyiHamle', kind: 'text', glyph: '⚡', text: 'IYI HAMLE',  label: 'Iyi hamle',  tone: 'hype', mood: 'ovgu' },
-    { id: 'oh',       kind: 'text', glyph: '✦', text: 'OH!',        label: 'Oh!',        tone: 'info', mood: 'iyi'  },
-    { id: 'hayir',    kind: 'text', glyph: '✖', text: 'HAYIR!',     label: 'Hayir!',     tone: 'bad',  mood: 'kotu' },
-    { id: 'siraSende',kind: 'text', glyph: '◆', text: 'SIRA SENDE', label: 'Sira sende', tone: 'cool', mood: 'notr' },
-    { id: 'birDaha',  kind: 'text', glyph: '⟳', text: 'BIR DAHA',   label: 'Bir daha',   tone: 'warn', mood: 'notr' },
-    { id: 'helal',    kind: 'text', glyph: '★', text: 'HELAL',      label: 'Helal',      tone: 'ok',   mood: 'ovgu' }
-  ];
+    { id: 'iyiHamle', kind: 'text', glyph: '⚡', anahtar: 'tepki.iyiHamle', yedek: 'NICE MOVE', tone: 'hype', mood: 'ovgu' },
+    { id: 'oh',       kind: 'text', glyph: '✦', anahtar: 'tepki.oh',       yedek: 'PHEW!',     tone: 'info', mood: 'iyi'  },
+    { id: 'hayir',    kind: 'text', glyph: '✖', anahtar: 'tepki.hayir',    yedek: 'NO WAY!',   tone: 'bad',  mood: 'kotu' },
+    { id: 'siraSende',kind: 'text', glyph: '◆', anahtar: 'tepki.siraSende',yedek: 'YOUR TURN', tone: 'cool', mood: 'notr' },
+    { id: 'birDaha',  kind: 'text', glyph: '⟳', anahtar: 'tepki.birDaha',  yedek: 'AGAIN!',    tone: 'warn', mood: 'notr' },
+    { id: 'helal',    kind: 'text', glyph: '★', anahtar: 'tepki.helal',    yedek: 'RESPECT',   tone: 'ok',   mood: 'ovgu' }
+  ].map(adli);
 
   const INDEX = {};
   KIT.forEach(r => { INDEX[r.id] = r; });

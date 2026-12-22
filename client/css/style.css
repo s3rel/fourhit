@@ -1163,8 +1163,11 @@ body.is-gold .board-name {
 .react-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 7px; }
 .react-row.wrap { grid-template-columns: repeat(3, 1fr); }
 
+/* Dar telefonda sutun ~98 px; Almanca/Ispanyolca karsiliklar Turkceden
+   uzun olabilir. Tasan yazi dugumenin disina sarkmak yerine kirpilir. */
 .react-btn-item {
   display: flex; align-items: center; justify-content: center; gap: 5px;
+  overflow: hidden;
   padding: 10px 4px; border-radius: 11px; cursor: pointer;
   border: 1px solid var(--line); background: rgba(255, 255, 255, .05);
   color: var(--ink); font: inherit; font-weight: 800;
@@ -1180,7 +1183,7 @@ body.is-gold .board-name {
 .react-btn-item.cool { border-color: rgba(34, 211, 238, .34); }
 .react-btn-item.hype { border-color: rgba(193, 92, 255, .34); }
 .ri-glyph { font-size: 13px; opacity: .9; }
-.ri-text { white-space: nowrap; }
+.ri-text { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .react-note { margin: 0; font-size: 10.5px; color: var(--muted); text-align: center; }
 
 /* ---------------- odul kartlari ---------------- */
