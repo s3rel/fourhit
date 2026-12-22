@@ -7,9 +7,10 @@
 # NEDEN ubuntu-latest (iOS'un aksine macOS GEREKMEZ): Android derlemesi
 # icin Xcode gibi bir macOS bagimliligi yok, Android SDK ubuntu runner'da
 # HAZIR gelir (setup-java + gradlew kendi SDK bilesenlerini indirir).
-# Ayrica depo GIZLI oldugu icin ubuntu dakikalari 1x carpanla sayilir -
-# ios.yml'deki macOS 10x carpan notunun tam tersi: burada maliyet kaygisi
-# yok.
+# MALIYET: depo ARTIK HERKESE ACIK, GitHub'in barindirdigi runner'lar
+# acik depolarda UCRETSIZ - ne ubuntu ne macOS icin dakika faturalanir.
+# (Eskiden burada "depo gizli, ubuntu 1x carpan" yaziyordu; depo acildigi
+# icin o ayrim da ortadan kalkti.)
 #
 # NEDEN IMZASIZ DEBUG: Play Console uyeligi ALINMADI (hesap acmak para ve
 # zaman ister). Imzali bir AAB/APK uretmek icin yayinlama anahtari ve

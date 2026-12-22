@@ -10,10 +10,11 @@
 # ama o bir hesap acmayi ve panelden ayar yapmayi gerektiriyordu; burasi
 # deponun kendi icinde, gizli degerler gh ile yazildi.
 #
-# MALIYET NOTU: depo GIZLI oldugu icin macOS dakikalari 10x sayilir.
-# Bir derleme ~10-15 dk -> ~100-150 faturalanan dakika. Aylik ucretsiz
-# kota buna gore planlanmali; cok siklasirsa Codemagic'in 500 dk'lik
-# ucretsiz macOS kotasina gecilebilir.
+# MALIYET NOTU: depo ARTIK HERKESE ACIK. GitHub'in barindirdigi
+# runner'lar acik depolarda UCRETSIZ, yani macOS'un gizli depolardaki
+# 10x dakika carpani BURADA GECERLI DEGIL - derlemeyi yeniden kosmak
+# bedava. Codemagic'e gecmek icin de maliyet gerekcesi KALMADI;
+# codemagic.yaml yalnizca bir yedek olarak duruyor.
 #
 # GIZLI DEGERLER (gh secret set ile yazildi):
 #   ASC_KEY_ID        App Store Connect API anahtar kimligi
@@ -96,6 +97,14 @@ jobs:
 
       - name: ATS istisnasi (sunucu TLS'siz ise)
         run: cd mobil && node ats-uygula.mjs
+
+      # ATS'den AYRI bir adim: ats-uygula.mjs sunucu wss:// olunca
+      # bilerek hicbir sey yapmaz, bu betik ise HER ZAMAN gerekli olan
+      # iki magaza ayarini yapar - ihracat uyumlulugu beyani
+      # (MISSING_EXPORT_COMPLIANCE'i onler) ve asgari iOS surumu 15.0
+      # (Apple uyarisi 90068). Derlemeden ONCE kosmali.
+      - name: Magaza uyumlulugu (ihracat beyani + asgari iOS 15.0)
+        run: cd mobil && node ios-uyumluluk-uygula.mjs
 
       - name: Uygulama kimligi ve surum
         run: |
@@ -188,12 +197,49 @@ jobs:
           set -e
           IPA=$(find mobil/ios/App/build -name "*.ipa" | head -1)
           echo "yuklenen: $IPA"
+          # NEDEN --testflight YOK (kaldirildi):
+          #
+          # O bayrak yuklemenin USTUNE derlemeyi DIS beta incelemeye
+          # gondermeye calisir. Dis inceleme, App Store Connect
+          # PANELINDE doldurulmasi gereken alanlari sart kosar
+          # (Feedback Email + Beta App Review Information: ad, soyad,
+          # telefon, e-posta). Kod bunlari dolduramaz - kullanicinin
+          # kendi kisisel bilgileri. Sonuc olculdu (kosu 46972868529):
+          # YUKLEME BASARILI oldu, derleme TestFlight'a Build 10 olarak
+          # girdi, ama is akisi hemen ardindan "Complete test
+          # information is required" ile exit 1 verdi. Yani YANLIS
+          # ALARM: her basarili surum kirmizi gorunuyordu.
+          #
+          # Bayraksiz komut IPA'yi yukler ve DURUR. Derleme IC test
+          # icin TestFlight'ta gorunmeye devam eder; ic test Apple
+          # incelemesi gerektirmez. Dis test istendiginde, panel
+          # alanlari doldurulduktan SONRA verilecek ayri bir karardir.
+          #
+          # --max-build-processing-wait gibi bekleme bayraklari da
+          # GEREKSIZ: onlar yalnizca yukleme sonrasi beta gonderimi
+          # icin beklenirken kullanilir, burada hic beklemiyoruz.
           app-store-connect publish \
             --path "$IPA" \
             --issuer-id "$ASC_ISSUER_ID" \
             --key-id "$ASC_KEY_ID" \
-            --private-key @file:~/private_keys/AuthKey_$ASC_KEY_ID.p8 \
-            --testflight
+            --private-key @file:~/private_keys/AuthKey_$ASC_KEY_ID.p8
+          echo ""
+          echo "=== YUKLEME TAMAM ==="
+          echo "IPA App Store Connect'e yuklendi."
+          echo ""
+          echo "SIRADA NE OLUR:"
+          echo "  1. Apple derlemeyi isler - 5-15 dakika, bazen daha uzun surer."
+          echo "     Islenene kadar TestFlight'ta 'Processing' gorunur, bu normaldir."
+          echo "  2. Islenince derleme IC TEST icin hazirdir; ic test Apple"
+          echo "     incelemesi GEREKTIRMEZ."
+          echo ""
+          echo "DIS TEST ISTENIYORSA (bu is akisi BUNU YAPMAZ):"
+          echo "  App Store Connect panelinde su alanlar elle doldurulmalidir;"
+          echo "  kisisel bilgiler oldugu icin kod bunlari dolduramaz:"
+          echo "    - TestFlight > Test Information > Feedback Email"
+          echo "    - TestFlight > Test Information > Beta App Review Information:"
+          echo "      First Name, Last Name, Phone Number, Email"
+          echo "  Alanlar dolduktan sonra dis gonderim panelden yapilabilir."
 
       - name: Ciktiyi sakla
         if: always()

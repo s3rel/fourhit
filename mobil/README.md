@@ -36,6 +36,7 @@ mobil/
   hazirla.mjs           client/ -> www/  (sunucu adresini yazar, sw'yi cikarir)
   ikon-uret.mjs         tools/ikon.js ile ikon + acilis gorseli uretir
   ats-uygula.mjs        GECICI ATS istisnasi (bkz. asagi)
+  ios-uyumluluk-uygula.mjs  KALICI magaza ayarlari (bkz. asagi)
   www/   ios/           URETILMIS - surumlemeye girmez
 ```
 
@@ -70,29 +71,29 @@ Dal itmesi derleme baslatmaz — her commit Apple'a yuklenmesin diye.
 | 2 | GitHub Actions is akisi | **HAZIR** — `.github/workflows/ios.yml` |
 | 3 | Gizli degerler (API anahtari, sertifika) | **YAZILDI** — `gh secret set` ile, 5 adet |
 | 4 | Dagitim sertifikasi | **VAR** — Apple Distribution: SEREL TATLI, 20 Agustos 2027 |
-| 5 | **ASC uygulama kaydi** | **BEKLIYOR — elle acilmali** |
-| 6 | TestFlight "Ic Test" grubu | 5 bitince API ile acilabilir |
+| 5 | ASC uygulama kaydi | **ACILDI** - id `6842150142`, FourHit, SKU `FOURHIT2026`, birincil dil `tr` |
+| 6 | Ihracat uyumlulugu beyani | **HAZIR** - `mobil/ios-uyumluluk-uygula.mjs` her kosuda yazar |
+| 7 | **Test bilgileri + test grubu** | **BEKLIYOR - panelden elle doldurulmali** |
 
-**5 neden elle:** Apple'in API'si uygulama kaydi olusturmaya izin vermiyor.
-Olculdu:
+**5 nasil olculdu:** CI yukleme gunlugu uygulamayi buldu -
+`Found 1 App matching specified filters: bundleId=com.asmipos.fourhit`.
+Kayit API ile acilamiyordu (`POST /v1/apps -> 403`, "The resource 'apps'
+does not allow 'CREATE'"), bu yuzden panelden elle acildi; artik duruyor.
 
-```
-POST /v1/apps -> 403
-"The resource 'apps' does not allow 'CREATE'.
- Allowed operations are: GET_COLLECTION, GET_INSTANCE, UPDATE"
-```
-
-Yani bu bir eksiklik degil, Apple'in kapattigi bir kapi. App Store Connect
-> My Apps > + > New App ile acilacak:
+**7 neden elle:** IC test icin Apple incelemesi gerekmez, yukleme yeter.
+DIS test icin App Store Connect su alanlari sart kosar ve bunlar kisisel
+bilgiler oldugu icin KOD DOLDURAMAZ - kullanici panelde girer:
 
 ```
-Platform      iOS
-Name          FourHit
-Primary Lang  Turkish
-Bundle ID     com.asmipos.fourhit   (listede HAZIR bekliyor)
-SKU           FOURHIT2026
-User Access   Full Access
+TestFlight > Test Information > Feedback Email
+TestFlight > Test Information > Beta App Review Information
+              First Name, Last Name, Phone Number, Email
 ```
+
+Bu alanlar bos oldugu icin is akisindaki `--testflight` bayragi
+kaldirildi: yukleme basariliyken is akisi "Complete test information is
+required" deyip `exit 1` veriyordu (YANLIS ALARM). Simdi komut IPA'yi
+yukler ve durur; derleme ic test icin TestFlight'ta gorunur.
 
 ### Derleme nasil baslar
 
@@ -103,9 +104,10 @@ git push origin ios-fourhit-1
 
 Durumu izlemek icin: `gh run list --workflow=ios.yml`
 
-> Codemagic alternatifi `codemagic.yaml` icinde duruyor. Depo GIZLI oldugu
-> icin GitHub'da macOS dakikalari 10x sayilir (~100-150 dk/derleme);
-> siklasirsa Codemagic'in 500 dk ucretsiz macOS kotasina gecmek mantikli.
+> Codemagic alternatifi `codemagic.yaml` icinde duruyor, ama MALIYET
+> GEREKCESI KALMADI: depo artik HERKESE ACIK ve GitHub'in barindirdigi
+> runner'lar acik depolarda ucretsiz. macOS'un gizli depolardaki 10x
+> dakika carpani burada gecerli degil - iOS hattini yeniden kosmak bedava.
 
 > **Sertifika uretmeyin.** Apple'in uc sertifika siniri var ve daha once
 > 409 yenmis. Mevcut sertifika 20 Agustos 2027'ye kadar gecerli.
@@ -125,6 +127,27 @@ Yani gecisi yaparken kimsenin bir sey silmesi gerekmez.
 
 `NSAllowsArbitraryLoads` kullanilmadi: tum baglantilari acar ve Apple
 inceleme sirasinda gerekce ister.
+
+## Magaza uyumlulugu: her kosuda gerekli
+
+`ios-uyumluluk-uygula.mjs` uretilmis iOS projesinde iki ayari yapar.
+ATS'den **AYRI** bir betik olmasinin sebebi: `ats-uygula.mjs` sunucu
+`wss://` olunca bilerek hicbir sey yapmaz; asagidaki iki ayar ise sunucu
+adresinden bagimsiz olarak **her zaman** gerekir. Ayni kapinin arkasina
+konsaydi TLS'e gecilen gun sessizce kaybolurlardi.
+
+| Ayar | Nerede | Neden |
+|---|---|---|
+| `ITSAppUsesNonExemptEncryption = false` | `Info.plist` | Yoksa derleme TestFlight'ta `MISSING_EXPORT_COMPLIANCE` durumunda takilir ve dagitilamaz. FourHit kendi sifreleme algoritmasi icermez, yalnizca isletim sisteminin TLS'ini kullanir - muaf kategori. |
+| `IPHONEOS_DEPLOYMENT_TARGET = 15.0` | `App.xcodeproj` | Apple uyarisi **90068**: 13.0 hedefleniyordu, Nisan 2027'den sonra 15.0 sart. Capacitor 6 zaten iOS 13+ destekliyor, yukseltmek guvenli. |
+
+Betik **idempotent**tir (ikinci kosuda tekrar etmez) ve beyan baska bir
+degerle (`true`) duruyorsa uzerine yazmaz, `exit 1` ile durur - yanlis
+bir ihracat beyani vermektense insan karar versin diye.
+
+> Apple'in ikinci uyarisi (**90725**, iOS 26.5 SDK ile derlendi; Nisan
+> 2027'den sonra iOS 27 SDK gerekecek) BILEREK dokunulmadan birakildi:
+> SDK surumu runner'in Xcode surumune baglidir, kodla degistirilemez.
 
 ## Bilinen acik
 
