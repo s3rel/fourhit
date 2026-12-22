@@ -1,0 +1,5 @@
+{
+  "ws": "ws://72.60.178.166:8090/ws",
+  "guncellendi": "2026-12-22",
+  "not": "IP ya da alan adi degisirse YALNIZCA bu dosyayi guncelle ve main'e it. Kurulu uygulamalar baglanti kurulamadiginda burayi okuyup yeni adrese gecer."
+}

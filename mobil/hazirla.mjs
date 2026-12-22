@@ -38,7 +38,11 @@ const HEDEF = process.env.FOURHIT_WWW
 const SUNUCU = process.env.FOURHIT_SUNUCU || 'ws://72.60.178.166:8090/ws';
 
 /* www icine girmeyecek dosyalar: gecici secim sayfalari ve uretilmis
- * ornek veri. Bunlar oyunun parcasi degil. */
+ * ornek veri. Bunlar oyunun parcasi degil.
+ *
+ * Eleme client/ kokune gore YOL ile yapilir, dosya ADIYLA degil: ad
+ * karsilastirmasi listede yazani belirsiz birakir (ayni adli baska bir
+ * dosyayi da sessizce atabilir) ve okuyana yanlis fikir verir. */
 const ATILACAK = new Set([
   'turnuva-tasarim.html',
   'arena-tasarim.html',
@@ -49,8 +53,18 @@ const ATILACAK = new Set([
   // kiti yan yana). Oyunun parcasi degil; magaza paketinde yeri yok -
   // inceleme sirasinda karsilarina cikmasinin da anlami yok.
   'vitrin.html',
-  'vitrin.js',
-  'sw.js'
+  'js/vitrin.js',
+  'sw.js',
+  /* Kurtarma kanalinin kaynagi (sunucu.json) UZAKTAN okunur. Pakete
+   * gomulu bir kopyasi, tam da adres degistiginde - yani dosyanin isine
+   * yarayacagi tek anda - YANLIS bilgi verirdi.
+   *
+   * Dosya BUGUN depo kokunde duruyor, yani client/ altinda eslesmiyor:
+   * bu girdi SAVUNMA amaclidir. Birisi dosyayi bir gun client/ altina
+   * tasirsa (orn. yerel sunucudan da servis edilsin diye) sessizce
+   * pakete girmesin. Elemenin calistigi test/mobil.test.js icinde
+   * gecici bir agac uzerinde GERCEKTEN olculuyor. */
+  'sunucu.json'
 ]);
 
 function temizle(dizin) {
@@ -58,14 +72,17 @@ function temizle(dizin) {
   fs.mkdirSync(dizin, { recursive: true });
 }
 
-function kopyala(kaynak, hedef) {
+/* onek: client/ kokune gore su anki dizinin yolu ('' = kok). Eleme bu
+ * yolla yapilir (bkz. ATILACAK). */
+function kopyala(kaynak, hedef, onek) {
   for (const ad of fs.readdirSync(kaynak)) {
-    if (ATILACAK.has(ad)) continue;
+    const goreli = onek ? onek + '/' + ad : ad;
+    if (ATILACAK.has(goreli)) continue;
     const k = path.join(kaynak, ad), h = path.join(hedef, ad);
     const st = fs.statSync(k);
     if (st.isDirectory()) {
       fs.mkdirSync(h, { recursive: true });
-      kopyala(k, h);
+      kopyala(k, h, goreli);
     } else {
       fs.copyFileSync(k, h);
     }
@@ -113,7 +130,7 @@ function main() {
   }
 
   temizle(HEDEF);
-  kopyala(KAYNAK, HEDEF);
+  kopyala(KAYNAK, HEDEF, '');
   fs.writeFileSync(path.join(HEDEF, 'js', 'sunucu.js'), sunucuDosyasi());
   indexDuzenle(path.join(HEDEF, 'index.html'));
 

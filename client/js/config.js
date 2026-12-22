@@ -117,6 +117,23 @@
     RECONNECT_GRACE_MS: 15000,
     WS_PATH: '/ws',
 
+    /* KURTARMA KANALI (bkz. client/js/net.js).
+     *
+     * Paketlenmis surumlerde sunucunun adresi uygulamanin ICINE gomulur
+     * (mobil/hazirla.mjs). Sunucunun IP'si degisirse kurulu her surum
+     * baglanamaz hale gelir ve tek care yeni bir magaza surumudur. Bunu
+     * onlemek icin depoda acik duran sunucu.json okunabilir: IP degisince
+     * O TEK DOSYAYI guncellemek kurulu butun surumleri kurtarir.
+     *
+     * Dosya ACILISTA OKUNMAZ. Once gomulu adres denenir; kesif yalnizca
+     * baglanti ISRARLA kurulamayinca devreye girer. Nedeni: acilista
+     * uzaktan dosya cekmek her acilisa gecikme ekler ve GitHub
+     * erisilemezken CALISAN uygulamayi bozar. Kurtarma kanalinin yeri
+     * yalnizca zaten bozuk olan durumdur. */
+    KESIF_URL: 'https://raw.githubusercontent.com/s3rel/fourhit/main/sunucu.json',
+    KESIF_ESIK: 3,              // kac basarisiz denemeden SONRA kesif denensin
+    KESIF_ZAMAN_ASIMI_MS: 5000, // kesif istegi bu surede donmezse iptal
+
     /* Reklam kapilari. ADS_PROVIDER yoksa yer tutucu oynatici kullanilir
      * (bkz. client/js/ads.js). */
     AD_SECONDS: 5,            // yer tutucu reklamin suresi

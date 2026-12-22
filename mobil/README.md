@@ -149,6 +149,42 @@ bir ihracat beyani vermektense insan karar versin diye.
 > 2027'den sonra iOS 27 SDK gerekecek) BILEREK dokunulmadan birakildi:
 > SDK surumu runner'in Xcode surumune baglidir, kodla degistirilemez.
 
+## Sunucu adresi degisirse ne yapmali
+
+Paketin ICINE sunucunun adresi sabit yazilir (`FOURHIT_SUNUCU` ->
+`www/js/sunucu.js`). Eskiden bu adres olunce kurulu her surum de olurdu ve
+tek care yeni bir magaza surumu yayinlamakti.
+
+Artik bir **kurtarma kanali** var. Yapilacak tek sey:
+
+1. Depo kokundeki **`sunucu.json`** dosyasindaki `ws` alanini yeni adresle
+   degistir (`guncellendi` tarihini de yaz).
+2. `main` dalina it.
+
+Kurulu uygulamalar baglantiyi kuramadiklarinda bu dosyayi
+`raw.githubusercontent.com` uzerinden okur ve yeni adrese gecer.
+**Magaza surumu GEREKMEZ.**
+
+Bilinmesi gerekenler:
+
+- Dosya **acilista okunmaz**. Uygulama once gomulu adresi dener; kesif
+  yalnizca baglanti ust uste `CONFIG.KESIF_ESIK` kez kurulamayinca ve
+  oturumda bir kez devreye girer. Boylece calisan bir uygulama GitHub'a
+  bagimli hale gelmez ve acilisa gecikme eklenmez.
+- Kesiften gelen adres de calismazsa onbellek temizlenir ve gomulu adrese
+  donulur - yanlis bir deger uygulamayi kalici olarak kilitleyemez.
+- Kesif adresi **yukseltebilir, dusuremez**: kullanilan adres `wss://`
+  iken dosyadan gelen `ws://` bir adres REDDEDILIR. Aksi halde calisan bir
+  TLS baglantisi sessizce duz metne duser ve oyuncu bunu fark etmez.
+  Yani alan adi hazir olmadan `sunucu.json`'a `wss://` yazmak da,
+  TLS'e gectikten sonra `ws://`'ye geri donmek de iste yaramaz.
+- Depo HERKESE ACIK; `sunucu.json` icine gizli hicbir deger konmaz.
+- Dosya pakete kopyalanmaz (`hazirla.mjs` eler): gomulu bir kopyasi, tam
+  da ise yarayacagi anda yanlis bilgi verirdi.
+
+Ilgili yerler: `client/js/net.js`, `client/js/config.js` (`KESIF_*`),
+`test/sunucu-kesif.test.js`.
+
 ## Bilinen acik
 
 Codemagic API jetonumuz yok, panel **kor**. Derlemenin basladigini ve

@@ -62,11 +62,17 @@ test('servis iscisi uygulamadan cikarilir', () => {
  * GELISTIRICI sayfasi. Depoda duruyor (web'de ise yariyor) ama uygulamanin
  * parcasi degil - inceleyenin karsisina cikmamali.
  *
- * NOT: eleme listesi dosya ADIYLA karsilastirilir, yolla degil
- * (hazirla.mjs/kopyala). 'js/vitrin.js' yazmak hicbir seyi elemiyordu. */
+ * NOT: eleme listesi artik client/ kokune gore YOL ile karsilastiriliyor
+ * (hazirla.mjs/kopyala). Once ADLA karsilastiriliyordu ve listeye
+ * 'js/vitrin.js' yazmak hicbir seyi elemiyordu.
+ *
+ * Bu test depodaki GERCEK client/ agacini kullanir, yani yalnizca orada
+ * BULUNAN dosyalar icin bir sey kanitlar. Elemenin kendisi asagidaki
+ * "eleme listesi gercekten eliyor" testinde olculur. */
 test('gelistirici sayfalari ipa icine girmez', () => {
   const d = uret('wss://ornek.test/ws');
-  for (const f of ['vitrin.html', 'js/vitrin.js', 'turnuva-tasarim.html', 'ornek-tablo.js']) {
+  for (const f of ['vitrin.html', 'js/vitrin.js', 'turnuva-tasarim.html',
+                   'ornek-tablo.js']) {
     assert.equal(fs.existsSync(path.join(d, f)), false, f + ' kopyalanmamali');
   }
   // Elemenin gercekten calistigini gormek icin: oyunun kendi sayfasi DURMALI
@@ -95,4 +101,69 @@ test('net.js disaridan verilen sunucu adresini kullanir', () => {
   const net = fs.readFileSync(path.join(KOK, 'client', 'js', 'net.js'), 'utf8');
   assert.ok(net.includes('FOURHIT_SUNUCU'),
     'net.js disaridan verilen adresi okumali, yoksa uygulama localhost a baglanir');
+});
+
+/* ELEME LISTESI GERCEKTEN ELIYOR MU?
+ *
+ * Yukaridaki test depodaki client/ agacini kullanir, yani orada BULUNMAYAN
+ * bir dosya icin hicbir sey kanitlayamaz: "sunucu.json kopyalanmadi"
+ * demek, eleme listesi tamamen silinse bile DOGRU olur (sunucu.json depo
+ * kokunde, client/ altinda degil). Bu projede daha once yanan tam olarak
+ * bu: hicbir seyi olcmeyen ama olcuyormus gibi duran bir iddia.
+ *
+ * Burada bu yuzden gecici bir client/ agaci kuruluyor ve hazirla.mjs'in
+ * bir KOPYASI onun yaninda kosuluyor (betik kaynak klasoru kendi
+ * konumundan turetir). Depodaki client/ klasorune dokunulmaz. */
+function sahteAgac(t) {
+  const kok = fs.mkdtempSync(path.join(os.tmpdir(), 'fourhit-eleme-'));
+  t.after(() => fs.rmSync(kok, { recursive: true, force: true }));
+
+  const c = path.join(kok, 'client');
+  fs.mkdirSync(path.join(c, 'js'), { recursive: true });
+  fs.mkdirSync(path.join(c, 'css'), { recursive: true });
+  fs.mkdirSync(path.join(c, 'assets'), { recursive: true });
+  fs.mkdirSync(path.join(kok, 'mobil'), { recursive: true });
+
+  // hazirla.mjs'in bekledigi en kucuk gecerli agac
+  fs.writeFileSync(path.join(c, 'index.html'),
+    '<!doctype html>\n<script src="js/config.js"></script>\n' +
+    '<script src="js/net.js"></script>\n<script src="js/ui.js"></script>\n');
+  fs.writeFileSync(path.join(c, 'js', 'main.js'), '// oyun\n');
+  fs.writeFileSync(path.join(c, 'js', 'native.js'), '// yerli kopru\n');
+  fs.writeFileSync(path.join(c, 'css', 'style.css'), 'body{}\n');
+  fs.writeFileSync(path.join(c, 'assets', 'ikon-512.png'), 'sahte png');
+  fs.copyFileSync(BETIK, path.join(kok, 'mobil', 'hazirla.mjs'));
+
+  return { kok, client: c, www: path.join(kok, 'www') };
+}
+
+test('eleme listesi gercekten eliyor ve YOLA gore eliyor', (t) => {
+  const a = sahteAgac(t);
+
+  // elenmesi gerekenler
+  fs.writeFileSync(path.join(a.client, 'sunucu.json'), '{"ws":"ws://yanlis/ws"}\n');
+  fs.writeFileSync(path.join(a.client, 'js', 'vitrin.js'), '// gelistirici sayfasi\n');
+  fs.writeFileSync(path.join(a.client, 'sw.js'), '// servis iscisi\n');
+  // ELENMEMESI gereken: listede 'js/vitrin.js' YAZIYOR, 'vitrin.js' DEGIL.
+  // Ad karsilastirmasina geri donulurse bu dosya da sessizce kaybolur.
+  fs.writeFileSync(path.join(a.client, 'vitrin.js'), '// ayni adli masum dosya\n');
+
+  execFileSync(process.execPath, [path.join(a.kok, 'mobil', 'hazirla.mjs')], {
+    cwd: path.join(a.kok, 'mobil'),
+    env: Object.assign({}, process.env, {
+      FOURHIT_WWW: a.www, FOURHIT_SUNUCU: 'wss://ornek.test/ws'
+    }),
+    stdio: 'pipe'
+  });
+
+  assert.equal(fs.existsSync(path.join(a.www, 'sunucu.json')), false,
+    'sunucu.json pakete girmemeli: kurtarma kanalinin kaynagi UZAKTAN ' +
+    'okunur, gomulu bir kopya tam da adres degistiginde yanlis bilgi verir');
+  assert.equal(fs.existsSync(path.join(a.www, 'js', 'vitrin.js')), false,
+    'js/vitrin.js elenmeli - YOL yazimi calismali');
+  assert.equal(fs.existsSync(path.join(a.www, 'sw.js')), false, 'sw.js elenmeli');
+
+  assert.ok(fs.existsSync(path.join(a.www, 'vitrin.js')),
+    'kokteki vitrin.js listede YOK, elenmemeli - eleme ADLA degil YOLLA yapilir');
+  assert.ok(fs.existsSync(path.join(a.www, 'js', 'main.js')), 'oyunun kodu kopyalanmali');
 });
