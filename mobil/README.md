@@ -131,3 +131,62 @@ inceleme sirasinda gerekce ister.
 Codemagic API jetonumuz yok, panel **kor**. Derlemenin basladigini ve
 ASC'ye ulastigini disaridan izleyemiyoruz. Jeton geldiginde durum
 sorgulanabilir hale gelir.
+
+## Android yolu
+
+Derleme `.github/workflows/android.yml` ile yapilir ve **git etiketiyle**
+tetiklenir:
+
+```bash
+git tag android-fourhit-1
+git push origin android-fourhit-1
+```
+
+Dal itmesi derleme baslatmaz - iOS ile ayni gerekce. is akisi `ubuntu-latest`
+uzerinde kosar (Xcode gibi bir macOS bagimliligi yok) ve **imzasiz debug
+APK** uretir: Play Console uyeligi ENGELLI (hesap acmak para ve zaman
+ister), bu yuzden magazaya yuklenebilir imzali bir AAB hedeflenmiyor.
+Debug APK Android'in kendi hata ayiklama anahtariyla imzalanir; cihaza elle
+kurulabilir ama Play Store'a yuklenemez.
+
+### Durum
+
+| # | Is | Durum |
+|---|---|---|
+| 1 | `@capacitor/android` bagimliligi + `android:ekle` betigi | **HAZIR** - `mobil/package.json` |
+| 2 | Android ikon/acilis gorseli ureteci | **HAZIR** - `mobil/android-ikon-uret.mjs` |
+| 3 | Ag guvenlik istisnasi (cleartext ws://) | **HAZIR** - `mobil/android-ats-uygula.mjs` |
+| 4 | GitHub Actions is akisi (imzasiz debug APK) | **HAZIR** - `.github/workflows/android.yml` |
+| 5 | Play Console gelistirici uyeligi | **BEKLIYOR** - para (tek seferlik kayit ucreti) ve hesap gerektirir, ENGELLI |
+| 6 | Yayinlama anahtari + imzali AAB | **BEKLIYOR** - 5 bitmeden anlamsiz |
+| 7 | Play Store kapali/acik test listesi | **BEKLIYOR** - 5 ve 6 bitince |
+
+**5 neden engelli:** Play Console tek seferlik kayit ucreti ve bir Google
+hesabi ister; bu proje henuz o adimi atmadi. 1-4 arasi Play Console
+GEREKMEDEN calisir: is akisi her etikette imzasiz bir debug APK uretir ve
+GitHub Actions artifact olarak saklar (`gh run list --workflow=android.yml`
+ile izlenir, 14 gun saklanir). Bu APK cihaza `adb install` ile veya
+indirilip elle kurulabilir; sadece Play Store vitrinine giremez.
+
+Durumu izlemek icin: `gh run list --workflow=android.yml`
+
+> Android'de IKI kapiyi birden acmak gerekir, biri tek basina yetmez:
+>
+> 1. **Cleartext istisnasi** - `res/xml/network_security_config.xml` +
+>    manifestte `android:networkSecurityConfig`. Android hedef SDK 28+ icin
+>    duz `ws://`/`http://` trafigini varsayilan olarak engeller.
+> 2. **Karisik icerik izni** - uretilmis
+>    `android/app/src/main/assets/capacitor.config.json` icindeki
+>    `android.allowMixedContent`. Sayfa WebView'e `https://localhost`
+>    kokeninden yuklendigi icin (`server.androidScheme: "https"`) oradan
+>    acilan `ws://` baglantisi KARISIK ICERIK sayilir ve WebView onu daha
+>    ag katmanina inmeden keser - yani 1. maddeye sira bile gelmez.
+>
+> `android-ats-uygula.mjs` ikisini birlikte yapar. 2. madde yalnizca
+> uretilmis kopyada degistirilir; surumlenen `mobil/capacitor.config.json`
+> icindeki `false` oldugu gibi kalir (TLS'e gecilince dogru olan odur).
+>
+> Ikisi de iOS'un ATS istisnasi gibi GECICI: alan adi + TLS hazir olunca
+> `FOURHIT_SUNUCU` `wss://` olur, betik hicbir sey yapmaz ve her iki
+> istisna da kendiliginden devre disi kalir - kimsenin elle geri almasi
+> gerekmez (bkz. yukaridaki "ATS" bolumu).

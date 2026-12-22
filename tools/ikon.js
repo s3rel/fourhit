@@ -174,16 +174,29 @@ const ZEMIN = '#0b1020';
  * dolgu = 1 ise kare tum tuvali kaplar (maskable: magaza isterse kirpabilsin),
  * daha kucuk degerlerde kenarda bosluk kalir (normal ikon).
  */
-function ikon(boy, dolgu) {
+/* opts.zeminsiz: arka plan karesini (mavi gecisli zemin) HIC CIZMEZ,
+ * sadece taslari saydam bir tuvale birakir.
+ *
+ * NEDEN GEREKLI: Android bildirim ikonu (durum cubugu) kucuk boyutta
+ * (24px) BEYAZ SILUET + ALFA bekliyor. Tum ikon (zemin dahil) siluete
+ * cevrilirse zemin de opak oldugu icin alfa her yerde dolu cikiyor -
+ * sonuc yuvarlak koseli duz bir blok, "16 yuvali tabla 48 pikselde
+ * bulaniklasti" dersiyle ayni hata: detay kayboluyor. Zemin cizilmezse
+ * alfa sadece taslarin (ve onlari cevreleyen koyu halkanin) oldugu
+ * yerde doluyor, kosegen dizilim kucuk boyutta da secilebiliyor. */
+function ikon(boy, dolgu, opts) {
   const t = tuval(boy, boy);
   const d = dolgu === undefined ? 0.92 : dolgu;
+  const zeminsiz = !!(opts && opts.zeminsiz);
   const kenar = boy * (1 - d) / 2;
   const kare = boy * d;
 
-  // maskable surumde kose yuvarlakligi azaltilir: magaza zaten kirpacak
-  const r = kare * (d >= 1 ? 0.14 : 0.22);
-  ciz(t, yuvarlakKare(kenar, kenar, kare, kare, r),
-      dikeyGecis(MAVI_UST, MAVI_ALT, kenar, kenar + kare));
+  if (!zeminsiz) {
+    // maskable surumde kose yuvarlakligi azaltilir: magaza zaten kirpacak
+    const r = kare * (d >= 1 ? 0.14 : 0.22);
+    ciz(t, yuvarlakKare(kenar, kenar, kare, kare, r),
+        dikeyGecis(MAVI_UST, MAVI_ALT, kenar, kenar + kare));
+  }
 
   /* Yalnizca DORT tas, kosegen. Bos yuva izgarasi denendi ve 48 pikselde
    * bulaniklasti: ikon kucukken okunmak zorunda, tabla hissi icin kalabalik

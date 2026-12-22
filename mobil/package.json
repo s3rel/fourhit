@@ -8,9 +8,11 @@
     "hazirla": "node hazirla.mjs",
     "senkron": "node hazirla.mjs && npx cap sync",
     "ios:ekle": "node hazirla.mjs && npx cap add ios",
-    "ios:ac": "npx cap open ios"
+    "ios:ac": "npx cap open ios",
+    "android:ekle": "node hazirla.mjs && npx cap add android"
   },
   "dependencies": {
+    "@capacitor/android": "^6.1.2",
     "@capacitor/app": "^6.0.0",
     "@capacitor/core": "^6.1.2",
     "@capacitor/haptics": "^6.0.1",

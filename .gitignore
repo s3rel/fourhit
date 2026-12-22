@@ -29,3 +29,6 @@ mobil/www/
 mobil/ios/
 mobil/android/
 mobil/node_modules/
+
+# subagent-driven-development calisma alani (uretilmis, surumlemeye girmez)
+.superpowers/

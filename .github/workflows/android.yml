@@ -1,0 +1,128 @@
+# FourHit - Android imzasiz debug APK
+#
+# TETIKLEME: git ETIKETI. Dal itmesi derleme baslatmaz; yalnizca
+#     git tag android-fourhit-1 && git push origin android-fourhit-1
+# gibi bir etiket derleme uretir. Elle de calistirilabilir (workflow_dispatch).
+#
+# NEDEN ubuntu-latest (iOS'un aksine macOS GEREKMEZ): Android derlemesi
+# icin Xcode gibi bir macOS bagimliligi yok, Android SDK ubuntu runner'da
+# HAZIR gelir (setup-java + gradlew kendi SDK bilesenlerini indirir).
+# Ayrica depo GIZLI oldugu icin ubuntu dakikalari 1x carpanla sayilir -
+# ios.yml'deki macOS 10x carpan notunun tam tersi: burada maliyet kaygisi
+# yok.
+#
+# NEDEN IMZASIZ DEBUG: Play Console uyeligi ALINMADI (hesap acmak para ve
+# zaman ister). Imzali bir AAB/APK uretmek icin yayinlama anahtari ve
+# Play Console kaydi gerekir; ikisi de yok. assembleDebug Android'in kendi
+# hata ayiklama anahtariyla imzalar - cihaza elle kurulabilir ama magazaya
+# yuklenemez.
+#
+# NEDEN ETIKETLE TETIKLENIYOR: ios.yml ile ayni gerekce - her commit'te
+# derleme baslamasin, yalnizca bilincli bir "surum cikar" anindan baslasin.
+#
+# GIZLI DEGER YOK: imzalama olmadigi icin bu is akisi hic secrets kullanmaz.
+
+name: Android debug APK
+
+on:
+  push:
+    tags:
+      - 'android-fourhit-*'
+  workflow_dispatch:
+    inputs:
+      sunucu:
+        description: 'Oyun sunucusu (ws:// ya da wss://)'
+        required: false
+        default: 'ws://72.60.178.166:8090/ws'
+
+env:
+  # Alan adi + TLS hazir olunca burasi wss:// yapilmali; o zaman ag
+  # guvenlik istisnasi da kendiliginden devre disi kalir
+  # (mobil/android-ats-uygula.mjs).
+  FOURHIT_SUNUCU: ${{ github.event.inputs.sunucu || 'ws://72.60.178.166:8090/ws' }}
+
+jobs:
+  derle:
+    runs-on: ubuntu-latest
+    # 45 dk: ilk gradle kosusunda Android SDK bilesenlerinin (platform,
+    # build tools) indirilmesi zaman alabilir; 30 dk yetersiz kalirsa is
+    # akisi yarida kesilir ve ogrenilen tek sey "zaman doldu" olur.
+    timeout-minutes: 45
+
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Java kur
+        uses: actions/setup-java@v4
+        with:
+          # Capacitor 6 ve Android Gradle Plugin 8.x JDK 17 ister; daha
+          # eski bir surum gradle senkronizasyonunda "unsupported class
+          # file version" ile duser.
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Web varliklarini hazirla
+        run: |
+          set -e
+          cd mobil
+          npm install --no-audit --no-fund
+          node hazirla.mjs
+          echo "--- www ---"
+          ls www | head
+
+      - name: Android projesini uret
+        run: |
+          set -e
+          cd mobil
+          # android/ depoda TUTULMAZ: uretilmis dosyalar surum gecmisini
+          # sisirir ve her Capacitor yukseltmesinde catisir (bkz. .gitignore).
+          npx cap add android
+          npx cap sync android
+
+      - name: Ikon ve acilis gorseli
+        run: cd mobil && node android-ikon-uret.mjs
+
+      - name: Ag guvenlik istisnasi (sunucu TLS'siz ise)
+        run: cd mobil && node android-ats-uygula.mjs
+
+      - name: Derle
+        run: |
+          set -e
+          cd mobil/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK'yi dogrula
+        run: |
+          set -e
+          APK_DIZIN=mobil/android/app/build/outputs/apk/debug
+          echo "--- $APK_DIZIN ---"
+          ls -la "$APK_DIZIN"
+          APK=$(find "$APK_DIZIN" -name '*.apk' | head -1)
+          if [ -z "$APK" ]; then
+            echo "!!! APK bulunamadi: $APK_DIZIN"
+            exit 1
+          fi
+          # Sessizce yesil biten bir is akisi en kotu sonuctur: boyut
+          # kontrolu olmadan 0 bayt bos bir dosya bile "basarili" gorunur.
+          BOYUT=$(stat -c%s "$APK")
+          echo "APK: $APK  ($BOYUT bayt)"
+          if [ "$BOYUT" -lt 1000000 ]; then
+            echo "!!! APK cok kucuk ($BOYUT bayt), bozuk olabilir"
+            exit 1
+          fi
+
+      - name: APK'yi sakla
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fourhit-debug-apk
+          path: mobil/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
