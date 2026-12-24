@@ -9,3 +9,10 @@
 # gecmesi icin bu dosyanin satir sonu LF'e SABITLENIR, yerel autocrlf
 # ayarindan bagimsiz olarak.
 magaza/aciklamalar.json text eol=lf
+
+# client/gizlilik.html Google Play'in gizlilik politikasi URL'si olarak
+# yayinda - gorunur metni GERCEK UTF-8 Turkce harfler icerir (bkz.
+# test/gizlilik.test.js). Ayni autocrlf riski burada da gecerli: kural
+# olmadan taze bir checkout bu dosyayi CRLF'e cevirir ve CR kontrolu
+# dusebilir.
+client/gizlilik.html text eol=lf
