@@ -115,12 +115,12 @@
 
     /* ================= AD EKRANI ================= */
     'ad.baslik':       { en: 'WHAT IS YOUR NAME?', tr: 'ADINIZ NE?',
-                         de: 'WIE HEISSEN SIE?',   es: '¿CÓMO TE LLAMAS?' },
+                         de: 'WIE HEISST DU?',     es: '¿CÓMO TE LLAMAS?' },
     'ad.aciklama':     { en: 'Opponents will see you by this name. Asked once, then saved.',
                          tr: 'Rakipleriniz sizi bu adla görür. Bir kez sorulur, sonra kaydedilir.',
-                         de: 'Gegner sehen Sie unter diesem Namen. Wird einmal gefragt und gespeichert.',
+                         de: 'Gegner sehen dich unter diesem Namen. Wird einmal gefragt und gespeichert.',
                          es: 'Tus rivales te verán con este nombre. Se pregunta una vez y se guarda.' },
-    'ad.placeholder':  { en: 'Your name', tr: 'Adınız', de: 'Ihr Name', es: 'Tu nombre' },
+    'ad.placeholder':  { en: 'Your name', tr: 'Adınız', de: 'Dein Name', es: 'Tu nombre' },
     'ad.uyari':        { en: 'Write at least 2 letters.', tr: 'En az 2 harf yazın.',
                          de: 'Mindestens 2 Buchstaben.',  es: 'Escribe al menos 2 letras.' },
     'ad.dil':          { en: 'Language', tr: 'Dil', de: 'Sprache', es: 'Idioma' },
@@ -146,7 +146,7 @@
                          es: 'Tres arenas, tres tableros. Quien gane dos gana el partido.' },
 
     /* ---- tabla ve kalip ayarlari ---- */
-    'ayar.ad':         { en: 'Your name', tr: 'Adınız', de: 'Ihr Name', es: 'Tu nombre' },
+    'ayar.ad':         { en: 'Your name', tr: 'Adınız', de: 'Dein Name', es: 'Tu nombre' },
     'ayar.tas':        { en: 'How many in a row?', tr: 'Kaç taş yan yana gelsin?',
                          de: 'Wie viele in einer Reihe?', es: '¿Cuántas fichas en línea?' },
     /* Uc parca tek bir cumle kurar; ortadaki parca kalin yazilir, bu yuzden

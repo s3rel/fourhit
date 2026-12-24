@@ -1115,3 +1115,103 @@ test('siralamada derece adi istemcide uretiliyor', () => {
   assert.ok(!/r\.tier\b/.test(screens),
     'siralama satiri hala sunucunun gonderdigi r.tier alanini okuyor');
 });
+
+/* --------------------------------------------------------------------
+ * HITAP TUTARLILIGI (du vs Sie/Ihr) - gorev hitap-tutarliligi/task-1.
+ *
+ * Oyun Almanca'da SAMIMI (du) hitapla konusuyor (56 du-ailesi kullanimi:
+ * du/dich/dir/dein...). Dort anahtar (ad.baslik, ad.aciklama,
+ * ad.placeholder, ayar.ad) bicimsel Sie/Ihr kullaniyordu - oyun iki farkli
+ * sesle konusuyordu. Bu bolum o kusuru kalici olarak engeller.
+ *
+ * Toptan bir "Sie" yasagi YANLISTIR: gizlilik.anahtarMetin.de icinde
+ * ("...gespeichert wird. Sie dient dazu...") MESRU bir zamir kullanimi var
+ * (disil "Zahl" ismini karsiliyor, cumle basinda oldugu icin buyuk harfli).
+ * Bu yuzden iki ayri kural kullanilir:
+ *
+ * 1) KESIN YASAK - buyuk harfli Ihr-ailesi: Ihr, Ihre, Ihrem, Ihren,
+ *    Ihrer, Ihres, Ihnen. Bu sozcukler BICIMSEL HITAP disinda bir anlama
+ *    gelmez (kucuk "ihr" = "onun/onlarin" AYRI SOZCUKTUR, case-sensitive
+ *    \b eslesmesi onu zaten disarida birakir - yasaklanmaz).
+ *
+ * 2) KOSULLU YASAK - capitalized "Sie"/"SIE" yalnizca CUMLE BASINDA
+ *    mesru sayilir (Almanca'da cumle basi her sozcugu buyutur; "sie" =
+ *    o/onlar/siz zamiri de cumle basinda byk harfle yazilir). Cumle
+ *    ORTASINDA buyuk harfli Sie/SIE ise bicimsel hitaptir ve yasaktir.
+ *    "Cumle basi" = dizginin EN BASI VEYA bir onceki '.'/'!'/'?'
+ *    isaretinden sonraki ilk sozcuk (aradaki bosluk/tirnak yok sayilir).
+ *    BUYUK HARFLI BASLIK TUZAGI: bu kural \b(Sie|SIE)\b olarak YAZILIR -
+ *    yalnizca kucuk harf \bSie\b yazilsaydi tumu buyuk harfli basliklar
+ *    ("WIE HEISSEN SIE?") KACARDI (bu depoda ayni sinif - yerel/buyuk-harf
+ *    duyarli tarama - test/magaza.test.js'te duz .toLowerCase() Turkce
+ *    I/noktali-I yuzunden UC KEZ delik vermisti).
+ *
+ * KABUL EDILEN TEORIK BOSLUK: cumle basinda BILINCLI kullanilmis bicimsel
+ * "Sie" ("Sie sind registriert." gibi yeni, ayri bir cumle) bu kuraldan
+ * KACAR ve yakalanamaz - cunku zamir "sie" de ayni konumda ayni sekilde
+ * buyur. Su an sozlukte boyle bir durum YOK (asagidaki tum-sozluk
+ * taramasi bunu dogrular); ileride eklenirse elle incelenmesi gerekir.
+ */
+
+const IHR_AILESI = ['Ihr', 'Ihre', 'Ihrem', 'Ihren', 'Ihrer', 'Ihres', 'Ihnen'];
+
+/* Metinde buyuk harfli Ihr-ailesinden biri gectiyse o sozcugu, gecmediyse
+ * null doner. */
+function ihrAilesiVurusu(metin) {
+  for (const kelime of IHR_AILESI) {
+    if (new RegExp('\\b' + kelime + '\\b').test(metin)) return kelime;
+  }
+  return null;
+}
+
+/* Metinde CUMLE ORTASINDA buyuk harfli Sie/SIE gectiyse baglamini (kisa
+ * bir alinti) dondurur; hicbiri yoksa ya da hepsi cumle basindaysa null
+ * doner. */
+function cumleOrtasiSieVurusu(metin) {
+  const re = /\b(Sie|SIE)\b/g;
+  let m;
+  while ((m = re.exec(metin))) {
+    const once = metin.slice(0, m.index).replace(/[\s"']+$/, '');
+    const cumleBasindaMi = once.length === 0 || /[.!?]$/.test(once);
+    if (!cumleBasindaMi) {
+      return metin.slice(Math.max(0, m.index - 20), m.index + m[0].length + 10);
+    }
+  }
+  return null;
+}
+
+test('Almanca hitap tutarli: ad.baslik/ad.aciklama/ad.placeholder/ayar.ad artik du-ailesi', () => {
+  const ANAHTARLAR = ['ad.baslik', 'ad.aciklama', 'ad.placeholder', 'ayar.ad'];
+  for (const a of ANAHTARLAR) {
+    assert.ok(M[a] && M[a].de, a + ' icin de degeri yok');
+    const metin = M[a].de;
+    assert.equal(ihrAilesiVurusu(metin), null,
+      a + '.de hala bicimsel Ihr-ailesi iceriyor: "' + metin + '"');
+    assert.equal(cumleOrtasiSieVurusu(metin), null,
+      a + '.de hala cumle-ortasi bicimsel Sie/SIE iceriyor: "' + metin + '"');
+  }
+});
+
+test('hitap kurali yanlis alarm uretmiyor: gizlilik.anahtarMetin mesru zamir Sie ile gecer', () => {
+  const metin = M['gizlilik.anahtarMetin'] && M['gizlilik.anahtarMetin'].de;
+  assert.ok(metin, 'gizlilik.anahtarMetin.de bulunamadi (olcum anahtari degisti mi?)');
+  assert.ok(/\bSie\b/.test(metin),
+    'beklenen mesru Sie zamiri bu metinde artik yok (olcum satiri degisti mi?)');
+  assert.equal(ihrAilesiVurusu(metin), null, 'gizlilik.anahtarMetin.de Ihr-ailesi icermemeli');
+  assert.equal(cumleOrtasiSieVurusu(metin), null,
+    'mesru cumle-basi zamir Sie yanlislikla bicimsel hitap sayildi: "' + metin + '"');
+});
+
+test('hitap kurali TUM sozlukte (410 anahtar) 0 vurus veriyor', () => {
+  const vurular = [];
+  for (const anahtar of Object.keys(M)) {
+    const metin = M[anahtar] && M[anahtar].de;
+    if (!metin) continue;
+    const ihr = ihrAilesiVurusu(metin);
+    if (ihr) vurular.push(anahtar + ' (Ihr-ailesi: ' + ihr + ')');
+    const sie = cumleOrtasiSieVurusu(metin);
+    if (sie) vurular.push(anahtar + ' (cumle-ortasi Sie: "' + sie + '")');
+  }
+  assert.deepEqual(vurular, [],
+    'sozlukte beklenmeyen hitap vurusu (beklenen: 0): ' + JSON.stringify(vurular));
+});
