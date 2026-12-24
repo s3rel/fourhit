@@ -79,13 +79,15 @@ const YASAK_KALIPLAR = [
   'werbefrei', 'ohne werbung',
   'sin anuncios',
   'contains ads', 'reklam iceriyor',
+  'reklam i' + k(0xe7) + 'eriyor',         /* dogru harfli: reklam iceriyor */
   'secure connection', 'encrypted',
   'guvenli baglanti',
   'g' + k(0xfc) + 'venli ba' + k(0x11f) + 'lant' + k(0x131), /* dogru harfli: guvenli baglanti */
   'sifreli',
   k(0x15f) + 'ifreli',                     /* dogru harfli: sifreli */
   'verschlusselt',
-  'versch' + k(0xfc) + 'sselt',            /* dogru harfli: verschlusselt */
+  'verschl' + k(0xfc) + 'sselt',           /* dogru harfli: verschlusselt (duzeltme turu 1: */
+                                            /* onceki surumde yanlislikla 'l' eksikti)      */
   'cifrado',
   'in-app purchase',
   'uygulama ici satin alma',
@@ -124,6 +126,19 @@ const TR_OZEL = new RegExp('[' + TR_KODLARI.map(k).join('') + ']');
 const DE_OZEL = new RegExp('[' + DE_KODLARI.map(k).join('') + ']');
 const ES_OZEL = new RegExp('[' + ES_KODLARI.map(k).join('') + ']');
 
+/* Duzeltme turu 1: ozel karakter kontrolu dil bazinda DEGIL alan bazinda
+ * yapilir. Eskiden dilin TUM alanlari birlestirilip tek seferde taraniyordu;
+ * bu, kisa bir alanin (orn. play.kisa) sessizce ASCII'ye duzlenmesini
+ * YAKALAYAMAZDI, cunku ayni dildeki baska bir alan (uzun aciklama gibi)
+ * zaten en az bir ozel karakter tasiyordu ve toplam kontrolu gecerdi.
+ *
+ * Istisna yalnizca IKI alan: play.baslik ve apple.ad. Bu ikisi tasarim
+ * geregi dort dilde de ayni marka adi 'FourHit'tir (cevrilmez, degismez -
+ * cozulen belirsizlik #1), yani hicbir dilde ozel karakter tasimasi
+ * BEKLENMEZ. Esik/uzunluk ayrimi yerine ISIM bazli istisna secildi, cunku
+ * neden uzunluktan degil ALANIN KENDI TASARIMINDAN gelir. */
+const OZEL_KARAKTER_ISTISNASI = ['play.baslik', 'apple.ad'];
+
 let VERI;
 
 test('JSON ayristirilabiliyor ve tam olarak dort dil var', () => {
@@ -133,6 +148,28 @@ test('JSON ayristirilabiliyor ve tam olarak dort dil var', () => {
   const gelenDiller = Object.keys(VERI.diller).sort();
   assert.deepStrictEqual(gelenDiller, [...BEKLENEN_DILLER].sort(),
     'diller altinda TAM OLARAK en-US, tr-TR, de-DE, es-ES olmali - fazlasi da eksigi de hata');
+
+  assert.equal(VERI.surum, 1, 'surum alani 1 olmali (sema surumu, gelecekte degisirse test de guncellenmeli)');
+});
+
+/* Duzeltme turu 1: aciklamalar.json GERCEK UTF-8 karakterle yazilir; amac
+ * "oldugu gibi magaza konsoluna yapistirilabilir" olmasidir. Eger biri
+ * (insan ya da arac) bu dosyayi tekrar JSON '\u00XX' kacis dizileriyle
+ * yazarsa, JSON.parse() bunu sessizce dogru karaktere cevirir ve yukaridaki
+ * testler farki GOREMEZ - ama dosyayi acip kopyalayan bir insan ekranda
+ * kacis dizisinin kendisini gorur, dogru harfli metni degil. Bu yuzden
+ * HAM (henuz JSON.parse'tan GECMEMIS) metin dogrudan taranir. Arama dizgisi
+ * bu dosyanin ASCII kalmasi icin String.fromCharCode ile kurulur: 92 = ters
+ * egik cizgi, 117 = kucuk harf 'u'. Yani "o-umlaut" harfi iceren bir sozcuk
+ * JSON'da ters-egik-cizgi + u + dort haneli kod ile yazilmissa (kacis
+ * dizisi), bu kontrol onu yakalar; dosyada GERCEK UTF-8 karakter bekler. */
+test('aciklamalar.json ham metninde JSON unicode kacis dizisi yok, BOM yok, CRLF yok', () => {
+  const kacisArandi = String.fromCharCode(92, 117); // ters egik cizgi + u
+  assert.ok(!HAM.includes(kacisArandi),
+    'aciklamalar.json GERCEK UTF-8 karakterle yazilmali, JSON kacis dizisiyle degil ' +
+    '(dosya oldugu gibi magaza konsoluna yapistirilabilir olmali)');
+  assert.notEqual(HAM.charCodeAt(0), 0xfeff, 'aciklamalar.json BOM ile baslamamali');
+  assert.ok(!HAM.includes('\r'), 'aciklamalar.json LF satir sonu kullanmali, CRLF degil');
 });
 
 test('her dilde sekiz alanin hepsi var, dizgi ve bos degil', () => {
@@ -163,6 +200,8 @@ test('apple anahtar sozcukler: virgulle ayrilmis, bosluksuz, tekrarsiz', () => {
     const kw = VERI.diller[dil].apple.anahtarSozcukler;
     assert.ok(!kw.includes(', ') && !kw.includes(' ,'),
       dil + ' anahtarSozcukler virgul etrafinda bosluk barindirmamali');
+    assert.equal(kw, kw.trim(),
+      dil + ' anahtarSozcukler dizginin basinda/sonunda bosluk barindirmamali');
 
     const parcalar = kw.split(',');
     assert.ok(parcalar.length > 1, dil + ' anahtarSozcukler birden fazla sozcuk icermeli');
@@ -189,7 +228,7 @@ test('yasak iddialar hicbir dilde gecmiyor', () => {
   }
 });
 
-test('tr-TR metinlerinde ASCII duzlenmis sozcuk yok, Turkce ozel karakter var', () => {
+test('tr-TR metinlerinde ASCII duzlenmis sozcuk yok', () => {
   const d = VERI.diller['tr-TR'];
   const parcalar = [];
   for (const grup of Object.values(d)) {
@@ -201,29 +240,40 @@ test('tr-TR metinlerinde ASCII duzlenmis sozcuk yok, Turkce ozel karakter var', 
     assert.ok(!tumMetin.includes(bicim),
       'tr-TR metninde ASCII duzlenmis bicim gecti: "' + bicim + '" (dogru harfliyle yazilmali)');
   }
-
-  assert.ok(TR_OZEL.test(parcalar.join(' ')),
-    'tr-TR metinlerinde en az bir Turkce ozel karakter (s-cedilla, g-breve, noktasiz i, o-umlaut, u-umlaut, c-cedilla) olmali');
 });
 
-test('de-DE metinlerinde Almanca ozel karakter var', () => {
+/* Duzeltme turu 1: asagidaki uc test dil bazinda DEGIL ALAN BAZINDA kontrol
+ * eder (bkz. OZEL_KARAKTER_ISTISNASI tanimi). Yalnizca play.baslik ve
+ * apple.ad ('FourHit' marka adi) muaf; geri kalan alti alanin HER biri
+ * kendi dilinin en az bir ozel karakterini icermek ZORUNDA. */
+test('tr-TR alanlarinin her birinde Turkce ozel karakter var (marka adi haric)', () => {
+  const d = VERI.diller['tr-TR'];
+  for (const yol of ALANLAR) {
+    if (OZEL_KARAKTER_ISTISNASI.includes(yol)) continue;
+    const v = alanDegeri(d, yol);
+    assert.ok(TR_OZEL.test(v),
+      'tr-TR.' + yol + ' en az bir Turkce ozel karakter (s-cedilla, g-breve, noktasiz i, o-umlaut, u-umlaut, c-cedilla) icermeli: "' + v + '"');
+  }
+});
+
+test('de-DE alanlarinin her birinde Almanca ozel karakter var (marka adi haric)', () => {
   const d = VERI.diller['de-DE'];
-  const parcalar = [];
-  for (const grup of Object.values(d)) {
-    for (const v of Object.values(grup)) parcalar.push(v);
+  for (const yol of ALANLAR) {
+    if (OZEL_KARAKTER_ISTISNASI.includes(yol)) continue;
+    const v = alanDegeri(d, yol);
+    assert.ok(DE_OZEL.test(v),
+      'de-DE.' + yol + ' en az bir Almanca ozel karakter (a/o/u-umlaut, es-zet) icermeli: "' + v + '"');
   }
-  assert.ok(DE_OZEL.test(parcalar.join(' ')),
-    'de-DE metinlerinde en az bir Almanca ozel karakter (a/o/u-umlaut, es-zet) olmali');
 });
 
-test('es-ES metinlerinde Ispanyolca ozel karakter var', () => {
+test('es-ES alanlarinin her birinde Ispanyolca ozel karakter var (marka adi haric)', () => {
   const d = VERI.diller['es-ES'];
-  const parcalar = [];
-  for (const grup of Object.values(d)) {
-    for (const v of Object.values(grup)) parcalar.push(v);
+  for (const yol of ALANLAR) {
+    if (OZEL_KARAKTER_ISTISNASI.includes(yol)) continue;
+    const v = alanDegeri(d, yol);
+    assert.ok(ES_OZEL.test(v),
+      'es-ES.' + yol + ' en az bir Ispanyolca ozel karakter (aksanli sesli, n-tilde, ters unlem/soru) icermeli: "' + v + '"');
   }
-  assert.ok(ES_OZEL.test(parcalar.join(' ')),
-    'es-ES metinlerinde en az bir Ispanyolca ozel karakter (aksanli sesli, n-tilde, ters unlem/soru) olmali');
 });
 
 test('dort dilin uzun aciklamalari birbirinden farkli', () => {

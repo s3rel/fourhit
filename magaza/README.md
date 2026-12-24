@@ -39,6 +39,15 @@ koduyla sekme acilir.
 `\n\n`, madde isaretleri `-` ile yazilmistir. Oldugu gibi kopyala-yapistir
 yeterlidir, HTML etiketi, Markdown bicimlendirmesi yoktur.
 
+NOT: su an her dilde `play.uzun` ile `apple.aciklama` BIREBIR aynidir (bilerek
+- ayni urun, ayni ozellikler). Bu teknik bir sorun degil, ama ikisinin arama
+motorlarindaki rolu farkli: Google Play'in tam aciklamasi ASO (App Store
+Optimization) icin indekslenir ve arama sonuclarini etkiler, Apple App Store'un
+aciklamasi ise ARANMAZ (Apple yalnizca `apple.anahtarSozcukler` alanini
+indeksler). Ileride biri Play metnini anahtar kelime icin optimize edip Apple
+metnini degistirmeden birakmak isteyebilir - bu durumda iki alan ayrisir, bu
+BEKLENEN bir gelisme olur, hata degildir.
+
 ## Karakter sinirlari (pazarlik disi - magaza dayatiyor)
 
 | Alan | Anahtar | Sinir |
@@ -63,13 +72,20 @@ gercek davranisla CELISTIGI icin yasaktir - magaza bunu "yaniltici aciklama"
 sayip uygulamayi reddedebilir ya da yayindan kaldirabilir:
 
 1. **"Beraberlik yok / no draws / kein Remis / sin empates."**
-   GERCEK: normal turda beraberlik MUMKUNDUR. `client/js/config.js`
-   varsayilan kilitlenme karari `BERABERLIK`dir (4'lu modda); `engine.js`
-   kilitlenmeyi tespit edip 0 (beraberlik) donebilir, `main.js` bu durumda
-   BERABERLIK overlay'i acar. Garanti YALNIZCA GOLD TUR icin gecerlidir
-   (bkz. `oyun.goldKural` anahtari, i18n.js) - normal tur icin degil. Bu
-   vaat projede bir kez verilip geri alinmisti (`git log` -> commit
-   `3d0b603`: "Beraberlik kalkti, GOLD TUR berabere bitemez").
+   GERCEK: normal turda beraberlik MUMKUNDUR. `client/js/engine.js`
+   (`decideLocked`, satir ~211-218) kilitlenen turu normal modda KARARA
+   BAGLAMAZ (mustDecide=false) ve `winner: 0` dondurebilir; `client/js/
+   main.js` (`onRoundDead`, satir ~395-412) bu durumda GERCEK BERABERLIK
+   dalina girer: skor degismez, tabla bir daha atanmaz ve siradaki tabla
+   ile bir oyun daha oynanir. Garanti YALNIZCA GOLD TUR icin gecerlidir
+   (`mustDecide=true` oldugunda tam esitlik bile ikinci oynayan tarafa
+   karara baglanir; bkz. `oyun.goldKural` anahtari, i18n.js) - normal tur
+   icin degil. Bu vaat projede bir kez verilip geri alinmisti (`git log`
+   -> commit `3d0b603`: "Beraberlik kalkti, GOLD TUR berabere bitemez").
+   (Duzeltme turu 1: bu maddenin kaniti onceden yanlislikla `config.js`
+   gosteriyordu - orada artik boyle bir ayar YOK, `config.js` DEFAULTS
+   yorumu bunun BILEREK KALDIRILDIGINI yazar. Dogru kanit yukaridaki iki
+   dosyadir: `engine.js` ve `main.js`.)
 2. **Reklamla ilgili HER TURLU iddia** (ne "reklamsiz/no ads" ne de
    "reklam iceriyor"). GERCEK: `client/js/ads.js` su an bir YER TUTUCUDUR
    (tam ekran sayac + DEVAM dugmesi); gercek bir reklam saglayicisi
@@ -119,9 +135,11 @@ disarida birakildi, ayri bir gorev gerektiriyor:
 node test/magaza.test.js
 ```
 
-Dogrulanan seyler: JSON'un dort dili tam olarak icermesi, sekiz alanin
-dolu olmasi, karakter sinirlari, anahtar sozcuk bicimi, yasak iddia
-taramasi (hem ASCII hem dogru harfli bicimde), tr-TR'de ASCII'ye
-duzlenmis sozcuk olmamasi, dort dilin kendi ozel karakterlerini
+Dogrulanan seyler: JSON'un surumu ve dort dili tam olarak icermesi, dosyanin
+GERCEK UTF-8 karakterle yazilmis olmasi (JSON kacis dizisi, BOM, CRLF yok),
+sekiz alanin dolu olmasi, karakter sinirlari, anahtar sozcuk bicimi (virgul,
+bosluk, tekrar, bas/son bosluk), yasak iddia taramasi (hem ASCII hem dogru
+harfli bicimde), tr-TR'de ASCII'ye duzlenmis sozcuk olmamasi, alti alanin
+HER BIRININ (marka adi alanlari haric) kendi dilinin ozel karakterini
 icermesi, dort dilin uzun aciklamalarinin birbirinden farkli olmasi ve
 HTML etiketi gecmemesi.

@@ -1,0 +1,11 @@
+# FourHit - git satir sonu kurallari
+#
+# magaza/aciklamalar.json "oldugu gibi magaza konsoluna yapistirilabilir"
+# olmak zorunda (bkz. magaza/README.md, test/magaza.test.js). Bu depo
+# core.autocrlf = true ile acilabiliyor (Windows gelistirici makinesi);
+# bu ayar ACIK oldugunda git, .gitattributes olmadan, her CHECKOUT'ta LF
+# satir sonlarini sessizce CRLF'e cevirir. test/magaza.test.js dosyanin
+# CRLF icermedigini dogruluyor - o testin TAZE bir checkout'tan sonra da
+# gecmesi icin bu dosyanin satir sonu LF'e SABITLENIR, yerel autocrlf
+# ayarindan bagimsiz olarak.
+magaza/aciklamalar.json text eol=lf
