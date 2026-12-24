@@ -113,7 +113,7 @@ function herhangiBirKucultmedeGectiMi(metin, bicim) {
  * sozcuk listeden eksikken sozluk degerinde bilerek duzlestirilince test
  * SESSIZ KALIYORDU (14/14 gecti), oysa AYNI duzlestirme TABAN HTML'e
  * (2cd26da) uygulandiginda DUSUYORDU - yani bu sabah kapatilan kural
- * ihlalinin bir parcasi, liste daraltilarak GERI ACILMISTI. Uzu de geri
+ * ihlalinin bir parcasi, liste daraltilarak GERI ACILMISTI. Ucu de geri
  * eklendi; bugunku dogru metinde yanlis alarm URETMEDIKLERI AYRICA
  * dogrulandi (olcum: uc aday da su anki dogru yazimda eslesmiyor).
  * -------------------------------------------------------------------- */
@@ -310,10 +310,17 @@ test('HTML yedek (JS\'siz) metinde harf tasiyan HTML varlik referansi yok', () =
 
 test('yapisal butunluk: lang="en" (K1 yedek dili), charset=utf-8, iletisim adresi yerinde', () => {
   /* K1 karari: JS'siz durumda gorunen yedek icerik Ingilizce (K2), bu
-   * yuzden baslangic <html lang> da Ingilizce olmali - yoksa tarayicinin
-   * BUYUK HARF donusumu (text-transform: uppercase, bkz. i18n.js basindaki
-   * "BUYUK HARF TUZAGI" notu) ve ekran okuyucular yanlis dili varsayar.
-   * uygula() calisma aninda dogru dile gore bunu zaten GUNCELLIYOR. */
+   * yuzden baslangic <html lang> da Ingilizce olmali - gerekce ekran
+   * okuyucu telaffuzu ve yedek icerigin GERCEK diliyle <html lang>
+   * beyaninin TUTARLI olmasi. (NOT: i18n.js basindaki "BUYUK HARF
+   * TUZAGI" notu - text-transform: uppercase + Turkce I/i - BU SAYFADA
+   * GECERLI DEGIL: gizlilik.html'in kendi <style> blogunda ve yukledigi
+   * css/style.css'teki ucuncu text-transform: uppercase kurali yalnizca
+   * .logo / .join-row input / .arena-round secicilerine uygulanir, bu
+   * sayfanin siniflari (g-wrap/g-box/g-date/g-back) hicbirine girmez -
+   * bu yuzden burada tekrarlanmadi, M4 gerekcesiyle (bkz. rapor) celismesin
+   * diye.) uygula() calisma aninda dogru dile gore bunu zaten
+   * GUNCELLIYOR. */
   assert.ok(/<html\s+lang=["']en["']/.test(HAM), '<html lang="en"> yerinde olmali (K1 yedek dili)');
   assert.ok(/<meta\s+charset=["']utf-8["']/i.test(HAM), '<meta charset="utf-8"> yerinde olmali');
   assert.ok(HAM.includes('info@asmipos.com'),
