@@ -74,6 +74,15 @@ function gorunurMetniCikar(ham) {
 
 const GORUNUR_METIN = gorunurMetniCikar(HAM);
 
+/* Regex ozel karakterlerini kacirir. Su an DUZLENMIS_BICIMLER'deki 41
+ * girisin hepsi duz [a-z] oldugu icin bugun pratik etkisi yok, ama bicim
+ * dizgisi dogrudan `new RegExp(...)` ile birlestirilip kuruluyor - ileride
+ * regex meta karakteri (`.`, `(`, `-` gibi) iceren bir giris eklenirse
+ * kacis olmadan SESSIZCE yanlis eslesirdi (kapanis duzeltmesi, madde 2). */
+function kacir(bicim) {
+  return bicim.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /* Sozcuk-sinirli eslesme. Duz .includes() ALT-DIZGI arar; bu, bir ASCII
  * duzlenmis adayin, dogru yazilmis DAHA UZUN bir sozcugun ASCII onekiyle
  * CAKISIP yanlis alarm uretmesine acikti (duzeltme turu 1'de bulundu:
@@ -92,7 +101,33 @@ const GORUNUR_METIN = gorunurMetniCikar(HAM);
  * GERCEK metin uzerinde her aday icin TEK TEK negatif sonuc (eslesme YOK)
  * olcup dogrulandi (bkz. raporda "duzeltme turu 1" olcum ciktisi). */
 function bicimGectiMi(metin, bicim) {
-  return new RegExp('\\b' + bicim + '\\b').test(metin);
+  return new RegExp('\\b' + kacir(bicim) + '\\b').test(metin);
+}
+
+/* KAPANIS DUZELTMESI, madde 1 - GERCEK bir delik: trKucult() TEK BASINA
+ * kullanilinca BUYUK HARFLI basliklar taramadan tamamen KACIYORDU.
+ * tr-locale'de 'I'.toLocaleLowerCase('tr') === 'i' (noktasiz kucuk i),
+ * 'i' DEGIL - yani ASCII'ye duzlenmis BUYUK bir baslik ("ILETISIM",
+ * "POLITIKASI") tr-locale ile kucultulunce "iletisim"/"politikasi" OLMAZ,
+ * HER 'I' harfi noktasiz kucuk i'ye donusur (ASCII 'i' DEGIL, Turkce'ye
+ * ozgu noktasiz kucuk i kod noktasi) - bu da listedeki hicbir ASCII adayla
+ * ESLESMEZ (aday dizgileri duz ASCII 'i' ile yazili). Olculdu: dosyadaki
+ * sekiz h1/h2 basligi
+ * TAMAMEN duzlendiginde (orn. butun baslik metni buyuk ASCII'ye donse)
+ * tr-locale-TEK tarama yalnizca 'cocuklar'i (icinde I harfi olmadigi
+ * icin tesadufen) yakaliyor, digerlerinin HICBIRINI yakalamiyor.
+ *
+ * COZUM: HER IKI kucultmeyle birden tara - tr-locale VE yerel-bagimsiz
+ * (.toLowerCase()). Biri eslesirse YAKALANMIS sayilir. Gerekce: tr-locale
+ * DOGRU yazilmis metni dogru kucultur (M2'de duzeltilen ayni sebep - bu
+ * yuzden trKucult hala TEK BASINA KULLANILMAZ birakilmadi, birlikte
+ * kullaniliyor); yerel-bagimsiz kucultme ise ASCII'ye DUZLENMIS BUYUK
+ * harfli metni dogru kucultur (ASCII 'I' -> ascii 'i', ki aradigimiz tam
+ * olarak budur). Ikisi birbirinin YERINE gecmiyor, TAMAMLIYOR - biri
+ * olmadan diger tek basina kacirir (bkz. yukaridaki olcum ve M2'nin
+ * orijinal gerekcesi). */
+function herhangiBirKucultmedeGectiMi(ham, bicim) {
+  return bicimGectiMi(trKucult(ham), bicim) || bicimGectiMi(ham.toLowerCase(), bicim);
 }
 
 test('dosya okunabiliyor, gecerli UTF-8, BOM yok, CR yok', () => {
@@ -193,10 +228,10 @@ const DUZLENMIS_BICIMLER = [
  * YAKALANMAZ olurdu; bu yuzden iki ayri giris olarak TUTULDU. */
 
 test('gorunur metinde ASCII duzlenmis Turkce bicim yok', () => {
-  const kucukMetin = trKucult(GORUNUR_METIN);
   for (const bicim of DUZLENMIS_BICIMLER) {
-    assert.ok(!bicimGectiMi(kucukMetin, bicim),
-      'gizlilik.html gorunur metninde ASCII duzlenmis bicim gecti: "' + bicim + '"');
+    assert.ok(!herhangiBirKucultmedeGectiMi(GORUNUR_METIN, bicim),
+      'gizlilik.html gorunur metninde ASCII duzlenmis bicim gecti (tr-locale ya da ' +
+      'yerel-bagimsiz kucultmede): "' + bicim + '"');
   }
 });
 
@@ -227,11 +262,18 @@ test('tr kucultme, dosyadaki BUYUK harfli basliklari yanlis bicime indirgemiyor'
      * taraf farkli uzunlukta oldugu icin HICBIR ZAMAN cakismazdi, yani test
      * hicbir sey sinamiyordu. Simdi "ICERIYOR mu" kontrolune (bicimGectiMi,
      * sozcuk sinirli) cevrildi: basligin tr-locale kucultulmus hali, hicbir
-     * ASCII duzlenmis bicimi TAM SOZCUK olarak barindirmamali. */
+     * ASCII duzlenmis bicimi TAM SOZCUK olarak barindirmamali.
+     *
+     * KAPANIS DUZELTMESI: artik SADECE dogruKucultme (tr-locale) degil,
+     * herhangiBirKucultmedeGectiMi ile HER IKI kucultme birden kontrol
+     * ediliyor - gercek taramanin (yukaridaki test) artik iki kucultme de
+     * kullandigi icin, bu gerileme testinin de AYNI iki kucultmeyi kontrol
+     * etmesi gerekir; yoksa yeni dual-kucultme taramasinin dogru yazilmis
+     * basliklarda yanlis alarm uretmedigini bu test KORUYAMAZDI. */
     for (const bicim of DUZLENMIS_BICIMLER) {
-      assert.ok(!bicimGectiMi(dogruKucultme, bicim),
-        'trKucult("' + baslik + '") = "' + dogruKucultme + '" bir ASCII duzlenmis ' +
-        'bicimi ("' + bicim + '") sozcuk olarak icermemeli');
+      assert.ok(!herhangiBirKucultmedeGectiMi(baslik, bicim),
+        '"' + baslik + '" (iki kucultmeyle de) bir ASCII duzlenmis bicimi ' +
+        '("' + bicim + '") sozcuk olarak icermemeli');
     }
   }
 });
