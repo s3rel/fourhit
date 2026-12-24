@@ -452,7 +452,23 @@ test('dort dilin uzun aciklamalari birbirinden farkli', () => {
  * gizlenmez - depodan ogrenilen ders: desen tabanli sessiz muafiyet
  * ileride yeni bir sorunu yutabilir, bkz. BEKLEYEN_CEVIRI kararindaki
  * tek tek anahtar yazma tercihi). Mod adi disinda baska HERHANGI bir yalin
- * rakam gecerse (dort dilden HANGISINDE olursa olsun) test duser. */
+ * rakam gecerse (dort dilden HANGISINDE olursa olsun) test duser.
+ *
+ * KAPANIS TURU - ALANA BAGLI STANDART: ilk olcum apple.promosyon alanini
+ * (kisa, 170 karakter tavanli tanitim metni) kapsam disi birakmisti, cunku
+ * standardin TEK YONLU (her zaman yaziyla) oldugu varsayilmisti. Sonradan
+ * yapilan olcum tersini gosterdi: apple.promosyon alaninda en-US, de-DE,
+ * es-ES UCU de sayiyi RAKAMLA yaziyor ("8-player", "8-Spieler",
+ * "8 jugadores"), yalnizca tr-TR yaziyla yaziyordu ("sekiz kisilik").
+ * Yani depo standardi ALANA BAGLI: uzun aciklamada (play.uzun/
+ * apple.aciklama) sayilar YAZIYLA, kisa tanitim metninde (apple.promosyon)
+ * sayilar RAKAMLA - kisa alanda karakter butcesi dar oldugu icin rakam yer
+ * kazandirir, bu da makul bir gerekce. tr-TR HER IKI alanda da, FARKLI
+ * yonlerde, bu alana-bagli standarttan sapmisti; asagidaki ikinci test
+ * apple.promosyon icin bu standardi kilitler. play.kisa ve apple.altBaslik
+ * icin boyle bir kurala GEREK YOK - dort dilde de olcum rakam bulamadi,
+ * kisitlama koymak sadece bos yere gelecekteki bir rakam kullanimini
+ * yasaklamis olurdu. */
 const MOD_ADI_RAKAM_ISTISNASI = '6';
 
 function modAdiHaricYalinRakamlar(metin) {
@@ -472,6 +488,28 @@ test('play.uzun ve apple.aciklama icinde mod adi disinda yalin rakam yok (DORT d
         ' - sayilar dort dilde de YAZIYLA yazilmali (tutarlilik)');
     }
   }
+});
+
+/* apple.promosyon icin METNE degil DESENE bakan KARSILASTIRMALI kural:
+ * "dort dilin hepsi rakam KULLANIYOR MU" sorusunun cevabi dort dilde AYNI
+ * olmali (hepsi 'evet' ya da hepsi 'hayir'). Bu, "apple.promosyon'da sayi
+ * rakamla yazilir" diye SABIT bir deger yazmaktan daha saglam: metin
+ * ileride degisip uc dil de yaziyla sayi kullanmaya gecse bile kural
+ * calismaya devam eder, cunku tek basina rakam/yazi tercihini DEGIL
+ * dort dil arasindaki TUTARLILIGI olcer - ayni tasarim ilkesi play.uzun/
+ * apple.aciklama testinde de (yukarida) gecerliydi. Mod adi istisnasi
+ * BURADA yok, cunku apple.promosyon metninde hicbir dilde mod adi
+ * (6'li/6-in-a-row) gecmiyor - olculdu. */
+test('apple.promosyon alaninda sayi bicimi dort dilde TUTARLI (hepsi rakam ya da hepsi yaziyla)', () => {
+  const rakamVarMi = {};
+  for (const dil of BEKLENEN_DILLER) {
+    const v = VERI.diller[dil].apple.promosyon;
+    rakamVarMi[dil] = /\d/.test(v);
+  }
+  const benzersizDegerler = new Set(Object.values(rakamVarMi));
+  assert.equal(benzersizDegerler.size, 1,
+    'apple.promosyon alaninda sayi bicimi dort dil arasinda TUTARSIZ (bazilari rakam ' +
+    'kullaniyor, bazilari yaziyla) - bulunan: ' + JSON.stringify(rakamVarMi));
 });
 
 test('hicbir metinde HTML etiketi yok', () => {
