@@ -139,22 +139,35 @@ const ES_OZEL = new RegExp('[' + ES_KODLARI.map(k).join('') + ']');
  * YAKALAYAMAZDI, cunku ayni dildeki baska bir alan (uzun aciklama gibi)
  * zaten en az bir ozel karakter tasiyordu ve toplam kontrolu gecerdi.
  *
- * Istisna UC alan: play.baslik ve apple.ad - tasarim geregi dort dilde de
- * ayni marka adi 'FourHit'tir (cevrilmez, degismez - cozulen belirsizlik
- * #1), yani hicbir dilde ozel karakter tasimasi BEKLENMEZ.
+ * TUM DILLERDE muaf olan iki alan: play.baslik ve apple.ad - tasarim
+ * geregi dort dilde de ayni marka adi 'FourHit'tir (cevrilmez, degismez -
+ * cozulen belirsizlik #1), yani hicbir dilde ozel karakter tasimasi
+ * BEKLENMEZ.
  *
- * Duzeltme turu 3: apple.altBaslik de bu listeye EKLENDI (once yoktu).
- * GEREKCE: es-ES icin 30 karakterlik bu alanda HEM dogal bir Ispanyolca
- * ifade HEM aksan birlikte bulunamadi - "Cuatro en raya reinventado" (26
- * karakter) tamamen dogal ama aksansiz; denenen "aksanli" alternatifler
- * (aksan tasiyan ama zorlanmis bir ifade) ceviri kokulu cikti. Kural metni
- * BOZUYORDU, bu yuzden kural gevsetildi, metin degil. 30 karakterlik kisa
- * bir ibarenin aksan tasimamasi Ispanyolca ve Almanca'da (bkz. de-DE'nin
- * de benzer sikintisi) sik rastlanan, tamamen dogal bir durumdur - uzun
- * alanlar (play.uzun, apple.aciklama, apple.promosyon,
- * apple.anahtarSozcukler) zaten bu dilin GERCEKTEN dogru harfli
- * yazildigini koruyor, kisa alt baslik tek basina bir risk tasimiyor. */
-const OZEL_KARAKTER_ISTISNASI = ['play.baslik', 'apple.ad', 'apple.altBaslik'];
+ * Duzeltme turu 3 (ilk hali) + son kapi duzeltmesi (kapsam daraltma):
+ * apple.altBaslik ONCE TUM DILLER icin muaf yapilmisti, ama olculen sorun
+ * YALNIZCA es-ES'teydi - 30 karakterlik bu alanda es-ES'te HEM dogal bir
+ * Ispanyolca ifade HEM aksan birlikte bulunamadi ("Cuatro en raya
+ * reinventado", 26 karakter, tamamen dogal ama aksansiz; denenen
+ * "aksanli" alternatifler zorlanmis, ceviri kokulu cikti). Istisnayi tum
+ * dillere yaymak GEREGINDEN GENISTI: tr-TR ve de-DE alt basliklari icin
+ * boyle bir celiski YOKTU, onlarin pozitif ozel-karakter korumasi
+ * BEDAVADAN dusmus oluyordu (orn. tr-TR'de "Her macta" gibi bir ASCII
+ * duzlenmesi artik hicbir testten gecmezdi). Bu yuzden istisna DIL
+ * KAPSAMLI yapildi: yalnizca es-ES.apple.altBaslik muaf, digerleri
+ * (tr-TR.apple.altBaslik ve de-DE.apple.altBaslik dahil) hala kendi
+ * ozel karakterini tasimak ZORUNDA. Metin degil, SADECE ES-ES icin
+ * gerekcelendirilmis kisim kadar kural esnetildi. */
+const OZEL_KARAKTER_ISTISNASI_TUM_DILLER = ['play.baslik', 'apple.ad'];
+const OZEL_KARAKTER_ISTISNASI_DIL_OZEL = {
+  'es-ES': ['apple.altBaslik']
+};
+
+function ozelKarakterMuaf(dil, yol) {
+  if (OZEL_KARAKTER_ISTISNASI_TUM_DILLER.includes(yol)) return true;
+  const dilOzel = OZEL_KARAKTER_ISTISNASI_DIL_OZEL[dil] || [];
+  return dilOzel.includes(yol);
+}
 
 let VERI;
 
@@ -287,15 +300,25 @@ test('apple.altBaslik sozcukleri apple.anahtarSozcukler ile asiri ortusmuyor', (
 });
 
 test('yasak iddialar hicbir dilde gecmiyor', () => {
+  /* Son kapi duzeltmesi: burada da trKucult() (tr-locale) kullanilir, duz
+   * .toLowerCase() DEGIL. Sebep M2'deki ile ayni: yerel-bagimsiz kucultme
+   * Turkce buyuk 'I'yi (ozellikle noktali-buyuk-I bicimiyle) yanlis
+   * kucultur. Olculen: "REKLAM ICERMEZ" sozcugu dogru Turkce yazimda
+   * noktali buyuk I ile baslar (icermez -> dogrusu noktali i ile), ama
+   * duz .toLowerCase() bunu birlesik noktali kucuk "i" + ayri bir nokta
+   * karakteri cikarir ve kalibi KACIRIR; trKucult ile dogru kucultulup
+   * yakalanir. Bu sinif bu gorevde ucuncu kez delik verdi (eksik harf,
+   * eksik cift bicim, simdi locale) - ayni hatayi YASAK_KALIPLAR'a yeni
+   * Turkce kalip (reklam icermez) eklerken fark ettik. */
   for (const dil of BEKLENEN_DILLER) {
     const d = VERI.diller[dil];
     const parcalar = [];
     for (const grup of Object.values(d)) {
       for (const v of Object.values(grup)) parcalar.push(v);
     }
-    const tumMetin = parcalar.join(' \n ').toLowerCase();
+    const tumMetin = trKucult(parcalar.join(' \n '));
     for (const kalip of YASAK_KALIPLAR) {
-      assert.ok(!tumMetin.includes(kalip.toLowerCase()),
+      assert.ok(!tumMetin.includes(trKucult(kalip)),
         dil + ' metninde yasak kalip gecti: "' + kalip + '"');
     }
   }
@@ -330,15 +353,30 @@ test('tr-TR metinlerinde ASCII duzlenmis sozcuk yok', () => {
 });
 
 test('tr kucultme buyuk harfli DOGRU Turkce sozcukleri yanlislikla reddetmiyor (gerileme testi)', () => {
-  /* Bu ornekler DUZLESMIS_BICIMLER listesindeki ascii bicimlerle AYNI
-   * harfleri tasir ama BUYUK harfle ve dogru Turkce yazimla yazilmistir
-   * (Turkce'de dogru buyuk harf, noktasiz kucuk 'i' icin duz ASCII 'I'
-   * kullanir - bu sozcuklerin hicbiri gercekte ASCII'ye duzlenmis degil).
-   * Yalnizca buyuk 'I' ICEREN ornekler secildi - 'I' gecmeyen bir sozcukte
-   * (orn. 'GUNUN') tr-locale ile duz kucultme zaten AYNI sonucu verir,
-   * o zaman notEqual kontrolu anlamsiz olurdu. */
+  /* Bu ornekler kucultulunce DUZLESMIS_BICIMLER listesindeki ascii
+   * bicimlerle AYNI harfleri tasiyacak sozcuklerdir ama BUYUK harfle ve
+   * GERCEKTEN DOGRU Turkce yazimla yazilmislardir (Turkce'de buyuk harf,
+   * noktasiz kucuk 'i' icin duz ASCII 'I' kullanir, noktali kucuk 'i'
+   * icin noktali-buyuk-I (U+0130) kullanir). Son kapi duzeltmesi: ilk
+   * surumde UCRETSIZ ve KISILIK ornekleri BUYUK-U ve BUYUK-S harfiyle
+   * yaziliydi - ama dogrusu U-umlaut (U+00DC) ve S-cedilla (U+015E) + I
+   * yerine noktali-buyuk-I (U+0130) ister; o hali GERCEKTEN dogru Turkce
+   * degildi,
+   * yalnizca kismen dogruydu. Simdi k() ile GERCEK buyuk harfli dogru
+   * bicimler kuruldu: 'U-umlaut CRETS I-noktali Z' -> kucultulunce
+   * "ucretsiz" (u-umlaut ile), 'K I-noktali S-cedilla I-noktali L
+   * I-noktali K' -> kucultulunce "kisilik" (s-cedilla ile). Digerleri
+   * (TURNUVASI, KUPASI, SIRALAMA, KAZANIRSIN) zaten yalnizca duz ASCII
+   * buyuk 'I' iceriyor ve baska hic bir harf duzeltmesi gerektirmiyordu,
+   * oldugu gibi dogruydu - degistirilmedi.
+   *
+   * Yalnizca buyuk 'I' ya da noktali-buyuk-I ICEREN ornekler secildi - bunlar gecmeyen bir
+   * sozcukte (orn. 'GUNUN') tr-locale ile duz kucultme zaten AYNI sonucu
+   * verir, o zaman notEqual kontrolu anlamsiz olurdu. */
   const buyukHarfliDogruOrnekler = [
-    'TURNUVASI', 'KUPASI', 'SIRALAMA', 'KAZANIRSIN', 'UCRETSIZ', 'KISILIK'
+    'TURNUVASI', 'KUPASI', 'SIRALAMA', 'KAZANIRSIN',
+    k(0xdc) + 'CRETS' + k(0x130) + 'Z',                         /* dogru buyuk harfli yazim, bkz. yukaridaki aciklama */
+    'K' + k(0x130) + k(0x15e) + k(0x130) + 'L' + k(0x130) + 'K' /* dogru buyuk harfli yazim, bkz. yukaridaki aciklama */
   ];
   for (const ornek of buyukHarfliDogruOrnekler) {
     const dogruKucultme = trKucult(ornek);
@@ -352,15 +390,17 @@ test('tr kucultme buyuk harfli DOGRU Turkce sozcukleri yanlislikla reddetmiyor (
   }
 });
 
-/* Duzeltme turu 1 (genisletildi turu 3'te): asagidaki uc test dil bazinda
- * DEGIL ALAN BAZINDA kontrol eder (bkz. OZEL_KARAKTER_ISTISNASI tanimi).
- * play.baslik, apple.ad ('FourHit' marka adi) ve apple.altBaslik (kisa
- * ibare, gerekcesi yukarida) muaf; geri kalan BES alanin HER biri kendi
- * dilinin en az bir ozel karakterini icermek ZORUNDA. */
+/* Duzeltme turu 1 (genisletildi turu 3'te, kapsami daraltildi son kapi
+ * duzeltmesinde): asagidaki uc test dil bazinda DEGIL ALAN BAZINDA
+ * kontrol eder (bkz. ozelKarakterMuaf() tanimi). play.baslik ve apple.ad
+ * ('FourHit' marka adi) HER DILDE muaf; apple.altBaslik ise YALNIZCA
+ * es-ES'te muaf (gerekcesi yukarida) - tr-TR ve de-DE'nin alt basliklari
+ * dahil geri kalan TUM alanlar kendi dilinin en az bir ozel karakterini
+ * icermek ZORUNDA. */
 test('tr-TR alanlarinin her birinde Turkce ozel karakter var (marka adi haric)', () => {
   const d = VERI.diller['tr-TR'];
   for (const yol of ALANLAR) {
-    if (OZEL_KARAKTER_ISTISNASI.includes(yol)) continue;
+    if (ozelKarakterMuaf('tr-TR', yol)) continue;
     const v = alanDegeri(d, yol);
     assert.ok(TR_OZEL.test(v),
       'tr-TR.' + yol + ' en az bir Turkce ozel karakter (s-cedilla, g-breve, noktasiz i, o-umlaut, u-umlaut, c-cedilla) icermeli: "' + v + '"');
@@ -370,17 +410,17 @@ test('tr-TR alanlarinin her birinde Turkce ozel karakter var (marka adi haric)',
 test('de-DE alanlarinin her birinde Almanca ozel karakter var (marka adi haric)', () => {
   const d = VERI.diller['de-DE'];
   for (const yol of ALANLAR) {
-    if (OZEL_KARAKTER_ISTISNASI.includes(yol)) continue;
+    if (ozelKarakterMuaf('de-DE', yol)) continue;
     const v = alanDegeri(d, yol);
     assert.ok(DE_OZEL.test(v),
       'de-DE.' + yol + ' en az bir Almanca ozel karakter (a/o/u-umlaut, es-zet) icermeli: "' + v + '"');
   }
 });
 
-test('es-ES alanlarinin her birinde Ispanyolca ozel karakter var (marka adi haric)', () => {
+test('es-ES alanlarinin her birinde Ispanyolca ozel karakter var (marka adi haric, apple.altBaslik ayrica muaf)', () => {
   const d = VERI.diller['es-ES'];
   for (const yol of ALANLAR) {
-    if (OZEL_KARAKTER_ISTISNASI.includes(yol)) continue;
+    if (ozelKarakterMuaf('es-ES', yol)) continue;
     const v = alanDegeri(d, yol);
     assert.ok(ES_OZEL.test(v),
       'es-ES.' + yol + ' en az bir Ispanyolca ozel karakter (aksanli sesli, n-tilde, ters unlem/soru) icermeli: "' + v + '"');

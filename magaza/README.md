@@ -171,24 +171,28 @@ sekiz alanin dolu olmasi, karakter sinirlari, anahtar sozcuk bicimi (virgul,
 bosluk, bas/son bosluk, hem ifade hem JETON duzeyinde tekrarsizlik - harf
 buyuklugunden bagimsiz), yasak iddia taramasi (hem ASCII hem dogru harfli
 bicimde, esanlamli aileleriyle birlikte), tr-TR'de ASCII'ye duzlenmis
-sozcuk olmamasi (Turkce 'I' sorununa karsi `toLocaleLowerCase('tr')` ile,
-ayrica buyuk harfli DOGRU Turkce metnin yanlislikla reddedilmedigini
-dogrulayan bir gerileme testiyle), bes alanin (marka adi VE `apple.altBaslik`
-haric - ikincisinin gerekcesi icin asagidaki not) HER BIRININ kendi dilinin
-ozel karakterini icermesi, `apple.altBaslik` ile `apple.anahtarSozcukler`
-arasinda jeton duzeyinde asiri ortusme olmamasi (Apple alt basligi zaten
-indeksledigi icin), dort dilin uzun aciklamalarinin birbirinden farkli
-olmasi ve HTML etiketi gecmemesi.
+sozcuk olmamasi (Turkce 'I' sorununa karsi `toLocaleLowerCase('tr')` ile -
+hem bu taramada hem yasak iddia taramasinda -, ayrica buyuk harfli DOGRU
+Turkce metnin yanlislikla reddedilmedigini dogrulayan bir gerileme
+testiyle), ALTI alanin (marka adi - `play.baslik`/`apple.ad` - haric) HER
+BIRININ kendi dilinin ozel karakterini icermesi (es-ES'te `apple.altBaslik`
+de AYRICA muaf - gerekcesi asagidaki notta, YALNIZCA es-ES icin gecerli,
+tr-TR ve de-DE'nin alt basliklari hala bu korumaya tabi), `apple.altBaslik`
+ile `apple.anahtarSozcukler` arasinda jeton duzeyinde asiri ortusme
+olmamasi (Apple alt basligi zaten indeksledigi icin), dort dilin uzun
+aciklamalarinin birbirinden farkli olmasi ve HTML etiketi gecmemesi.
 
-NOT (`apple.altBaslik` ozel karakter istisnasi): es-ES icin 30 karakterlik
-bu alanda HEM dogal bir Ispanyolca ifade HEM de bir aksan birlikte
-bulunmayabiliyor - "Cuatro en raya reinventado" (26 karakter) tamamen
-dogal ama aksansiz. Once aksan tasiyan ama zorlanmis, ceviri gibi okunan
-bir ifade denendi; bu metni testi gecirmek icin bukmek oldugu goruldu ve
-geri alindi. Kural yerine ESNETILDI: `apple.altBaslik`, `play.baslik` ve
-`apple.ad` ile birlikte ozel karakter kontrolunden MUAF (bkz.
-`test/magaza.test.js` icindeki `OZEL_KARAKTER_ISTISNASI` yorumu) - 30
-karakterlik kisa bir ibarenin aksan tasimamasi dogal Ispanyolca ve
-Almanca'da sik rastlanan bir durumdur, uzun alanlar (play.uzun,
-apple.aciklama, apple.promosyon, apple.anahtarSozcukler) zaten korumayi
-sagliyor.
+NOT (`apple.altBaslik` ozel karakter istisnasi - YALNIZCA es-ES): es-ES
+icin 30 karakterlik bu alanda HEM dogal bir Ispanyolca ifade HEM de bir
+aksan birlikte bulunmayabiliyor - "Cuatro en raya reinventado" (26
+karakter) tamamen dogal ama aksansiz. Once aksan tasiyan ama zorlanmis,
+ceviri gibi okunan bir ifade denendi; bu metni testi gecirmek icin
+bukmek oldugu goruldu ve geri alindi. Kural yerine ESNETILDI - ama
+yalnizca ES-ES ICIN: `test/magaza.test.js` icindeki
+`OZEL_KARAKTER_ISTISNASI_DIL_OZEL` nesnesi `{ 'es-ES': ['apple.altBaslik']
+}` seklindedir, yani tr-TR.apple.altBaslik ve de-DE.apple.altBaslik HALA
+kendi dilinin ozel karakterini tasimak zorunda (onlarda boyle bir celiski
+olculmedi, istisnayi tum dillere yaymak gereginden genis olurdu). Tum
+dillerde gecerli tek istisna `play.baslik` ve `apple.ad` (marka adi,
+`OZEL_KARAKTER_ISTISNASI_TUM_DILLER`), onlarin gerekcesi ayri: dort dilde
+de ayni, cevrilmeyen marka adi "FourHit".
