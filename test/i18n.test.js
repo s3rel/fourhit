@@ -64,53 +64,61 @@ const M = sozluk();
 
 /* ------------------------------------------------------------------ */
 
-/* BEKLEYEN_CEVIRI - PLAN HATASININ DUZELTILMESI (gizlilik.html i18n gorevi)
+/* BEKLEYEN_CEVIRI - ACILAN MUAFIYET, SONRA KAPANDI (gizlilik.* de/es)
  *
  * gizlilik.html'i i18n'e baglama gorevinde K4 karari ("de/es BILEREK
  * BOS birakilir, hukuki metin kendi inceleme turunu hak eder") ile
  * asagidaki testin ("her anahtar dort dilde de var") ozgun hali CATISTI:
  * o test M'deki HER anahtarin DORT dilde de dolu olmasini sart kosuyordu,
- * gizlilik.* ise bilerek yalnizca en/tr tasiyor. Bu, plani yazanin (bu
- * depodaki kontrolor) gozden kacirdigi bir celiskiydi; cozum olarak asagidaki
- * ADLANDIRILMIS VE SAYILABILIR liste eklendi - DESEN TABANLI degil (yani
- * "gizlilik. ile baslayan her sey" gibi bir kural YAZILMADI, cunku bu
- * ileride eklenecek baska bir gizlilik.* anahtarini da sessizce yutardi).
+ * gizlilik.* ise bilerek yalnizca en/tr tasiyordu. Cozum olarak
+ * ADLANDIRILMIS VE SAYILABILIR bir muafiyet listesi eklenmisti - DESEN
+ * TABANLI degil (yani "gizlilik. ile baslayan her sey" gibi bir kural
+ * YAZILMADI, cunku bu ileride eklenecek baska bir gizlilik.* anahtarini
+ * da sessizce yutardi).
  *
- * Bu liste UC SARTLA kurulu (asagidaki iki ayri test bunlari dogrular):
- *   1. Anahtarlar TEK TEK burada yazili (bu dizi).
+ * O MUAFIYET ARTIK YOK: hukuki metnin hak ettigi ceviri/inceleme turu
+ * yapildi ve 42 gizlilik.* anahtarinin TAMAMI de/es degerini aldi
+ * ('gizlilik.epostaAdres' dahil - e-posta adresi cevrilmez, de/es'e AYNI
+ * deger yazildi; boylece anahtar listede sonsuza dek "beklenen" olarak
+ * kalmadi). Liste tek tek bosaltildi, asagidaki dort-dil testi artik
+ * gizlilik.* anahtarlarini da TAM kapsiyor ve test/gizlilik.test.js'teki
+ * "de/es BILEREK yok" iddiasi da tersine cevrildi (orada artik DORT
+ * DILIN DE DOLU oldugu dogrulaniyor).
+ *
+ * LISTE NEDEN SILINMEDI (karar + gerekce): mekanizma, bir SONRAKI kismi
+ * ceviri icin duran bir mandal olarak BOS DIZI halinde birakildi -
+ * silmek de savunulabilirdi, ama o zaman bir sonraki "bir dil gecici
+ * olarak eksik" durumunda bu uc sartli duzen SIFIRDAN kurulmak zorunda
+ * kalirdi. Bos listenin BEDELI su: SART 2 ve SART 3 testleri hicbir sey
+ * gezmeden gecer, yani "hicbir curume yok" ile "tarama bozuk" ayirt
+ * edilemez hale gelir. Bu bedel SESSIZ BIRAKILMADI: taramanin KENDISI
+ * asagida ayri bir testle YAPMA girdi uzerinde sinaniyor ("curume
+ * taramasi gercekten calisiyor"). Desen depodan aliniyor - bkz.
+ * test/gizlilik.test.js, "ters yon taramasi gercekten calisiyor".
+ *
+ * SART'LAR (liste yeniden dolarsa yine aynen gecerli):
+ *   1. Anahtarlar TEK TEK burada yazili (bu dizi), desen degil.
  *   2. Muafiyet yalnizca de/es'i kapsar: listedeki her anahtarin en VE tr
  *      degeri yine de DOLU olmak zorunda ("BEKLEYEN_CEVIRI anahtarlarinin
  *      en ve tr degerleri dolu" testi).
  *   3. Muafiyet CURUMEZ: listedeki her anahtar (a) sozlukte hala var olmak
  *      zorunda (silinirse test duser) ve (b) de/es'i GERCEKTEN hala bos
  *      olmak zorunda (biri ceviri alirsa test duser - o zaman anahtar bu
- *      listeden CIKARILMALI, boylece muafiyet kendi kendini temizler).
- *
- * de/es cevirisi geldiginde: anahtari bu listeden cikar, test/gizlilik
- * .test.js'teki (ya da ileride baska dosyalardaki) "K4 BILEREK yok" turu
- * iddialari da guncelle.
- *
- * NOT: 'gizlilik.epostaAdres' (en=tr='info@asmipos.com') cevrilecek bir
- * sey icermiyor - bir e-posta adresi her dilde ayni yazilir. de/es
- * cevirmeni butun digerlerini cevirdikten sonra bu satir YINE DE listede
- * kalabilir (sonsuza dek "beklenen" sayilmasi hata degildir); cevirmen
- * isterse de/es'e ayni degeri (info@asmipos.com) yazip listeden cikarmayi
- * da secebilir - ikisi de dogru. */
-const BEKLEYEN_CEVIRI = [
-  'gizlilik.title', 'gizlilik.metaAciklama', 'gizlilik.geriDon', 'gizlilik.baslik',
-  'gizlilik.tarih', 'gizlilik.girisIntro', 'gizlilik.girisYok', 'gizlilik.girisIstenmez',
-  'gizlilik.topBaslik', 'gizlilik.adTerim', 'gizlilik.adMetin', 'gizlilik.ilerlemeTerim',
-  'gizlilik.ilerlemeMetin', 'gizlilik.hesapTerim', 'gizlilik.hesapMetin1',
-  'gizlilik.hesapSifreVurgu', 'gizlilik.hesapMetin2', 'gizlilik.anahtarTerim',
-  'gizlilik.anahtarMetin', 'gizlilik.gunlukTerim', 'gizlilik.gunlukMetin',
-  'gizlilik.depoBaslik', 'gizlilik.depoMetin', 'gizlilik.sohbetBaslik', 'gizlilik.sohbetYok',
-  'gizlilik.sohbetMetin', 'gizlilik.cocukBaslik', 'gizlilik.cocukMetin', 'gizlilik.haklarBaslik',
-  'gizlilik.cihazSilTerim', 'gizlilik.cihazSilMetin', 'gizlilik.hesapSilTerim',
-  'gizlilik.hesapSilMetin', 'gizlilik.kopyaTerim', 'gizlilik.kopyaMetin', 'gizlilik.talepMetin',
-  'gizlilik.iletisimBaslik', 'gizlilik.iletisimMetin', 'gizlilik.epostaEtiket',
-  'gizlilik.epostaAdres', 'gizlilik.degisiklikBaslik', 'gizlilik.degisiklikMetin'
-];
+ *      listeden CIKARILMALI, boylece muafiyet kendi kendini temizler). */
+const BEKLEYEN_CEVIRI = [];
 const BEKLEYEN_CEVIRI_KUMESI = new Set(BEKLEYEN_CEVIRI);
+
+/* SART 3'un iki curume bicimi, SINANABILIR olsun diye ayri bir islevde:
+ *   silinmis       - listede yazili ama sozlukte artik olmayan anahtar,
+ *   artikCevrilmis - listede yazili ama de/es almis anahtar.
+ * Boylece ayni mantik hem gercek sozlukte hem yapma girdide kosulabilir. */
+function curumeBul(liste, sozluk) {
+  return {
+    silinmis: liste.filter(a => !sozluk[a]),
+    artikCevrilmis: liste.filter(a => sozluk[a] &&
+      (sozluk[a].de !== undefined || sozluk[a].es !== undefined))
+  };
+}
 
 test('her anahtar dort dilde de var (BEKLEYEN_CEVIRI disinda)', () => {
   const eksik = [];
@@ -141,15 +149,32 @@ test('BEKLEYEN_CEVIRI anahtarlarinin en ve tr degerleri dolu', () => {
  *       ceviri aldiysa bu test duser ve anahtarin listeden cikarilmasi
  *       gerektigini soyler (muafiyet boylece kendini temizler). */
 test('BEKLEYEN_CEVIRI curumedi: anahtarlar hala var ve de/es hala bos', () => {
-  const silinmis = BEKLEYEN_CEVIRI.filter(a => !M[a]);
+  const { silinmis, artikCevrilmis } = curumeBul(BEKLEYEN_CEVIRI, M);
   assert.deepEqual(silinmis, [],
     'BEKLEYEN_CEVIRI listesinde sozlukte artik olmayan anahtar var (silinmis mi?): ' +
     silinmis.join(', '));
-
-  const artikCevrilmis = BEKLEYEN_CEVIRI.filter(a => M[a] && (M[a].de !== undefined || M[a].es !== undefined));
   assert.deepEqual(artikCevrilmis, [],
     'BEKLEYEN_CEVIRI listesindeki su anahtarlar artik de/es almis - listeden CIKAR: ' +
     artikCevrilmis.join(', '));
+});
+
+/* Liste BOS oldugu surece yukaridaki iki test hicbir sey gezmeden gecer -
+ * "curume yok" ile "tarama bozuk" ayirt edilemez. Bu test o ayrimi yapar:
+ * taramayi YAPMA bir sozluk ve YAPMA bir liste uzerinde kosar ve iki
+ * curume bicimini de yakalamasi gerektigini dogrular. */
+test('curume taramasi gercekten calisiyor (yapma girdi yakalaniyor)', () => {
+  const yapmaSozluk = {
+    'x.bekleyen':  { en: 'a', tr: 'b' },
+    'x.cevrilmis': { en: 'a', tr: 'b', de: 'c' },
+    'x.esAlmis':   { en: 'a', tr: 'b', es: 'c' }
+  };
+  const bulgu = curumeBul(['x.bekleyen', 'x.cevrilmis', 'x.esAlmis', 'x.yokOlmus'], yapmaSozluk);
+  assert.deepEqual(bulgu.silinmis, ['x.yokOlmus'],
+    'sozlukte olmayan anahtar yakalanmali');
+  assert.deepEqual(bulgu.artikCevrilmis, ['x.cevrilmis', 'x.esAlmis'],
+    'de ya da es almis anahtarlarin ikisi de yakalanmali');
+  assert.deepEqual(curumeBul([], yapmaSozluk), { silinmis: [], artikCevrilmis: [] },
+    'bos liste hicbir curume bildirmemeli (bugunku gercek durum)');
 });
 
 test('yer tutucular her dilde ayni', () => {

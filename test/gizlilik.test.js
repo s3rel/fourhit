@@ -12,6 +12,13 @@
  * da HTML'den sozlugun `gizlilik.*` tr degerlerine TASINDI (K3) - koruma
  * ayni gucte, yalnizca BAKTIGI yer degisti.
  *
+ * SONRAKI ADIM (de/es ceviri turu): o gorevde BILEREK bos birakilan de ve
+ * es degerleri 42 anahtarin tamami icin dolduruldu. Bu dosyadaki "de/es
+ * tanimli OLMAMALI" iddiasi TERSINE cevrildi ve tr korumasinin DENGI bir
+ * koruma de/es icin de eklendi (ozel karakter pozitif kontrolu, HTML
+ * varlik yasagi, Ispanyolca icin aksan dusurme taramasi). Almanca'da
+ * aksan dusurme KARA LISTESI bilerek YAZILMADI - gerekcesi ilgili bolumde.
+ *
  * NOT: bu dosyanin KENDISI ASCII Turkcedir (depo kurali, bkz. test/magaza
  * .test.js). Sozlukten okunan tr degerleri GERCEK UTF-8 karakterle
  * yazilmistir; kod icinde dogru harfli dizgiler kacis dizisi / String.
@@ -245,22 +252,163 @@ test('sozluge tasinan TR metinde HTML varlik kacisi yok', () => {
 });
 
 /* --------------------------------------------------------------------
- * K4: de/es BILEREK YOK - bu testte ACIKCA belgelenir (brief'in istedigi
- * gibi). test/i18n.test.js'teki BEKLEYEN_CEVIRI listesi ayni gercegi
- * ayrica, tek tek anahtar adiyla dogrular (curume testiyle birlikte);
- * burasi sadece gizlilik.* acisindan hizli bir ozet.
+ * K4 KAPANDI: de/es ARTIK VAR.
+ *
+ * Gorev 1'de alinan K4 karari de/es'i BILEREK bos birakmisti ("bu HUKUKI
+ * bir metin, kendi inceleme turunu hak ediyor") ve bu dosya o kararin
+ * BEKCISIYDI: "de alani tanimli OLMAMALI" diye dogruluyordu. O tur
+ * yapildi - 42 gizlilik.* anahtarinin tamami Almanca ve Ispanyolca
+ * ceviriyi aldi. Iddia bu yuzden GERCEGE UYDURULDU ve TERSINE cevrildi:
+ * artik dort dilin de DOLU oldugu dogrulaniyor. test/i18n.test.js'teki
+ * BEKLEYEN_CEVIRI listesi de ayni gercekle bosaltildi (gerekcesi orada).
  * -------------------------------------------------------------------- */
-test('gizlilik.* anahtarlarinda de/es BILEREK yok (K4), en ve tr dolu', () => {
+test('gizlilik.* anahtarlarinda DORT DIL de dolu (K4 kapandi)', () => {
+  const eksik = [];
   for (const anahtar of GIZLILIK_ANAHTARLARI) {
-    const satir = M[anahtar];
-    assert.ok(satir.en && satir.en.trim(), anahtar + ' icin en bos olmamali');
-    assert.ok(satir.tr && satir.tr.trim(), anahtar + ' icin tr bos olmamali');
-    assert.strictEqual(satir.de, undefined,
-      anahtar + ' icin de alani tanimli - K4 geregi hic yazilmamali (BEKLEYEN_CEVIRI\'ye ' +
-      'tasindiysa test/i18n.test.js guncellenmeli)');
-    assert.strictEqual(satir.es, undefined,
-      anahtar + ' icin es alani tanimli - K4 geregi hic yazilmamali');
+    for (const dil of ['en', 'tr', 'de', 'es']) {
+      const deger = M[anahtar][dil];
+      if (typeof deger !== 'string' || !deger.trim()) eksik.push(anahtar + ' [' + dil + ']');
+    }
   }
+  assert.deepStrictEqual(eksik, [],
+    'gizlilik.* icin eksik ya da bos dil degeri: ' + eksik.join(', '));
+});
+
+/* --------------------------------------------------------------------
+ * DE/ES KORUMASI - tr icin var olan korumanin DENGI, ama KORUKORUNE
+ * KOPYASI DEGIL.
+ *
+ * tr tarafinda iki ayri ag var: (1) ASCII'ye duzlenmis bicim taramasi
+ * (DUZLENMIS_BICIMLER) ve (2) ozel karakter POZITIF kontrolu. Bu ikisi
+ * Almanca ve Ispanyolca'ya AYNEN tasinmadi, cunku iki dilin duzlestirme
+ * riski AYNI DEGIL:
+ *
+ *   ALMANCA - "duzlenmis bicim" KARA LISTESI YAZILMADI (karar). ae / oe /
+ *   ue ve ss, Almanca'da YANLIS DEGIL, MESRU alternatif yazimlardir
+ *   (daktilo, alan adi ve pasaport gelenegi; Duden bunlari ozel harf
+ *   yazilamadiginda dogru kabul eder). "Muenchen" ya da "gross" yazan bir
+ *   Almanca metin hatali degildir - boyle bir kara liste DOGRU metni
+ *   isaretler, yani YANLIS ALARM uretirdi. Turkcede durum tam tersi:
+ *   "sifre" Turkcede yanlistir, o yuzden orada kara liste ANLAMLI.
+ *   Sonuc: Almanca'nin TEK agi asagidaki pozitif kontroldur; bu yuzden
+ *   esigi bilerek SIKI secildi (gerekce asagida).
+ *
+ *   ISPANYOLCA - kara liste YAZILDI. Ispanyolca'da aksan dusurmek
+ *   Turkcedeki gibi YAZIM HATASIDIR: "politica", "numero", "dia" diye bir
+ *   sozcuk yoktur. Liste, tr tarafindaki AYNI DISIPLINLE kuruldu -
+ *   aksansiz hali BASLI BASINA SIK KULLANILAN bir sozcuk olan adaylar
+ *   BILEREK DISARIDA birakildi: esta, mas, si, donde, que, como, aun, el
+ *   (hepsinin aksansiz hali gecerli ve bu metinde ya da ileride dogru
+ *   kullanimda gecebilir - listeye konsalardi dogru metni isaretlerlerdi).
+ *   Bu, tr tarafindaki "tutulur / engellemek listeye KONMAZ" gerekcesinin
+ *   birebir karsiligi. Sinirda kalan adaylar (ultima, numero, telefono -
+ *   aksansiz halleri teorik olarak gecerli FIIL cekimleridir) listeye
+ *   ALINDI: bir gizlilik metninde "ben numaralandiriyorum" turu bir
+ *   cekimin gecmesi gercekci degil, oysa "numero" yazim hatasi gercek bir
+ *   risk.
+ * -------------------------------------------------------------------- */
+const GIZLILIK_DE_METIN = GIZLILIK_ANAHTARLARI.map(a => M[a].de || '').join(' ');
+const GIZLILIK_ES_METIN = GIZLILIK_ANAHTARLARI.map(a => M[a].es || '').join(' ');
+
+/* Almanca ozel harfler: a/o/u-umlaut + eszett, kucuk ve BUYUK.
+ * kod(0xe4)=a-umlaut, kod(0xf6)=o-umlaut, kod(0xfc)=u-umlaut,
+ * kod(0xdf)=eszett, kod(0xc4/0xd6/0xdc)=buyuk A/O/U-umlaut. Buyuk eszett
+ * (0x1e9e) kullanilmiyor: buyuk harfli Almanca basliklarda SS yazilir. */
+const DE_OZEL_KODLAR = [0xe4, 0xf6, 0xfc, 0xdf, 0xc4, 0xd6, 0xdc];
+
+/* Ispanyolca ozel harfler: aeiou-akut + n-tilde + u-dieresis, kucuk ve
+ * BUYUK. Ters soru/unlem isaretleri (0xbf, 0xa1) SAYIMA KATILMAZ: bu
+ * metinde soru ya da unlem cumlesi yok, yani her zaman 0 katki verir ve
+ * esigi anlamsizca sulandirirlardi. (Deger icinde kullanilmalari elbette
+ * serbest - depo kurali onlari zaten "dogru harfler" arasinda sayiyor.) */
+const ES_OZEL_KODLAR = [0xe1, 0xe9, 0xed, 0xf3, 0xfa, 0xf1, 0xfc,
+                        0xc1, 0xc9, 0xcd, 0xd3, 0xda, 0xd1, 0xdc];
+
+function ozelSay(metin, kodlar) {
+  return (metin.match(new RegExp('[' + kodlar.map(kod).join('') + ']', 'g')) || []).length;
+}
+
+/* ESIK, tr pozitif kontrolunun YONTEMIYLE ayni mantikla secildi: once
+ * metindeki ozel karakter sayisi OLCULDU, sonra o olcumun altinda
+ * gercekci bir pay birakildi. tr'de olcum 236, esik 200 (yaklasik %85);
+ * ayni oran burada da uygulandi:
+ *     de: olcum 45 -> esik 38,
+ *     es: olcum 42 -> esik 35.
+ * ONEMLI FARK ve neden KABUL EDILDI: Almanca/Ispanyolca metin, Turkcenin
+ * beste biri kadar ozel karakter tasiyor (45 ve 42'ye karsi 236), yani
+ * AYNI ORAN burada cok daha az MUTLAK pay demek - metni genis capta
+ * yeniden yazan bir duzenleme esigin altina dusebilir. Bu bilerek kabul
+ * edildi, cunku alternatifi daha kotu: gevsek bir esik (orn. 10) metnin
+ * dortte ucunun duzlenmesine SESSIZ kalirdi ve Almanca'nin baska agi YOK.
+ * Dusen test bir felaket degil, "yeniden OLC ve sabiti guncelle" diyen
+ * gurultusuz bir uyaridir. */
+const DE_ESIK = 38;
+const ES_ESIK = 35;
+
+test('gizlilik.* DE metni yeterli sayida Almanca ozel karakter iceriyor (pozitif kontrol)', () => {
+  const bulunan = ozelSay(GIZLILIK_DE_METIN, DE_OZEL_KODLAR);
+  assert.ok(bulunan >= DE_ESIK,
+    'gizlilik.* DE metninde en az ' + DE_ESIK + ' Almanca ozel karakter beklenir, ' +
+    bulunan + ' bulundu - metin ASCII\'ye duzlenmis (ae/oe/ue/ss) ya da bastan ' +
+    'ASCII yazilmis olabilir');
+});
+
+test('gizlilik.* ES metni yeterli sayida Ispanyolca ozel karakter iceriyor (pozitif kontrol)', () => {
+  const bulunan = ozelSay(GIZLILIK_ES_METIN, ES_OZEL_KODLAR);
+  assert.ok(bulunan >= ES_ESIK,
+    'gizlilik.* ES metninde en az ' + ES_ESIK + ' Ispanyolca ozel karakter beklenir, ' +
+    bulunan + ' bulundu - aksanlar dusurulmus olabilir');
+});
+
+/* Ispanyolca kara liste: aksani DUSURULMUS bicimler. Yorum satirlari saf
+ * ASCII oldugu icin dogru yazim kod noktasiyla anlatiliyor; 0xe1=a-akut,
+ * 0xe9=e-akut, 0xed=i-akut, 0xf3=o-akut, 0xfa=u-akut, 0xf1=n-tilde. */
+const ES_DUZLENMIS_BICIMLER = [
+  'politica',        /* politica -> pol + kod(0xed) + tica */
+  'ultima',           /* ultima -> + kod(0xfa) + ltima */
+  'actualizacion',     /* actualizacion -> actualizaci + kod(0xf3) + n */
+  'minimos',            /* minimos -> m + kod(0xed) + nimos */
+  'analisis',            /* analisis -> an + kod(0xe1) + lisis */
+  'direccion',            /* direccion -> direcci + kod(0xf3) + n */
+  'numero',                /* numero -> n + kod(0xfa) + mero */
+  'telefono',               /* telefono -> tel + kod(0xe9) + fono */
+  'ubicacion',               /* ubicacion -> ubicaci + kod(0xf3) + n */
+  'electronico',              /* electronico -> electr + kod(0xf3) + nico */
+  'estadisticas',              /* estadisticas -> estad + kod(0xed) + sticas */
+  'informacion',                /* informacion -> informaci + kod(0xf3) + n */
+  'contrasena',                  /* contrasena -> contra + kod(0xf1) + a */
+  'unicamente',                   /* unicamente -> + kod(0xfa) + nicamente */
+  'unico',                         /* unico -> + kod(0xfa) + nico */
+  'dia',                            /* dia -> d + kod(0xed) + a */
+  'tecnicos',                        /* tecnicos -> t + kod(0xe9) + cnicos */
+  'conexion',                         /* conexion -> conexi + kod(0xf3) + n */
+  'asi',                               /* asi -> as + kod(0xed) */
+  'ninos',                              /* ninos -> ni + kod(0xf1) + os */
+  'eliminacion',                         /* eliminacion -> eliminaci + kod(0xf3) + n */
+  'configuracion',                        /* configuracion -> configuraci + kod(0xf3) + n */
+  'aplicacion',                            /* aplicacion -> aplicaci + kod(0xf3) + n */
+  'peticion',                               /* peticion -> petici + kod(0xf3) + n */
+  'recibiras'                                /* recibiras -> recibir + kod(0xe1) + s */
+];
+
+/* Ispanyolca'da tr'deki CIFT KUCULTME dansina gerek YOK: Turkcenin I/i
+ * sorununun karsiligi burada yok, duz toLowerCase() hem akutlu hem
+ * n-tildeli BUYUK harfleri dogru kucultur (buyuk O-akut -> kucuk o-akut).
+ * Tek gecis yeterli - fazlasi gurultu olurdu. */
+test('gizlilik.* ES metninde aksani dusurulmus bicim yok', () => {
+  const kucuk = GIZLILIK_ES_METIN.toLowerCase();
+  for (const bicim of ES_DUZLENMIS_BICIMLER) {
+    assert.ok(!bicimGectiMi(kucuk, bicim),
+      'gizlilik.* ES metninde aksani dusurulmus bicim gecti: "' + bicim + '"');
+  }
+});
+
+test('gizlilik.* DE/ES degerlerinde HTML varlik kacisi yok', () => {
+  const varlikRegex = /&(#x?[0-9a-fA-F]+|[a-zA-Z]+);/g;
+  const bulunanlar = ((GIZLILIK_DE_METIN + ' ' + GIZLILIK_ES_METIN).match(varlikRegex) || []);
+  assert.deepStrictEqual(bulunanlar, [],
+    'gizlilik.* DE/ES degerlerinde HTML varlik kacisi bulundu: ' + bulunanlar.join(', ') +
+    ' - sozluk degeri gercek karakter tasimali (u-umlaut, n-tilde), kacis degil');
 });
 
 /* --------------------------------------------------------------------
