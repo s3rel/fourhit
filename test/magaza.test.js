@@ -437,6 +437,43 @@ test('dort dilin uzun aciklamalari birbirinden farkli', () => {
     'apple.aciklama kopyala-yapistir unutulmus ceviri icermemeli - dort dil de birbirinden farkli olmali');
 });
 
+/* Gorev: "magaza metninde sayi bicimi dort dilde tutarli olur". Olcum:
+ * play.uzun ve apple.aciklama alanlarinda en-US/de-DE/es-ES sayilari
+ * YAZIYLA yaziyor (three/thirty/sixty, drei/dreissig/sechzig,
+ * tres/treinta/sesenta - de-DE mod adini bile yaziyla yazmis); tr-TR ise
+ * ayni paragrafta bazen yaziyla (sekiz, on, on bes, alti) bazen rakamla
+ * (3, 30, 60) yaziyordu. Kural TEK dile ozel YAZILMAZ - tutarlilik iddiasi
+ * DORT DIL ARASINDA oldugu icin kural da dort dili baglar; aksi halde ayni
+ * hata yarin baska bir dilde sessizce dogabilirdi.
+ *
+ * Desen: play.uzun ve apple.aciklama icinde izin verilen TEK yalin rakam
+ * mod adidir (6'li / 6-in-a-row / modo de 6) - KASITLI ve DORT dilde de
+ * TUTARLI, bu yuzden ACIK bir istisna olarak kodlanir (bir desene
+ * gizlenmez - depodan ogrenilen ders: desen tabanli sessiz muafiyet
+ * ileride yeni bir sorunu yutabilir, bkz. BEKLEYEN_CEVIRI kararindaki
+ * tek tek anahtar yazma tercihi). Mod adi disinda baska HERHANGI bir yalin
+ * rakam gecerse (dort dilden HANGISINDE olursa olsun) test duser. */
+const MOD_ADI_RAKAM_ISTISNASI = '6';
+
+function modAdiHaricYalinRakamlar(metin) {
+  const bulunanlar = metin.match(/\d+/g) || [];
+  return bulunanlar.filter((sayi) => sayi !== MOD_ADI_RAKAM_ISTISNASI);
+}
+
+test('play.uzun ve apple.aciklama icinde mod adi disinda yalin rakam yok (DORT dilde de)', () => {
+  for (const dil of BEKLENEN_DILLER) {
+    const d = VERI.diller[dil];
+    for (const yol of ['play.uzun', 'apple.aciklama']) {
+      const v = alanDegeri(d, yol);
+      const fazlalik = modAdiHaricYalinRakamlar(v);
+      assert.deepStrictEqual(fazlalik, [],
+        dil + '.' + yol + ' icinde mod adi (' + MOD_ADI_RAKAM_ISTISNASI +
+        ') disinda yalin rakam gecti: ' + JSON.stringify(fazlalik) +
+        ' - sayilar dort dilde de YAZIYLA yazilmali (tutarlilik)');
+    }
+  }
+});
+
 test('hicbir metinde HTML etiketi yok', () => {
   for (const dil of BEKLENEN_DILLER) {
     const d = VERI.diller[dil];
