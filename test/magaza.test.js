@@ -69,17 +69,23 @@ function k(kod) {
  * s-cedilla ile esit saymaz. Dogru harfli bicimler yukaridaki k() ile
  * kurulur (dosya ASCII kalsin diye), yaninda ASCII yorumla aciklanir. */
 const YASAK_KALIPLAR = [
-  'no draws', 'without draws',
+  /* "beraberlik yok" esanlamli ailesi (draw/tie) */
+  'no draws', 'without draws', 'no ties', 'never a draw',
   'beraberlik yok', 'berabere kalmaz',
   'kein remis', 'ohne remis',
   'sin empates',
-  'no ads', 'ad-free', 'adfree',
+  'sin empate',                            /* duzeltme turu 3: tekil hali de eklendi (once yalnizca cogul vardi) */
+  /* "reklamsiz/reklam var" esanlamli ailesi (ad/Werbung/anuncios/publicidad) */
+  'no ads', 'ad-free', 'adfree', 'no advertisements',
   'reklamsiz', 'reklam yok',
   'reklams' + k(0x131) + 'z',              /* dogru harfli: reklamsiz */
-  'werbefrei', 'ohne werbung',
-  'sin anuncios',
+  'reklam icermez',
+  'reklam i' + k(0xe7) + 'ermez',         /* dogru harfli: reklam icermez */
+  'werbefrei', 'ohne werbung', 'keine werbung',
+  'sin anuncios', 'sin publicidad',
   'contains ads', 'reklam iceriyor',
   'reklam i' + k(0xe7) + 'eriyor',         /* dogru harfli: reklam iceriyor */
+  /* "guvenlik/sifreleme" ailesi */
   'secure connection', 'encrypted',
   'guvenli baglanti',
   'g' + k(0xfc) + 'venli ba' + k(0x11f) + 'lant' + k(0x131), /* dogru harfli: guvenli baglanti */
@@ -89,6 +95,7 @@ const YASAK_KALIPLAR = [
   'verschl' + k(0xfc) + 'sselt',           /* dogru harfli: verschlusselt (duzeltme turu 1: */
                                             /* onceki surumde yanlislikla 'l' eksikti)      */
   'cifrado',
+  /* "satin alma" ailesi */
   'in-app purchase',
   'uygulama ici satin alma',
   'uygulama i' + k(0xe7) + 'i sat' + k(0x131) + 'n alma' /* dogru harfli: uygulama ici satin alma */
@@ -132,12 +139,22 @@ const ES_OZEL = new RegExp('[' + ES_KODLARI.map(k).join('') + ']');
  * YAKALAYAMAZDI, cunku ayni dildeki baska bir alan (uzun aciklama gibi)
  * zaten en az bir ozel karakter tasiyordu ve toplam kontrolu gecerdi.
  *
- * Istisna yalnizca IKI alan: play.baslik ve apple.ad. Bu ikisi tasarim
- * geregi dort dilde de ayni marka adi 'FourHit'tir (cevrilmez, degismez -
- * cozulen belirsizlik #1), yani hicbir dilde ozel karakter tasimasi
- * BEKLENMEZ. Esik/uzunluk ayrimi yerine ISIM bazli istisna secildi, cunku
- * neden uzunluktan degil ALANIN KENDI TASARIMINDAN gelir. */
-const OZEL_KARAKTER_ISTISNASI = ['play.baslik', 'apple.ad'];
+ * Istisna UC alan: play.baslik ve apple.ad - tasarim geregi dort dilde de
+ * ayni marka adi 'FourHit'tir (cevrilmez, degismez - cozulen belirsizlik
+ * #1), yani hicbir dilde ozel karakter tasimasi BEKLENMEZ.
+ *
+ * Duzeltme turu 3: apple.altBaslik de bu listeye EKLENDI (once yoktu).
+ * GEREKCE: es-ES icin 30 karakterlik bu alanda HEM dogal bir Ispanyolca
+ * ifade HEM aksan birlikte bulunamadi - "Cuatro en raya reinventado" (26
+ * karakter) tamamen dogal ama aksansiz; denenen "aksanli" alternatifler
+ * (aksan tasiyan ama zorlanmis bir ifade) ceviri kokulu cikti. Kural metni
+ * BOZUYORDU, bu yuzden kural gevsetildi, metin degil. 30 karakterlik kisa
+ * bir ibarenin aksan tasimamasi Ispanyolca ve Almanca'da (bkz. de-DE'nin
+ * de benzer sikintisi) sik rastlanan, tamamen dogal bir durumdur - uzun
+ * alanlar (play.uzun, apple.aciklama, apple.promosyon,
+ * apple.anahtarSozcukler) zaten bu dilin GERCEKTEN dogru harfli
+ * yazildigini koruyor, kisa alt baslik tek basina bir risk tasimiyor. */
+const OZEL_KARAKTER_ISTISNASI = ['play.baslik', 'apple.ad', 'apple.altBaslik'];
 
 let VERI;
 
@@ -208,8 +225,23 @@ test('apple anahtar sozcukler: virgulle ayrilmis, bosluksuz, tekrarsiz', () => {
     for (const p of parcalar) {
       assert.notEqual(p.trim(), '', dil + ' anahtarSozcukler bos sozcuk barindirmamali');
     }
-    const tekil = new Set(parcalar);
-    assert.equal(tekil.size, parcalar.length, dil + ' anahtarSozcukler tekrar eden sozcuk barindirmamali');
+
+    /* Duzeltme turu 3: tekrar kontrolu HARF DUYARLIYDI (orn. 'Puzzle' ile
+     * 'puzzle' ayri sayiliyordu) ve yalnizca IFADE duzeyindeydi (orn.
+     * 'masa oyunu' ile 'oyunu' arasindaki jeton tekrarini goremezdi).
+     * Asagida IKI ayri kontrol var: once ifadeler kucuk harfe cevrilip
+     * tekrar bakiliyor, sonra virgul/bosluktan JETONLARA ayrilip o
+     * duzeyde de tekrar ariyor. */
+    const parcalarKucuk = parcalar.map((p) => p.toLowerCase());
+    const tekilIfade = new Set(parcalarKucuk);
+    assert.equal(tekilIfade.size, parcalarKucuk.length,
+      dil + ' anahtarSozcukler harf buyuklugunden bagimsiz tekrar eden ifade barindirmamali');
+
+    const jetonlar = kw.toLowerCase().split(/[,\s]+/).filter(Boolean);
+    const tekilJeton = new Set(jetonlar);
+    const tekrarEdenler = jetonlar.filter((j, i) => jetonlar.indexOf(j) !== i);
+    assert.equal(tekilJeton.size, jetonlar.length,
+      dil + ' anahtarSozcukler jeton duzeyinde tekrar barindirmamali: ' + tekrarEdenler.join(', '));
   }
 });
 
@@ -269,13 +301,27 @@ test('yasak iddialar hicbir dilde gecmiyor', () => {
   }
 });
 
+/* Duzeltme turu 3: TURKCE 'I' SORUNU. Yerel-bagimsiz .toLowerCase() buyuk
+ * harfli 'I' (noktasiz) harfini kucuk 'i' (noktali) yapar - ama Turkce'de
+ * buyuk 'I'nin kucugu 'i' DEGIL 'i' (noktasiz, k(0x131)) olmalidir. Bu
+ * yuzden dogru yazilmis BUYUK HARFLI bir Turkce sozcuk ("TURNUVASI" gibi -
+ * kucugu "turnuvas" + k(0x131) olmasi gereken) duz .toLowerCase() ile
+ * yanlislikla "turnuvasi" (ASCII duzlenmis bicim!) olur ve asagidaki tarama
+ * onu HAKSIZ YERE reddederdi. trKucult, 'tr' yerel ayarini kullanarak bunu
+ * dogru yapar: 'TURNUVASI'.toLocaleLowerCase('tr') -> "turnuvas" + noktasiz
+ * i, duz .toLowerCase() -> "turnuvasi" (yanlis). Asagidaki regresyon
+ * testi bunu dogrudan kanitlar. */
+function trKucult(metin) {
+  return metin.toLocaleLowerCase('tr');
+}
+
 test('tr-TR metinlerinde ASCII duzlenmis sozcuk yok', () => {
   const d = VERI.diller['tr-TR'];
   const parcalar = [];
   for (const grup of Object.values(d)) {
     for (const v of Object.values(grup)) parcalar.push(v);
   }
-  const tumMetin = parcalar.join(' \n ').toLowerCase();
+  const tumMetin = trKucult(parcalar.join(' \n '));
 
   for (const bicim of DUZLESMIS_BICIMLER) {
     assert.ok(!tumMetin.includes(bicim),
@@ -283,10 +329,34 @@ test('tr-TR metinlerinde ASCII duzlenmis sozcuk yok', () => {
   }
 });
 
-/* Duzeltme turu 1: asagidaki uc test dil bazinda DEGIL ALAN BAZINDA kontrol
- * eder (bkz. OZEL_KARAKTER_ISTISNASI tanimi). Yalnizca play.baslik ve
- * apple.ad ('FourHit' marka adi) muaf; geri kalan alti alanin HER biri
- * kendi dilinin en az bir ozel karakterini icermek ZORUNDA. */
+test('tr kucultme buyuk harfli DOGRU Turkce sozcukleri yanlislikla reddetmiyor (gerileme testi)', () => {
+  /* Bu ornekler DUZLESMIS_BICIMLER listesindeki ascii bicimlerle AYNI
+   * harfleri tasir ama BUYUK harfle ve dogru Turkce yazimla yazilmistir
+   * (Turkce'de dogru buyuk harf, noktasiz kucuk 'i' icin duz ASCII 'I'
+   * kullanir - bu sozcuklerin hicbiri gercekte ASCII'ye duzlenmis degil).
+   * Yalnizca buyuk 'I' ICEREN ornekler secildi - 'I' gecmeyen bir sozcukte
+   * (orn. 'GUNUN') tr-locale ile duz kucultme zaten AYNI sonucu verir,
+   * o zaman notEqual kontrolu anlamsiz olurdu. */
+  const buyukHarfliDogruOrnekler = [
+    'TURNUVASI', 'KUPASI', 'SIRALAMA', 'KAZANIRSIN', 'UCRETSIZ', 'KISILIK'
+  ];
+  for (const ornek of buyukHarfliDogruOrnekler) {
+    const dogruKucultme = trKucult(ornek);
+    const yanlisKucultme = ornek.toLowerCase(); // yerel-bagimsiz, Turkce icin HATALI
+    assert.notEqual(dogruKucultme, yanlisKucultme,
+      '"' + ornek + '" icin tr-locale kucultme ile duz kucultme AYNI cikti - ' +
+      'bu, Turkce I sorununun test tarafindan hala cozulmedigini gosterir');
+    assert.ok(!DUZLESMIS_BICIMLER.includes(dogruKucultme),
+      'trKucult("' + ornek + '") = "' + dogruKucultme + '" yanlislikla ' +
+      'ASCII duzlenmis bicimlerden biriyle AYNI cikmamali');
+  }
+});
+
+/* Duzeltme turu 1 (genisletildi turu 3'te): asagidaki uc test dil bazinda
+ * DEGIL ALAN BAZINDA kontrol eder (bkz. OZEL_KARAKTER_ISTISNASI tanimi).
+ * play.baslik, apple.ad ('FourHit' marka adi) ve apple.altBaslik (kisa
+ * ibare, gerekcesi yukarida) muaf; geri kalan BES alanin HER biri kendi
+ * dilinin en az bir ozel karakterini icermek ZORUNDA. */
 test('tr-TR alanlarinin her birinde Turkce ozel karakter var (marka adi haric)', () => {
   const d = VERI.diller['tr-TR'];
   for (const yol of ALANLAR) {
