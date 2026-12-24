@@ -989,7 +989,7 @@
     'gizlilik.girisYok':      { en: 'There is no ad network, analytics tracker, or third-party data sharing.',
                                 tr: 'Reklam ağı, analitik izleyici ve üçüncü taraf veri paylaşımı yoktur.',
                                 de: 'Es gibt kein Werbenetzwerk, keinen Analyse-Tracker und keine Weitergabe von Daten an Dritte.',
-                                es: 'No hay redes publicitarias, ni rastreadores de análisis, ni intercambio de datos con terceros.' },
+                                es: 'No hay redes publicitarias, ni rastreadores de análisis, ni datos compartidos con terceros.' },
     'gizlilik.girisIstenmez': { en: 'E-mail address, phone number, location, contacts, or device identifiers (advertising ID, IMEI, etc.) are not requested.',
                                 tr: 'E-posta adresi, telefon numarası, konum, rehber ya da cihaz tanımlayıcıları (reklam kimliği, IMEI vb.) istenmez.',
                                 de: 'E-Mail-Adresse, Telefonnummer, Standort, Kontakte oder Gerätekennungen (Werbe-ID, IMEI usw.) werden nicht abgefragt.',
@@ -1028,7 +1028,7 @@
                                 es: 'Tu contraseña nunca se guarda en texto plano' },
     'gizlilik.hesapMetin2':   { en: '; only an irreversible digest of it (scrypt) is kept. If you do not protect your account, only a random key kept on your device is used.',
                                 tr: '; yalnızca geri çevrilemez bir özeti (scrypt) tutulur. Hesap korumasını seçmezseniz yalnızca cihazınızda tutulan rastgele bir anahtar kullanılır.',
-                                de: '; aufbewahrt wird nur ein nicht umkehrbarer Hashwert davon (scrypt). Wenn du dein Konto nicht schützt, wird nur ein zufälliger Schlüssel verwendet, der auf deinem Gerät liegt.',
+                                de: '; stattdessen wird nur ein nicht umkehrbarer Hashwert (scrypt) aufbewahrt. Wenn du dein Konto nicht schützt, wird nur ein zufälliger Schlüssel verwendet, der auf deinem Gerät liegt.',
                                 es: '; solo se conserva un resumen irreversible de ella (scrypt). Si no proteges tu cuenta, únicamente se utiliza una clave aleatoria guardada en tu dispositivo.' },
 
     'gizlilik.anahtarTerim':  { en: 'Device key.', tr: 'Cihaz anahtarı.',
@@ -1052,7 +1052,7 @@
                                 es: 'DÓNDE SE GUARDAN LOS DATOS' },
     'gizlilik.depoMetin':     { en: 'Game data is kept on the server that runs the game. Data is not sold, rented, or shared with vendors, advertisers, or data brokers. It is not transferred to third parties unless legally required.',
                                 tr: 'Oyun verileri, oyunu işleten sunucuda tutulur. Veriler satıcılara, reklamcılara ya da veri simsarlarına satılmaz, kiralanmaz ve paylaşılmaz. Yasal bir zorunluluk olmadıkça üçüncü taraflara aktarılmaz.',
-                                de: 'Die Spieldaten werden auf dem Server gespeichert, auf dem das Spiel läuft. Sie werden nicht an Anbieter, Werbetreibende oder Datenhändler verkauft, vermietet oder weitergegeben. An Dritte werden sie nicht übermittelt, es sei denn, dies ist gesetzlich vorgeschrieben.',
+                                de: 'Die Spieldaten werden auf dem Server gespeichert, auf dem das Spiel läuft. Die Daten werden nicht an Dienstleister, Werbetreibende oder Datenhändler verkauft, vermietet oder weitergegeben. An Dritte werden sie nicht übermittelt, es sei denn, dies ist gesetzlich vorgeschrieben.',
                                 es: 'Los datos del juego se guardan en el servidor que lo hace funcionar. No se venden, no se alquilan ni se comparten con proveedores, anunciantes o intermediarios de datos. No se transfieren a terceros salvo que la ley lo exija.' },
 
     'gizlilik.sohbetBaslik':  { en: 'CHAT AND CONTENT', tr: 'SOHBET VE İÇERİK',

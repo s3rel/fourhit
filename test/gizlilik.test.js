@@ -283,15 +283,19 @@ test('gizlilik.* anahtarlarinda DORT DIL de dolu (K4 kapandi)', () => {
  * Almanca ve Ispanyolca'ya AYNEN tasinmadi, cunku iki dilin duzlestirme
  * riski AYNI DEGIL:
  *
- *   ALMANCA - "duzlenmis bicim" KARA LISTESI YAZILMADI (karar). ae / oe /
- *   ue ve ss, Almanca'da YANLIS DEGIL, MESRU alternatif yazimlardir
- *   (daktilo, alan adi ve pasaport gelenegi; Duden bunlari ozel harf
- *   yazilamadiginda dogru kabul eder). "Muenchen" ya da "gross" yazan bir
- *   Almanca metin hatali degildir - boyle bir kara liste DOGRU metni
- *   isaretler, yani YANLIS ALARM uretirdi. Turkcede durum tam tersi:
- *   "sifre" Turkcede yanlistir, o yuzden orada kara liste ANLAMLI.
- *   Sonuc: Almanca'nin TEK agi asagidaki pozitif kontroldur; bu yuzden
- *   esigi bilerek SIKI secildi (gerekce asagida).
+ *   ALMANCA - ONCE yazilmadi, INCELEME TURUNDE HEDEFLI bir liste eklendi.
+ *   Ilk gerekce suydu: ae/oe/ue ve ss Almanca'da mesru alternatif
+ *   yazimlardir, korukorune yasaklamak dogru metni isaretlerdi. Bu gerekce
+ *   bir parca GENIS tutulmustu: o alternatifler yalnizca ozel harf
+ *   YAZILAMADIGINDA (daktilo, alan adi, pasaport) mesrudur; UTF-8 bir JS
+ *   dosyasinda "fuer" ya da "loeschen" yazim HATASIDIR. Inceleyici ayrica
+ *   OLCTU: pozitif kontrolun 7 karakterlik payi, EN YOGUN iki anahtarin
+ *   (hesapMetin2 + depoMetin) tamamen duzlenmesine tam tamina yetiyordu -
+ *   yani toptan duzlestirme yakalaniyor ama HEDEFLI hasar kaciyordu,
+ *   ustelik o iki anahtardan biri scrypt vaadini tasiyor. Bosluk asagidaki
+ *   IKI KURALLA kapatildi (gerekceleri yanlarinda). "ss" kurali BILEREK
+ *   YAZILMADI: "gross"/"Masse" belirsizligi (Isvicre yazimi + Masse/Masze
+ *   ayrimi) yanlis alarm uretirdi - yani ss icin ILK gerekce hala gecerli.
  *
  *   ISPANYOLCA - kara liste YAZILDI. Ispanyolca'da aksan dusurmek
  *   Turkcedeki gibi YAZIM HATASIDIR: "politica", "numero", "dia" diye bir
@@ -339,11 +343,79 @@ function ozelSay(metin, kodlar) {
  * AYNI ORAN burada cok daha az MUTLAK pay demek - metni genis capta
  * yeniden yazan bir duzenleme esigin altina dusebilir. Bu bilerek kabul
  * edildi, cunku alternatifi daha kotu: gevsek bir esik (orn. 10) metnin
- * dortte ucunun duzlenmesine SESSIZ kalirdi ve Almanca'nin baska agi YOK.
+ * dortte ucunun duzlenmesine SESSIZ kalirdi. (Almanca artik Kural A ve B
+ * ile IKINCI bir aga da sahip - esik yine de gevsetilmedi: pozitif kontrol
+ * TOPTAN duzlestirmeyi, kara listeler HEDEFLI duzlestirmeyi yakalar; ikisi
+ * farkli hasarlara bakiyor, biri digerinin yerine gecmiyor.)
  * Dusen test bir felaket degil, "yeniden OLC ve sabiti guncelle" diyen
  * gurultusuz bir uyaridir. */
 const DE_ESIK = 38;
 const ES_ESIK = 35;
+
+/* ALMANCA KURAL A - "ae" / "oe" IKILISI (buyuk-kucuk fark etmez).
+ *
+ * OLCUM (inceleme turunde yapildi, bkz. rapor): bu depodaki 410 anahtarin
+ * TUM de degerlerinde "ae" ve "oe" ikilisinin vurus sayisi SIFIR - yani
+ * kural bugun hicbir dogru Almanca sozcugu isaretlemiyor. Buna karsilik
+ * a-umlaut ve o-umlaut'un HER duzlenmesini, BILESIK sozcukler dahil
+ * (Geraetewechsel, Datenhaendler, DATENLOESCHUNG, zufaelliger,
+ * vollstaendig, Aenderungen...) kendiliginden yakaliyor - sozcuk sozcuk
+ * liste tutmaya gerek kalmadan.
+ *
+ * SINIRI ve neden kabul edildi: Almanca'da "ae"/"oe" alinti sozcuklerde ve
+ * ozel adlarda GECEBILIR (Aerosol, Poesie, Michael, Boeing). Boyle bir
+ * sozcuk ileride gizlilik metnine girerse bu test duser ve o sozcugun
+ * burada MUAF edilmesi gerekir. Sessiz kalmasindan iyidir ve bugunku
+ * olcume gore olasiligi dusuk. */
+function aeOeVuruslari(metin) {
+  return metin.match(/[A-Za-zÀ-ɏ]*(?:ae|oe)[A-Za-zÀ-ɏ]*/gi) || [];
+}
+
+/* ALMANCA KURAL B - u-umlaut duzlemesi ("ue").
+ *
+ * Kural A'nin dengi bir IKILI kurali "ue" icin YAZILAMAZ: OLCUM, dogru
+ * Almanca metinde "ue" dizisinin 16 kez gectigini gosterdi (neue, neuer,
+ * neues, zuerst, baue, zuschauen, wiederzuerkennen - hepsinde "u" bir
+ * hece/bicimbirim sonunda, "e" sonrakinin basinda). Yani duz bir "ue"
+ * yasagi DOGRU metni isaretlerdi. Bu yuzden "ue" icin tr ve es
+ * taraflarindaki AYNI DISIPLIN kullanildi: tek tek, sozcuk sinirli,
+ * duzlenmis BICIM listesi. Liste gizlilik.* Almanca metnindeki u-umlaut
+ * tasiyan sozcuklerden uretildi; son uc madde metinde GECMIYOR (tr
+ * listesindeki 'guvenlik' gibi bedava koruma).
+ *
+ * OLCUM: asagidaki bicimlerin hicbiri 410 anahtarin de degerlerinde
+ * gecmiyor (sifir yanlis alarm). */
+const DE_DUZLENMIS_BICIMLER = [
+  'fuer',                /* fuer -> f + kod(0xfc) + r */
+  'zurueck',              /* zurueck -> zur + kod(0xfc) + ck */
+  'schuetzen',             /* schuetzen -> sch + kod(0xfc) + tzen */
+  'schuetzt',               /* schuetzt -> sch + kod(0xfc) + tzt */
+  'schluessel',              /* schluessel -> schl + kod(0xfc) + ssel */
+  'geraeteschluessel',        /* bilesik; "ae" yuzunden Kural A da yakalar */
+  'genuegt',                   /* genuegt -> gen + kod(0xfc) + gt */
+  'uebermittelt',               /* uebermittelt -> + kod(0xfc) + bermittelt */
+  'ueberpruefen',                /* ueberpruefen -> + kod(0xfc) + berpr + kod(0xfc) + fen */
+  'ueberwachen',                  /* ueberwachen -> + kod(0xfc) + berwachen */
+  'ueber',                         /* metinde tek basina gecmiyor - bedava koruma */
+  'muessen',                        /* metinde gecmiyor - bedava koruma */
+  'ungueltig'                        /* metinde gecmiyor - bedava koruma */
+];
+
+test('gizlilik.* DE metninde a/o-umlaut duzlemesi yok (ae/oe ikilisi)', () => {
+  const vuruslar = aeOeVuruslari(GIZLILIK_DE_METIN);
+  assert.deepStrictEqual(vuruslar, [],
+    'gizlilik.* DE metninde "ae"/"oe" ikilisi gecti - a/o-umlaut ASCII\'ye ' +
+    'duzlenmis olabilir: ' + vuruslar.join(', ') + ' (gercekten dogru bir ' +
+    'alinti sozcukse bu testte MUAF edilmeli)');
+});
+
+test('gizlilik.* DE metninde u-umlaut duzlemesi yok (bilinen bicimler)', () => {
+  const kucuk = GIZLILIK_DE_METIN.toLowerCase();
+  for (const bicim of DE_DUZLENMIS_BICIMLER) {
+    assert.ok(!bicimGectiMi(kucuk, bicim),
+      'gizlilik.* DE metninde u-umlaut duzlemesi gecti: "' + bicim + '"');
+  }
+});
 
 test('gizlilik.* DE metni yeterli sayida Almanca ozel karakter iceriyor (pozitif kontrol)', () => {
   const bulunan = ozelSay(GIZLILIK_DE_METIN, DE_OZEL_KODLAR);

@@ -108,10 +108,41 @@ const M = sozluk();
 const BEKLEYEN_CEVIRI = [];
 const BEKLEYEN_CEVIRI_KUMESI = new Set(BEKLEYEN_CEVIRI);
 
-/* SART 3'un iki curume bicimi, SINANABILIR olsun diye ayri bir islevde:
+/* UC SARTIN DA MANTIGI AYRI ISLEVLERDE - liste BOS oldugu surece gercek
+ * sozluk uzerinde hicbir sey gezmedikleri icin, ayni mantik asagida YAPMA
+ * girdi uzerinde de kosuluyor ("muafiyet taramalari gercekten calisiyor").
+ * Boylece bos liste MANTIGI olu birakmiyor; liste yeniden dolunca koruma
+ * sinanmis halde hazir bulunur. */
+
+/* SART 1 + dort-dil kapsami: muafiyet SADECE de/es'i, SADECE listedeki
+ * anahtarlar icin ortebilir. Muaf kume bos gelirse tarama tam kapsamlidir. */
+function eksikDilleriBul(sozluk, muafKume) {
+  const eksik = [];
+  for (const [anahtar, satir] of Object.entries(sozluk)) {
+    for (const d of DILLER) {
+      if (muafKume.has(anahtar) && (d === 'de' || d === 'es')) continue;
+      if (!satir[d] || !String(satir[d]).trim()) eksik.push(anahtar + ' [' + d + ']');
+    }
+  }
+  return eksik;
+}
+
+/* SART 2: muafiyet BOSLUGU ORTMEZ - listedeki anahtarin en VE tr degeri
+ * yine de dolu olmak zorunda (sozlukte hic yoksa o da bir eksiktir). */
+function enTrEksikleriBul(liste, sozluk) {
+  const eksik = [];
+  for (const anahtar of liste) {
+    const satir = sozluk[anahtar];
+    if (!satir) { eksik.push(anahtar + ' (sozlukte yok)'); continue; }
+    if (!satir.en || !String(satir.en).trim()) eksik.push(anahtar + ' [en]');
+    if (!satir.tr || !String(satir.tr).trim()) eksik.push(anahtar + ' [tr]');
+  }
+  return eksik;
+}
+
+/* SART 3'un iki curume bicimi:
  *   silinmis       - listede yazili ama sozlukte artik olmayan anahtar,
- *   artikCevrilmis - listede yazili ama de/es almis anahtar.
- * Boylece ayni mantik hem gercek sozlukte hem yapma girdide kosulabilir. */
+ *   artikCevrilmis - listede yazili ama de/es almis anahtar. */
 function curumeBul(liste, sozluk) {
   return {
     silinmis: liste.filter(a => !sozluk[a]),
@@ -121,25 +152,13 @@ function curumeBul(liste, sozluk) {
 }
 
 test('her anahtar dort dilde de var (BEKLEYEN_CEVIRI disinda)', () => {
-  const eksik = [];
-  for (const [anahtar, satir] of Object.entries(M)) {
-    for (const d of DILLER) {
-      if (BEKLEYEN_CEVIRI_KUMESI.has(anahtar) && (d === 'de' || d === 'es')) continue;
-      if (!satir[d] || !String(satir[d]).trim()) eksik.push(anahtar + ' [' + d + ']');
-    }
-  }
+  const eksik = eksikDilleriBul(M, BEKLEYEN_CEVIRI_KUMESI);
   assert.deepEqual(eksik, [], 'eksik ceviri: ' + eksik.join(', '));
 });
 
 /* SART 2: muafiyet BOSLUGU ORTMEZ - yalnizca de/es'i kapsar. */
 test('BEKLEYEN_CEVIRI anahtarlarinin en ve tr degerleri dolu', () => {
-  const eksik = [];
-  for (const anahtar of BEKLEYEN_CEVIRI) {
-    const satir = M[anahtar];
-    if (!satir) { eksik.push(anahtar + ' (sozlukte yok)'); continue; }
-    if (!satir.en || !String(satir.en).trim()) eksik.push(anahtar + ' [en]');
-    if (!satir.tr || !String(satir.tr).trim()) eksik.push(anahtar + ' [tr]');
-  }
+  const eksik = enTrEksikleriBul(BEKLEYEN_CEVIRI, M);
   assert.deepEqual(eksik, [], 'BEKLEYEN_CEVIRI listesinde en/tr eksik: ' + eksik.join(', '));
 });
 
@@ -158,7 +177,39 @@ test('BEKLEYEN_CEVIRI curumedi: anahtarlar hala var ve de/es hala bos', () => {
     artikCevrilmis.join(', '));
 });
 
-/* Liste BOS oldugu surece yukaridaki iki test hicbir sey gezmeden gecer -
+/* SART 1 ve SART 2 de liste bosken hicbir sey gezmiyor. Bu test ikisinin
+ * MANTIGINI yapma girdi uzerinde sinar - ozellikle dort-dil taramasindaki
+ * "muaf anahtarda de/es'i atla" DALINI, ki o dal bugun gercek sozlukte hic
+ * calismiyor (muaf kume bos). Dal yanlislikla silinse ya da muafiyet
+ * en/tr'yi de ortecek sekilde genisletilse bu test DUSER. */
+test('muafiyet taramalari gercekten calisiyor (yapma girdi yakalaniyor)', () => {
+  const yapmaSozluk = {
+    'x.tam':       { en: 'a', tr: 'b', de: 'c', es: 'd' },  /* eksigi yok */
+    'x.muaf':      { en: 'a', tr: 'b' },                    /* de/es yok ama MUAF */
+    'x.muafAmaTr': { en: 'a', tr: '   ' },                  /* MUAF ama tr BOS */
+    'x.muafsiz':   { en: 'a', tr: 'b', de: 'c' }            /* es yok ve MUAF DEGIL */
+  };
+  const yapmaMuaf = new Set(['x.muaf', 'x.muafAmaTr']);
+
+  /* SART 1: muafiyet yalnizca MUAF anahtarin de/es'ini ortebilir. */
+  assert.deepEqual(eksikDilleriBul(yapmaSozluk, yapmaMuaf),
+    ['x.muafAmaTr [tr]', 'x.muafsiz [es]'],
+    'muaf anahtarin de/es eksigi ORTULMELI; muaf anahtarin tr eksigi ve ' +
+    'muaf OLMAYAN anahtarin es eksigi GORULMELI');
+  assert.deepEqual(eksikDilleriBul(yapmaSozluk, new Set()),
+    ['x.muaf [de]', 'x.muaf [es]', 'x.muafAmaTr [tr]', 'x.muafAmaTr [de]',
+     'x.muafAmaTr [es]', 'x.muafsiz [es]'],
+    'muaf kume BOSKEN hicbir eksik ortulmemeli (bugunku gercek durum)');
+
+  /* SART 2: muafiyet en/tr boslugunu ORTMEZ. */
+  assert.deepEqual(enTrEksikleriBul(['x.muaf', 'x.muafAmaTr', 'x.yokOlmus'], yapmaSozluk),
+    ['x.muafAmaTr [tr]', 'x.yokOlmus (sozlukte yok)'],
+    'bos tr ve sozlukte olmayan anahtar yakalanmali, dolu en/tr yakalanmamali');
+  assert.deepEqual(enTrEksikleriBul([], yapmaSozluk), [],
+    'bos liste hicbir en/tr eksigi bildirmemeli (bugunku gercek durum)');
+});
+
+/* Liste BOS oldugu surece SART 3 testi de hicbir sey gezmeden gecer -
  * "curume yok" ile "tarama bozuk" ayirt edilemez. Bu test o ayrimi yapar:
  * taramayi YAPMA bir sozluk ve YAPMA bir liste uzerinde kosar ve iki
  * curume bicimini de yakalamasi gerektigini dogrular. */
