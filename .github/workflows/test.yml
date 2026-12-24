@@ -1,0 +1,61 @@
+# FourHit - hizli test sureti (npm test)
+#
+# TETIKLEME: her push (main) ve her pull_request. android.yml / ios.yml'nin
+# aksine ETIKET BEKLEMEZ - amac derleme/yayin degil, kod degisikliginin
+# server/test paketini BOZMADIGINI her commit'te dogrulamak.
+#
+# NEDEN AYRI DOSYA: depoda 180 test var ama hicbiri otomatik tetiklenen bir
+# yerde kosmuyordu (mevcut is akislari yalnizca git etiketinde calisiyor ve
+# test cagrisi icermiyor). Bu bosluk ayri, YENI bir dosya + ayri bir tetikle
+# kapatiliyor; android.yml, ios.yml ve codemagic.yaml'a HIC DOKUNULMADI -
+# onlar kanitlanmis hatlar (gercek APK / gercek TestFlight yuklemesi uretiyor)
+# ve bu isin onlari yavaslatma ya da kirma riski SIFIR olmali.
+#
+# NEDEN SADECE "npm test" ("npm run test:tam" DEGIL): repo bilincli olarak
+# iki katmanli bir test tasarimi kullaniyor - hizli katman (14 dosya / 178
+# test, ~35 sn) ve tam katman (+ turnuva.test.js, ~5 dk, kararsizlik
+# gecmisi olan bir turnuva simulasyonu). CI her push/PR'da kosacagi icin
+# hizli katman yeterli ve dogru tercih; ~5 dakikalik ve zaman zaman
+# kararsiz turnuva testini her commit'te zorunlu kilmak CI'yi yavaslatir
+# ve gereksiz kirmizi sonuc riski getirir. test:tam elle/yerelde
+# calistirilmaya devam eder.
+#
+# MALIYET: depo HERKESE ACIK, GitHub'in barindirdigi ubuntu runner'i acik
+# depolarda UCRETSIZ - bu is akisi herhangi bir Actions butcesi riski
+# TASIMIYOR.
+#
+# BAGIMLILIK KURULUMU SART: server/package.json "ws" paketine gercekten
+# bagli (online.test.js gercek WebSocket acar) ve server/package-lock.json
+# var; bu yuzden "npm install" DEGIL "npm ci" kullaniliyor - kilit dosyasina
+# sadik kalir ve CI'da yeniden cozumleme yapmaz.
+
+name: Sunucu testleri
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  test:
+    name: npm test (server)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+
+      - name: Bagimliliklari kur
+        working-directory: server
+        run: npm ci
+
+      - name: Testleri kos
+        working-directory: server
+        run: npm test
