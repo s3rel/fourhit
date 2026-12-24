@@ -100,10 +100,22 @@ function herhangiBirKucultmedeGectiMi(metin, bicim) {
 
 /* --------------------------------------------------------------------
  * K3: DUZLESTIRME KORUMASI - artik sozlugun gizlilik.* TR DEGERLERINE
- * bakiyor, HTML'e degil. Liste Gorev 0'daki DUZLENMIS_BICIMLER'den
- * TASINDI (ayni gucte, metnin yeni adresine gore elendi/dogrulandi):
- * sozluge tasinan metinde GERCEKTEN gecen bicimler tutuldu, gecmeyenler
- * (orn. Gorev 0'a ozgu, artik farkli sozcuklere bolunmus olanlar) atildi.
+ * bakiyor, HTML'e degil. Liste Gorev 0'daki DUZLENMIS_BICIMLER'in TAMAMI
+ * TASINDI (ayni gucte): hicbir aday "artik metinde gecmiyor" gerekcesiyle
+ * CIKARILMADI.
+ *
+ * DUZELTME TURU 1 KAYDI: ilk surumde 'baglanti', 'kayitlar', 'mesajlari'
+ * YANLISLIKLA cikarilmisti ("sozluge tasinan metinde gecmeyenler atildi"
+ * iddiasiyla) - bu iddia YANLISTI: ucunun de dogru karsiligi
+ * (gizlilik.gunlukMetin: "Baglanti kurulurken olusan teknik kayitlar
+ * (zaman, hata mesajlari, IP adresi)...") sozlukte GERCEKTEN duruyor ve
+ * ucu de ozel harf tasiyor. Inceleyici izole olcumle yakaladi: bu uc
+ * sozcuk listeden eksikken sozluk degerinde bilerek duzlestirilince test
+ * SESSIZ KALIYORDU (14/14 gecti), oysa AYNI duzlestirme TABAN HTML'e
+ * (2cd26da) uygulandiginda DUSUYORDU - yani bu sabah kapatilan kural
+ * ihlalinin bir parcasi, liste daraltilarak GERI ACILMISTI. Uzu de geri
+ * eklendi; bugunku dogru metinde yanlis alarm URETMEDIKLERI AYRICA
+ * dogrulandi (olcum: uc aday da su anki dogru yazimda eslesmiyor).
  * -------------------------------------------------------------------- */
 const GIZLILIK_TR_METIN = GIZLILIK_ANAHTARLARI.map(a => M[a].tr).join(' ');
 
@@ -115,11 +127,14 @@ const DUZLENMIS_BICIMLER = [
   'kisisel',                /* kisisel -> ki + kod(0x15f) + isel */
   'yalnizca',                /* yalnizca -> yaln + kod(0x131) + zca */
   'gunlukleri',               /* gunlukleri -> g + kod(0xfc) + nl + kod(0xfc) + kleri */
-  'hesabinizda',               /* hesabinizda -> hesab + kod(0x131) + n + kod(0x131) + zda (-> "Hesabınızda") */
+  'baglanti',                  /* baglanti -> ba + kod(0x11f) + lant + kod(0x131) (duzeltme turu 1'de geri eklendi) */
+  'kayitlar',                   /* kayitlar -> kay + kod(0x131) + tlar (duzeltme turu 1'de geri eklendi) */
+  'mesajlari',                   /* mesajlari -> mesajlar + kod(0x131) (duzeltme turu 1'de geri eklendi) */
+  'hesabinizda',               /* hesabinizda -> hesab + kod(0x131) + n + kod(0x131) + zda */
   'cihazinizda',                /* cihazinizda -> cihaz + kod(0x131) + n + kod(0x131) + zda */
   'kullanici',                   /* kullanici -> kullan + kod(0x131) + c + kod(0x131) */
   'iletisim',                      /* iletisim -> ileti + kod(0x15f) + im */
-  'saklanir',                       /* saklanir -> saklan + kod(0x131) + r (-> "saklanır") */
+  'saklanir',                       /* saklanir -> saklan + kod(0x131) + r */
   'icin',                            /* icin -> + kod(0xe7) + in */
   'gordugu',                          /* gordugu -> g + kod(0xf6) + rd + kod(0xfc) + + kod(0x11f) + u */
   'adiniz',                            /* adiniz -> ad + kod(0x131) + n + kod(0x131) + z */
@@ -165,7 +180,7 @@ test('sozluge tasinan gizlilik.* TR metninde ASCII duzlenmis Turkce bicim yok', 
 /* GERILEME: tr-locale kucultme, dogru yazilmis BUYUK harfli Turkce
  * basliklari yanlislikla ascii-duzlenmis bicimlerden biriyle AYNI sonuca
  * INDIRGEMEMELI. Basliklar sozlukten OKUNUR (elle yeniden yazilmaz) ki
- * sozlukteki gercek deger degisirse bu test de otomatik güncel kalsin. */
+ * sozlukteki gercek deger degisirse bu test de otomatik guncel kalsin. */
 test('tr kucultme, sozlukteki BUYUK harfli basliklari yanlis bicime indirgemiyor', () => {
   const baslikAnahtarlari = ['gizlilik.baslik', 'gizlilik.topBaslik', 'gizlilik.depoBaslik',
     'gizlilik.sohbetBaslik', 'gizlilik.cocukBaslik', 'gizlilik.haklarBaslik',
@@ -196,14 +211,21 @@ test('tr kucultme, sozlukteki BUYUK harfli basliklari yanlis bicime indirgemiyor
 });
 
 /* POZITIF KONTROL: sozluge tasinan TR metin bastan ASCII'ye duzlenmis
- * olsaydi bu sayim 0 olurdu. Esik Gorev 0'dakinden dusuk tutuldu (100 -> 60)
- * cunku metin artik ~42 parcaya bolunmus kucuk sozluk degerleridir, HTML
- * govdesindeki TUM metinle (title/meta dahil) birebir ayni uzunlukta
- * degil; yine de rahat bir guvenlik payi birakir. */
+ * olsaydi bu sayim 0 olurdu.
+ *
+ * DUZELTME TURU 1: ESIK ilk surumde 60'a GEVSETILMISTI, gerekcesi "metin
+ * artik parcalara bolundu, HTML govdesiyle ayni uzunlukta degil" idi - bu
+ * OLCULMEDEN yazilmis, OLGUSAL OLARAK YANLIS bir gerekceydi. Olcum (taban
+ * commit 2cd26da'nin gorunur metni - govde + meta description - ile
+ * bugunku sozluk degeri karsilastirilarak yapildi): taban HTML'de 237,
+ * sozlukteki gizlilik.* tr metninde 236 ozel karakter - fark yalnizca 1
+ * (parcalamanin pratik etkisi neredeyse SIFIR). 236'ya karsi esik 60
+ * birakmak metnin ~%75'i duzlense bile testin SESSIZ kalmasi demekti.
+ * Esik 200'e cekildi: 236 olcumune gore rahat ama gercekci bir pay. */
 test('sozluge tasinan TR metin yeterli sayida Turkce ozel karakter iceriyor (pozitif kontrol)', () => {
   const OZEL_KODLAR = [0x15f, 0x11f, 0x131, 0x130, 0xf6, 0xfc, 0xe7, 0x15e, 0x11e, 0xd6, 0xdc, 0xc7];
   const ozelRegex = new RegExp('[' + OZEL_KODLAR.map(kod).join('') + ']', 'g');
-  const ESIK = 60;
+  const ESIK = 200;
   const eslesmeler = GIZLILIK_TR_METIN.match(ozelRegex) || [];
   assert.ok(eslesmeler.length >= ESIK,
     'gizlilik.* TR metninde en az ' + ESIK + ' Turkce ozel karakter beklenir, ' +

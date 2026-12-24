@@ -88,7 +88,14 @@ const M = sozluk();
  *
  * de/es cevirisi geldiginde: anahtari bu listeden cikar, test/gizlilik
  * .test.js'teki (ya da ileride baska dosyalardaki) "K4 BILEREK yok" turu
- * iddialari da guncelle. */
+ * iddialari da guncelle.
+ *
+ * NOT: 'gizlilik.epostaAdres' (en=tr='info@asmipos.com') cevrilecek bir
+ * sey icermiyor - bir e-posta adresi her dilde ayni yazilir. de/es
+ * cevirmeni butun digerlerini cevirdikten sonra bu satir YINE DE listede
+ * kalabilir (sonsuza dek "beklenen" sayilmasi hata degildir); cevirmen
+ * isterse de/es'e ayni degeri (info@asmipos.com) yazip listeden cikarmayi
+ * da secebilir - ikisi de dogru. */
 const BEKLEYEN_CEVIRI = [
   'gizlilik.title', 'gizlilik.metaAciklama', 'gizlilik.geriDon', 'gizlilik.baslik',
   'gizlilik.tarih', 'gizlilik.girisIntro', 'gizlilik.girisYok', 'gizlilik.girisIstenmez',

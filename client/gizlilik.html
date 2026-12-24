@@ -120,8 +120,11 @@ body { background: #070a18; }
      title ve meta description uygula() tarafindan islenmez (yalnizca
      data-i18n / data-i18n-ph / data-i18n-title isaretli ogeleri doldurur),
      bu yuzden ikisi burada elle T() ile kuruluyor - sayfa boyle hem JS'siz
-     okunabilir (K1, Ingilizce yedek) hem de dil degisince title/meta de
-     dil degistirir. -->
+     okunabilir (K1, Ingilizce yedek) hem de aciliste ALGILANAN dile gore
+     dogru title/meta ile acilir. NOT: bu sayfada dil secici YOK (K5) ve
+     I18N.degisince() dinleyicisi KURULMADI, yani title/meta yalnizca
+     SAYFA YUKLENIRKEN BIR KEZ kurulur - calisma sirasinda dil
+     DEGISTIRILEMEDIGI icin (degistirecek bir UI yok) bu yeterlidir. -->
 <script src="js/i18n.js"></script>
 <script>
   I18N.kur();
