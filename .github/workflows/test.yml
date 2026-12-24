@@ -28,6 +28,24 @@
 # bagli (online.test.js gercek WebSocket acar) ve server/package-lock.json
 # var; bu yuzden "npm install" DEGIL "npm ci" kullaniliyor - kilit dosyasina
 # sadik kalir ve CI'da yeniden cozumleme yapmaz.
+#
+# NEDEN "permissions: contents: read" (is duzeyinde, DARALTILMIS):
+# android.yml ve ios.yml yalnizca git ETIKETIYLE tetikleniyor - onlari
+# ancak depoya yazma yetkisi olan biri calistirabilir. Bu is akisi ise
+# "pull_request" ile tetikleniyor VE depo HERKESE ACIK - yani depo
+# disindaki herhangi biri bir PR acarak bu isi calistirabilir. Is sadece
+# checkout + test kosuyor, hicbir yazma islemi yapmiyor; o yuzden
+# varsayilan (genis) izin yerine en az yetki ilkesiyle yalnizca okuma
+# izni taniniyor. android.yml/ios.yml'nin ayni alani kullanmamasi burada
+# gerekce degil - onlarin tetikleyicisi farkli (etiket, herkese acik
+# PR degil), risk profili farkli.
+#
+# NEDEN "timeout-minutes: 10": varsayilan tavan 360 dakika - 35 saniyelik
+# (tam katmanda bile ~5 dakikalik) bir is icin asilmasi neredeyse
+# imkansiz olmasi gereken bir sure. online.test.js ve digerleri gercek
+# WebSocket/soket aciyor; bir baglanti askida kalirsa is 6 saat boyunca
+# runner tutabilir. 10 dakika, mevcut ~35 saniyelik sureye genis pay
+# birakirken askida kalan bir kosuyu hizla keser.
 
 name: Sunucu testleri
 
@@ -41,6 +59,9 @@ jobs:
   test:
     name: npm test (server)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 10
     steps:
       - name: Depoyu al
         uses: actions/checkout@v4
