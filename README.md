@@ -785,7 +785,7 @@ fourhit/
   deploy/
     kurulum.sh        sunucuda BIR KEZ calisan kurulum
     deploy.sh         yayinlama (once hesap yedegi alir)
-    nginx.conf        alan adi alindiginda kullanilir
+    nginx.conf        eski dosya; sunucuda KULLANILMIYOR (bkz. bolum 14)
     ecosystem.config.js
 ```
 
@@ -849,7 +849,7 @@ npm test                # hesap, online akis ve arama testleri
 ```
 
 Sunucu hem `client/` klasorunu servis eder hem WebSocket'i karsilar, yani
-gelistirirken nginx gerekmez.
+gelistirirken ayri bir web sunucusuna (nginx/Caddy) gerek yoktur.
 
 **VPS - ilk kurulum (bir kez)**
 
@@ -858,8 +858,9 @@ ssh kullanici@sunucu 'bash -s' < deploy/kurulum.sh
 ```
 
 Betik sunucuda yalnizca FourHit'e ait dizinleri acar; node ve pm2 zaten
-kuruluysa dokunmaz, **nginx'e hic dokunmaz**. Ayni sunucuda baska projeler
-varsa guvenlidir.
+kuruluysa dokunmaz, **nginx'e/Caddy'ye hic dokunmaz** (FourHit kendi
+portundan yayinda, bkz. `deploy/kurulum.sh` basindaki aciklama). Ayni
+sunucuda baska projeler varsa guvenlidir.
 
 **VPS - yayinlama (her seferinde)**
 
@@ -876,15 +877,32 @@ Oyun adresi: `http://SUNUCU_IP:8090`
 
 **HTTPS (magaza surumu icin ZORUNLU)**
 
-Android ve iOS WebView'i `ws://` kabul etmez. Alan adi aldiktan sonra
-`deploy/nginx.conf` kullanilir. Alan adi satin almadan denemek icin sslip.io
-yeterlidir:
+Android ve iOS WebView'i `ws://` kabul etmez. Istemci tarafi buna HAZIR:
+`client/js/net.js` ayni kokenden adresi turetirken `location.protocol`
+`https:` ise `wss://`, degilse `ws://` secer - yani HTTPS acildiginda
+istemci tarafinda **kod degisikligi gerekmez**.
 
-```bash
-# IP'si 91.98.122.95 olan sunucu icin
-server_name 91-98-122-95.sslip.io;
-certbot --nginx -d 91-98-122-95.sslip.io
-```
+Sunucu tarafinda olculen durum: su an **Caddy** calisiyor, yapilandirmasi
+bu DEPODA DEGIL (paylasilan VPS kaynagi, degistirmeden once izin gerekir).
+`deploy/nginx.conf` depoda duran ama sunucuda KULLANILMAYAN eski bir
+dosyadir.
+
+HTTPS'e gecis bir **ALAN ADI KARARINA** baglidir ve bu karar su an
+kullanicida bekliyor. Denenmis ve elenmis yollar (aynilarini bastan
+denemeyin):
+
+- **Paylasilan Caddy'ye eklemek**: reddedildi. Sunucudaki paylasilan
+  Caddy yapilandirmasi baska bir uretimi de tasiyor; oraya dokunmak
+  butun kiracilari riske atar.
+- **sslip.io**: calisirdi ama Let's Encrypt kotasi TUM sslip.io
+  kullanicilariyla paylasilir - baskasinin kullanimi yuzunden sertifika
+  alinamayabilir.
+- **Cloudflare quick tunnel**: olculdu, calismiyor - adres DNS'e
+  dusmedi.
+
+Alan adi alindiktan sonra kalan yol: adli (named) bir Cloudflare tunnel
+(ucretsiz, kalici, paylasilan Caddy'ye dokunmaz) ya da kendi Caddy
+yapilandirmasi. Ayrintili olcum icin bkz. `magaza/README.md`.
 
 HTTPS olmadan servis iscisi de calismaz: oyun cevrimdisi acilmaz ve telefona
 kurulamaz.
