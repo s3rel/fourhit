@@ -942,7 +942,108 @@
 
     /* ================= SURE ================= */
     'sure.saatDk':     { en: '{s} h {d} min', tr: '{s} saat {d} dk', de: '{s} Std {d} Min', es: '{s} h {d} min' },
-    'sure.dk':         { en: '{d} min', tr: '{d} dk', de: '{d} Min', es: '{d} min' }
+    'sure.dk':         { en: '{d} min', tr: '{d} dk', de: '{d} Min', es: '{d} min' },
+
+    /* ================= GIZLILIK (client/gizlilik.html) =================
+     *
+     * Google Play'in sart kostugu gizlilik politikasi sayfasi. Turkcesi
+     * daha once gizlilik.html icinde ASCII'ye DUZLENMEMIS dogru harflerle
+     * duruyordu (ayri bir duzeltme adiminda onarilmisti); bu adimda o metin
+     * AYNEN (tek sozcuk degismeden) buraya tasindi ve Ingilizce karsiligi
+     * eklendi. gizlilik.html'deki yedek (JS'siz) icerik artik Ingilizce
+     * (K2) - Turkce METIN KAYBOLMADI, sadece HTML'den sozluge tasindi.
+     *
+     * de/es BILEREK YOK - anahtarlarda de/es alani YAZILMADI (bos dize
+     * olarak da birakilmadi). Gerekce: bu HUKUKI bir metin ve Almanca/
+     * Ispanyolca kalite kontrolu (bugun magaza metinlerinde cikan akkusativ
+     * hatasi, sarkan elips, ceviri kokusu gibi sorunlar) kendi inceleme
+     * turunu hak ediyor; tek gecise sikistirilmayacak. T() yedek mekanizmasi
+     * (satir[dil] || satir[VARSAYILAN]) eksik dili zaten Ingilizceyle
+     * dolduruyor, yani Almanca/Ispanyolca secen oyuncu BOS degil Ingilizce
+     * sayfa gorur - ekranda sonuc guvenli, sozlukte de/es icin "doldu"
+     * YALANI yok. test/i18n.test.js icindeki BEKLEYEN_CEVIRI listesi bu
+     * anahtarlari tek tek (desen degil) sayar ve ceviri gelince kendiliginden
+     * bosalacak sekilde kurulu - bkz. o dosya. */
+    'gizlilik.title':         { en: 'FourHit — Privacy Policy', tr: 'FourHit — Gizlilik Politikası' },
+    'gizlilik.metaAciklama':  { en: 'What data the FourHit game collects, why it collects it, and how to delete it.',
+                                tr: 'FourHit oyununun hangi verileri topladığı, neden topladığı ve nasıl silineceği.' },
+    'gizlilik.geriDon':       { en: '← BACK TO GAME', tr: '← OYUNA DÖN' },
+    'gizlilik.baslik':        { en: 'PRIVACY POLICY', tr: 'GİZLİLİK POLİTİKASI' },
+    'gizlilik.tarih':         { en: 'FourHit — last updated: December 2, 2026',
+                                tr: 'FourHit — son güncelleme: 2 Aralık 2026' },
+
+    'gizlilik.girisIntro':    { en: 'FourHit is a board game. It collects the minimum data needed for the game to work.',
+                                tr: 'FourHit bir tahta oyunudur. Oyunun çalışması için gereken en az veriyi toplar.' },
+    'gizlilik.girisYok':      { en: 'There is no ad network, analytics tracker, or third-party data sharing.',
+                                tr: 'Reklam ağı, analitik izleyici ve üçüncü taraf veri paylaşımı yoktur.' },
+    'gizlilik.girisIstenmez': { en: 'E-mail address, phone number, location, contacts, or device identifiers (advertising ID, IMEI, etc.) are not requested.',
+                                tr: 'E-posta adresi, telefon numarası, konum, rehber ya da cihaz tanımlayıcıları (reklam kimliği, IMEI vb.) istenmez.' },
+
+    'gizlilik.topBaslik':     { en: 'DATA WE COLLECT', tr: 'TOPLANAN VERİLER' },
+
+    'gizlilik.adTerim':       { en: 'Player name.', tr: 'Oyuncu adı.' },
+    'gizlilik.adMetin':       { en: 'The name your opponents see in the game. It does not have to be your real name and you can change it at any time.',
+                                tr: 'Oyun içinde rakiplerinizin gördüğü addır. Gerçek adınız olmak zorunda değildir ve istediğiniz zaman değiştirilebilir.' },
+
+    'gizlilik.ilerlemeTerim': { en: 'Game progress.', tr: 'Oyun ilerlemesi.' },
+    'gizlilik.ilerlemeMetin': { en: 'Level, points, cups won, tournament entries, and match statistics. It is kept in your account so it is not lost when you change devices.',
+                                tr: 'Seviye, puan, kazanılan kupalar, turnuva katılımları ve maç istatistikleri. Hesabınızda saklanır ki cihaz değiştirdiğinizde kaybolmasın.' },
+
+    'gizlilik.hesapTerim':    { en: 'Account information.', tr: 'Hesap bilgisi.' },
+    'gizlilik.hesapMetin1':   { en: 'If you choose to protect your account, you set a username and password.',
+                                tr: 'Hesabınızı korumayı seçerseniz bir kullanıcı adı ve şifre belirlersiniz.' },
+    'gizlilik.hesapSifreVurgu': { en: 'Your password is never stored as plain text',
+                                tr: 'Şifre düz metin olarak saklanmaz' },
+    'gizlilik.hesapMetin2':   { en: '; only an irreversible digest of it (scrypt) is kept. If you do not protect your account, only a random key kept on your device is used.',
+                                tr: '; yalnızca geri çevrilemez bir özeti (scrypt) tutulur. Hesap korumasını seçmezseniz yalnızca cihazınızda tutulan rastgele bir anahtar kullanılır.' },
+
+    'gizlilik.anahtarTerim':  { en: 'Device key.', tr: 'Cihaz anahtarı.' },
+    'gizlilik.anahtarMetin':  { en: 'A random number stored in your browser. It is used to recognize your account and to enforce the "one tournament entry per day" rule. It is not an advertising ID, it is not derived from your device\'s hardware, and it is not shared with other apps.',
+                                tr: 'Tarayıcınızda saklanan rastgele bir sayıdır. Hesabınızı tanımak ve "günde tek turnuva hakkı" kuralını uygulamak için kullanılır. Reklam kimliği değildir, cihazın donanımından türetilmez ve başka uygulamalarla paylaşılmaz.' },
+
+    'gizlilik.gunlukTerim':   { en: 'Server logs.', tr: 'Sunucu günlükleri.' },
+    'gizlilik.gunlukMetin':   { en: "Technical records created when a connection is made (time, error messages, IP address) are kept for a short period to monitor the server's operation and prevent abuse.",
+                                tr: 'Bağlantı kurulurken oluşan teknik kayıtlar (zaman, hata mesajları, IP adresi) sunucunun çalışmasını izlemek ve kötüye kullanımı engellemek için kısa süre tutulur.' },
+
+    'gizlilik.depoBaslik':    { en: 'WHERE DATA IS KEPT', tr: 'VERİLER NEREDE TUTULUR' },
+    'gizlilik.depoMetin':     { en: 'Game data is kept on the server that runs the game. Data is not sold, rented, or shared with vendors, advertisers, or data brokers. It is not transferred to third parties unless legally required.',
+                                tr: 'Oyun verileri, oyunu işleten sunucuda tutulur. Veriler satıcılara, reklamcılara ya da veri simsarlarına satılmaz, kiralanmaz ve paylaşılmaz. Yasal bir zorunluluk olmadıkça üçüncü taraflara aktarılmaz.' },
+
+    'gizlilik.sohbetBaslik':  { en: 'CHAT AND CONTENT', tr: 'SOHBET VE İÇERİK' },
+    'gizlilik.sohbetYok':     { en: 'There is no free-text chat in the game.', tr: 'Oyunda serbest metin sohbeti yoktur.' },
+    'gizlilik.sohbetMetin':   { en: 'Players can only choose from a predefined set of emoji and short reactions. This removes the risk of inappropriate content and harassment by design.',
+                                tr: 'Oyuncular yalnızca önceden tanımlanmış emoji ve kısa tepkilerden seçebilir. Bu, uygunsuz içerik ve taciz riskini tasarım yoluyla ortadan kaldırır.' },
+
+    'gizlilik.cocukBaslik':   { en: 'CHILDREN', tr: 'ÇOCUKLAR' },
+    'gizlilik.cocukMetin':    { en: 'The game is suitable for all ages. No personal data is knowingly collected from children. The only free-text field collected is the player name; children are advised not to use their real names.',
+                                tr: 'Oyun her yaş için uygundur. Çocuklardan bilerek kişisel veri toplanmaz. Toplanan tek serbest metin alanı oyuncu adıdır; çocukların gerçek adlarını yazmamaları önerilir.' },
+
+    'gizlilik.haklarBaslik':  { en: 'YOUR RIGHTS AND DATA DELETION', tr: 'HAKLARINIZ VE VERİ SİLME' },
+
+    'gizlilik.cihazSilTerim': { en: 'Deleting data on your device:', tr: 'Cihazdaki veriyi silmek:' },
+    'gizlilik.cihazSilMetin': { en: 'clearing the site data from your browser settings, or uninstalling the app, is enough.',
+                                tr: 'tarayıcı ayarlarından site verilerini temizlemek ya da uygulamayı kaldırmak yeterlidir.' },
+
+    'gizlilik.hesapSilTerim': { en: 'Deleting your account:', tr: 'Hesabı silmek:' },
+    'gizlilik.hesapSilMetin': { en: 'you can ask for your account and all your game progress to be deleted from the server. On your request, the account record is removed entirely.',
+                                tr: 'hesabınızın ve tüm oyun ilerlemenizin sunucudan silinmesini isteyebilirsiniz. Talebiniz üzerine hesap kaydı bütünüyle kaldırılır.' },
+
+    'gizlilik.kopyaTerim':    { en: 'Requesting a copy of your data:', tr: 'Verinizin bir kopyasını istemek:' },
+    'gizlilik.kopyaMetin':    { en: 'you will be given a readable copy of the data kept in your account.',
+                                tr: 'hesabınızda tutulan verilerin okunabilir bir kopyası size verilir.' },
+
+    'gizlilik.talepMetin':    { en: 'You can reach us at the address below for these requests. Please state your username so we can verify your account.',
+                                tr: 'Bu talepler için aşağıdaki adresten ulaşabilirsiniz. Hesabınızı doğrulayabilmemiz için kullanıcı adınızı belirtin.' },
+
+    'gizlilik.iletisimBaslik': { en: 'CONTACT', tr: 'İLETİŞİM' },
+    'gizlilik.iletisimMetin': { en: 'FourHit is developed by ASMI Software. For any privacy-related request:',
+                                tr: 'FourHit, ASMI Software tarafından geliştirilir. Gizlilikle ilgili her istek için:' },
+    'gizlilik.epostaEtiket':  { en: 'Email:', tr: 'E-posta:' },
+    'gizlilik.epostaAdres':   { en: 'info@asmipos.com', tr: 'info@asmipos.com' },
+
+    'gizlilik.degisiklikBaslik': { en: 'CHANGES', tr: 'DEĞİŞİKLİKLER' },
+    'gizlilik.degisiklikMetin': { en: 'If this policy changes, the date above will be updated. Significant changes will be announced in the game.',
+                                tr: 'Bu politika değişirse yukarıdaki tarih güncellenir. Önemli bir değişiklik olursa oyun içinde bildirilir.' }
   };
 
   /* --------------------------------------------------------------- durum */

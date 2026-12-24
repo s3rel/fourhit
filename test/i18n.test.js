@@ -64,14 +64,85 @@ const M = sozluk();
 
 /* ------------------------------------------------------------------ */
 
-test('her anahtar dort dilde de var', () => {
+/* BEKLEYEN_CEVIRI - PLAN HATASININ DUZELTILMESI (gizlilik.html i18n gorevi)
+ *
+ * gizlilik.html'i i18n'e baglama gorevinde K4 karari ("de/es BILEREK
+ * BOS birakilir, hukuki metin kendi inceleme turunu hak eder") ile
+ * asagidaki testin ("her anahtar dort dilde de var") ozgun hali CATISTI:
+ * o test M'deki HER anahtarin DORT dilde de dolu olmasini sart kosuyordu,
+ * gizlilik.* ise bilerek yalnizca en/tr tasiyor. Bu, plani yazanin (bu
+ * depodaki kontrolor) gozden kacirdigi bir celiskiydi; cozum olarak asagidaki
+ * ADLANDIRILMIS VE SAYILABILIR liste eklendi - DESEN TABANLI degil (yani
+ * "gizlilik. ile baslayan her sey" gibi bir kural YAZILMADI, cunku bu
+ * ileride eklenecek baska bir gizlilik.* anahtarini da sessizce yutardi).
+ *
+ * Bu liste UC SARTLA kurulu (asagidaki iki ayri test bunlari dogrular):
+ *   1. Anahtarlar TEK TEK burada yazili (bu dizi).
+ *   2. Muafiyet yalnizca de/es'i kapsar: listedeki her anahtarin en VE tr
+ *      degeri yine de DOLU olmak zorunda ("BEKLEYEN_CEVIRI anahtarlarinin
+ *      en ve tr degerleri dolu" testi).
+ *   3. Muafiyet CURUMEZ: listedeki her anahtar (a) sozlukte hala var olmak
+ *      zorunda (silinirse test duser) ve (b) de/es'i GERCEKTEN hala bos
+ *      olmak zorunda (biri ceviri alirsa test duser - o zaman anahtar bu
+ *      listeden CIKARILMALI, boylece muafiyet kendi kendini temizler).
+ *
+ * de/es cevirisi geldiginde: anahtari bu listeden cikar, test/gizlilik
+ * .test.js'teki (ya da ileride baska dosyalardaki) "K4 BILEREK yok" turu
+ * iddialari da guncelle. */
+const BEKLEYEN_CEVIRI = [
+  'gizlilik.title', 'gizlilik.metaAciklama', 'gizlilik.geriDon', 'gizlilik.baslik',
+  'gizlilik.tarih', 'gizlilik.girisIntro', 'gizlilik.girisYok', 'gizlilik.girisIstenmez',
+  'gizlilik.topBaslik', 'gizlilik.adTerim', 'gizlilik.adMetin', 'gizlilik.ilerlemeTerim',
+  'gizlilik.ilerlemeMetin', 'gizlilik.hesapTerim', 'gizlilik.hesapMetin1',
+  'gizlilik.hesapSifreVurgu', 'gizlilik.hesapMetin2', 'gizlilik.anahtarTerim',
+  'gizlilik.anahtarMetin', 'gizlilik.gunlukTerim', 'gizlilik.gunlukMetin',
+  'gizlilik.depoBaslik', 'gizlilik.depoMetin', 'gizlilik.sohbetBaslik', 'gizlilik.sohbetYok',
+  'gizlilik.sohbetMetin', 'gizlilik.cocukBaslik', 'gizlilik.cocukMetin', 'gizlilik.haklarBaslik',
+  'gizlilik.cihazSilTerim', 'gizlilik.cihazSilMetin', 'gizlilik.hesapSilTerim',
+  'gizlilik.hesapSilMetin', 'gizlilik.kopyaTerim', 'gizlilik.kopyaMetin', 'gizlilik.talepMetin',
+  'gizlilik.iletisimBaslik', 'gizlilik.iletisimMetin', 'gizlilik.epostaEtiket',
+  'gizlilik.epostaAdres', 'gizlilik.degisiklikBaslik', 'gizlilik.degisiklikMetin'
+];
+const BEKLEYEN_CEVIRI_KUMESI = new Set(BEKLEYEN_CEVIRI);
+
+test('her anahtar dort dilde de var (BEKLEYEN_CEVIRI disinda)', () => {
   const eksik = [];
   for (const [anahtar, satir] of Object.entries(M)) {
     for (const d of DILLER) {
+      if (BEKLEYEN_CEVIRI_KUMESI.has(anahtar) && (d === 'de' || d === 'es')) continue;
       if (!satir[d] || !String(satir[d]).trim()) eksik.push(anahtar + ' [' + d + ']');
     }
   }
   assert.deepEqual(eksik, [], 'eksik ceviri: ' + eksik.join(', '));
+});
+
+/* SART 2: muafiyet BOSLUGU ORTMEZ - yalnizca de/es'i kapsar. */
+test('BEKLEYEN_CEVIRI anahtarlarinin en ve tr degerleri dolu', () => {
+  const eksik = [];
+  for (const anahtar of BEKLEYEN_CEVIRI) {
+    const satir = M[anahtar];
+    if (!satir) { eksik.push(anahtar + ' (sozlukte yok)'); continue; }
+    if (!satir.en || !String(satir.en).trim()) eksik.push(anahtar + ' [en]');
+    if (!satir.tr || !String(satir.tr).trim()) eksik.push(anahtar + ' [tr]');
+  }
+  assert.deepEqual(eksik, [], 'BEKLEYEN_CEVIRI listesinde en/tr eksik: ' + eksik.join(', '));
+});
+
+/* SART 3: muafiyet CURUMEZ.
+ *   (a) listedeki anahtar sozlukte hala var olmali (silinmis olmamali),
+ *   (b) listedeki anahtarin de/es'i GERCEKTEN hala bos olmali - biri
+ *       ceviri aldiysa bu test duser ve anahtarin listeden cikarilmasi
+ *       gerektigini soyler (muafiyet boylece kendini temizler). */
+test('BEKLEYEN_CEVIRI curumedi: anahtarlar hala var ve de/es hala bos', () => {
+  const silinmis = BEKLEYEN_CEVIRI.filter(a => !M[a]);
+  assert.deepEqual(silinmis, [],
+    'BEKLEYEN_CEVIRI listesinde sozlukte artik olmayan anahtar var (silinmis mi?): ' +
+    silinmis.join(', '));
+
+  const artikCevrilmis = BEKLEYEN_CEVIRI.filter(a => M[a] && (M[a].de !== undefined || M[a].es !== undefined));
+  assert.deepEqual(artikCevrilmis, [],
+    'BEKLEYEN_CEVIRI listesindeki su anahtarlar artik de/es almis - listeden CIKAR: ' +
+    artikCevrilmis.join(', '));
 });
 
 test('yer tutucular her dilde ayni', () => {
