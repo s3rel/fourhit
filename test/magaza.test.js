@@ -213,6 +213,47 @@ test('apple anahtar sozcukler: virgulle ayrilmis, bosluksuz, tekrarsiz', () => {
   }
 });
 
+/* Duzeltme turu 2: Apple'in kendi ASO kurali - uygulama adi ve alt baslikta
+ * GECEN sozcukler zaten indekslidir, anahtarSozcukler alaninda TEKRAR
+ * yazmanin 100 karakterlik butceyi bosa harcamaktan baska faydasi yoktur.
+ * Bu test apple.altBaslik ile apple.anahtarSozcukler arasindaki JETON
+ * duzeyinde ortusmeyi olcer (ifade degil - "board game" ile "board" ayni
+ * jeton sayilmaz, ama "board" hem altBaslik'ta hem anahtarSozcukler'de
+ * AYNI jeton olarak gecerse yakalanir).
+ *
+ * Esik 0: su an dort dilde de ortusme yok, kontrolorun yeniden inceleme
+ * sonucu olarak boyle duzeltildi. Kisa (1-3 harfli) sozcukler ("a", "in",
+ * "the", "en", "ve"...) kapsam disi - bunlar zaten ASO acisindan anlamsiz
+ * ve her dilde sikca rastlanir, yanlis pozitif verirlerdi. Regex Latin
+ * harflerini VE Turkce/Almanca/Ispanyolca ozel karakterlerini (U+00C0-
+ * U+024F araligi) kapsar, boylece dosya ASCII kalirken dogru harfli
+ * kelimeler de dogru ayristirilir. */
+/* a-z + Latin-1 Supplement/Latin Extended-A/B araligi (U+00C0 - U+024F):
+ * Turkce/Almanca/Ispanyolca'nin ozel harflerinin hepsini kapsar, k() ile
+ * kurulur (dosya ASCII kalsin diye, bkz. k() tanimi yukarida). En az 4 kod
+ * noktali diziler "sozcuk" sayilir; "a", "in", "en", "ve" gibi kisa baglac/
+ * edat/artikeller kapsam disi kalir - bunlar her dilde sikca rastlanir ve
+ * ASO acisindan zaten anlamsizdir, dahil edilirse yanlis pozitif verirler. */
+const SOZ_REGEX = new RegExp('[a-z' + k(0xc0) + '-' + k(0x24f) + ']{4,}', 'g');
+
+test('apple.altBaslik sozcukleri apple.anahtarSozcukler ile asiri ortusmuyor', () => {
+  const ESIK = 0;
+
+  for (const dil of BEKLENEN_DILLER) {
+    const alt = VERI.diller[dil].apple.altBaslik.toLowerCase();
+    const kw = VERI.diller[dil].apple.anahtarSozcukler.toLowerCase();
+
+    const altSozler = new Set(alt.match(SOZ_REGEX) || []);
+    const kwParcalari = kw.split(/[,\s]+/).filter(Boolean);
+
+    const ortusenler = kwParcalari.filter((p) => altSozler.has(p));
+    assert.ok(ortusenler.length <= ESIK,
+      dil + ' apple.anahtarSozcukler, apple.altBaslik ile ' + ortusenler.length +
+      ' jeton paylasiyor (esik ' + ESIK + '): ' + ortusenler.join(', ') +
+      ' - bu jetonlar zaten alt baslikta indeksli, anahtar sozcuklerde tekrarlanmasin');
+  }
+});
+
 test('yasak iddialar hicbir dilde gecmiyor', () => {
   for (const dil of BEKLENEN_DILLER) {
     const d = VERI.diller[dil];

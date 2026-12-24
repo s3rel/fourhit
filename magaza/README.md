@@ -74,8 +74,8 @@ sayip uygulamayi reddedebilir ya da yayindan kaldirabilir:
 1. **"Beraberlik yok / no draws / kein Remis / sin empates."**
    GERCEK: normal turda beraberlik MUMKUNDUR. `client/js/engine.js`
    (`decideLocked`, satir ~211-218) kilitlenen turu normal modda KARARA
-   BAGLAMAZ (mustDecide=false) ve `winner: 0` dondurebilir; `client/js/
-   main.js` (`onRoundDead`, satir ~395-412) bu durumda GERCEK BERABERLIK
+   BAGLAMAZ (mustDecide=false) ve `winner: 0` dondurebilir;
+   `client/js/main.js` (`onRoundDead`, satir ~395-412) bu durumda GERCEK BERABERLIK
    dalina girer: skor degismez, tabla bir daha atanmaz ve siradaki tabla
    ile bir oyun daha oynanir. Garanti YALNIZCA GOLD TUR icin gecerlidir
    (`mustDecide=true` oldugunda tam esitlik bile ikinci oynayan tarafa
