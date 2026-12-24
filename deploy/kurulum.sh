@@ -97,5 +97,5 @@ echo "        ./deploy/deploy.sh $(whoami)@SUNUCU_IP"
 echo
 echo "    Oyun adresi kurulumdan sonra:  http://SUNUCU_IP:$PORT"
 echo
-echo "    ALAN ADI ALDIGINIZDA: deploy/nginx.conf dosyasini okuyun."
+echo "    ALAN ADI ALDIGINIZDA: README.md bolum 14'teki HTTPS anlatisini okuyun."
 echo "    HTTPS (wss://) olmadan magaza sarmalayicisi calismaz."
