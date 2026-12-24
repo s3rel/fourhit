@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test ../test/accounts.test.js ../test/online.test.js ../test/ai.test.js ../test/btnicons.test.js ../test/mobil.test.js ../test/i18n.test.js ../test/mobil-android.test.js ../test/mobil-ag.test.js ../test/mobil-ios.test.js ../test/sunucu-kesif.test.js ../test/beraberlik.test.js",
+    "test": "node --test ../test/accounts.test.js ../test/online.test.js ../test/ai.test.js ../test/btnicons.test.js ../test/mobil.test.js ../test/i18n.test.js ../test/mobil-android.test.js ../test/mobil-ag.test.js ../test/mobil-ios.test.js ../test/sunucu-kesif.test.js ../test/beraberlik.test.js ../test/magaza.test.js ../test/gizlilik.test.js ../test/paket-kapsami.test.js",
     "test:tam": "npm test && node --test ../test/turnuva.test.js"
   },
   "engines": {

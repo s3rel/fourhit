@@ -45,24 +45,55 @@ function trKucult(metin) {
   return metin.toLocaleLowerCase('tr');
 }
 
-/* HTML'den gorunur metni cikarir: <style> blogu ve HTML yorumlari silinir,
- * meta aciklamasinin content oznitelik degeri AYRICA yakalanir (etiket
- * silinince kaybolacagi icin), sonra kalan TUM etiketler silinir. Sonuc,
- * govde metni + title + meta aciklamasinin birlesimidir - Global Constraint
- * 1'in kapsadigi her sey (title, meta aciklamasi, govde, baglanti metni). */
+/* HTML'den gorunur metni cikarir: <script> ve <style> bloklari ve HTML
+ * yorumlari silinir (duzeltme turu 1: <script> ONCE eksikti - bugun dosyada
+ * script yok ama ileride satir ici bir scripte yorum/dizgi eklenirse bu
+ * olmadan yanlis alarm cikardi), meta aciklamasinin content oznitelik
+ * degeri AYRICA yakalanir (etiket silinince kaybolacagi icin), sonra kalan
+ * TUM etiketler silinir. Sonuc, govde metni + title + meta aciklamasinin
+ * birlesimidir - Global Constraint 1'in kapsadigi her sey (title, meta
+ * aciklamasi, govde, baglanti metni). */
 function gorunurMetniCikar(ham) {
   let m = ham;
+  m = m.replace(/<script[\s\S]*?<\/script>/gi, ' ');
   m = m.replace(/<style[\s\S]*?<\/style>/gi, ' ');
   m = m.replace(/<!--[\s\S]*?-->/g, ' ');
 
   const metaEslesme = m.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']\s*\/?>/i);
-  const metaIcerik = metaEslesme ? metaEslesme[1] : '';
+  /* duzeltme turu 1: metaEslesme bulunamazsa SESSIZCE bos dize kullanmak
+   * Global Constraint 1'in acikca saydigi bir alani (meta description)
+   * fark ettirmeden taramadan dusururdu - bunun yerine ACIKCA patlat. */
+  assert.ok(metaEslesme,
+    'meta name="description" oznitelik kalibiyla eslesmedi - regex HTML ile ' +
+    'uyumsuzlasmis olabilir, meta aciklamasi taramadan SESSIZCE dusebilir');
+  const metaIcerik = metaEslesme[1];
 
   const govdeMetni = m.replace(/<[^>]+>/g, ' ');
   return govdeMetni + ' ' + metaIcerik;
 }
 
 const GORUNUR_METIN = gorunurMetniCikar(HAM);
+
+/* Sozcuk-sinirli eslesme. Duz .includes() ALT-DIZGI arar; bu, bir ASCII
+ * duzlenmis adayin, dogru yazilmis DAHA UZUN bir sozcugun ASCII onekiyle
+ * CAKISIP yanlis alarm uretmesine acikti (duzeltme turu 1'de bulundu:
+ * 'don' -> "donanimindan" ve 'yas' -> "Yasal" sozcuklerinin ASCII onekiyle
+ * cakisiyordu). \b ile sozcuk sinirina tasindi.
+ * DIKKAT: \b, JS'de YALNIZCA ASCII sozcuk karakterine ([A-Za-z0-9_]) gore
+ * calisir; Turkce ozel harfler (i, s, g, o, u, c ve buyukleri) \w SAYILMAZ.
+ * Bu, \b'nin pratikte TAM OLARAK istedigimiz seyi yapmasini saglar: aday
+ * "don" gibi bir ASCII dizginin hemen ardindan bir ASCII harfi (orn.
+ * "donanimindan" icindeki 'a') geliyorsa sinir OLUSMAZ ve eslesme
+ * REDDEDILIR (dogru - "donanimindan" dogru yazilmis, yakalanmamali); ama
+ * aday Turkce ozel bir harften hemen sonra bitiyorsa (orn. "silinecegi"
+ * sonrasi bosluk ya da noktalama), o da zaten \W sayildigindan sinir
+ * OLUSUR. Riskli durum TEK yon: adayin hemen ardindan bir Turkce ozel
+ * harf gelmesi (o zaman \b her zaman olusur, ayirt etmez) - bu depodaki
+ * GERCEK metin uzerinde her aday icin TEK TEK negatif sonuc (eslesme YOK)
+ * olcup dogrulandi (bkz. raporda "duzeltme turu 1" olcum ciktisi). */
+function bicimGectiMi(metin, bicim) {
+  return new RegExp('\\b' + bicim + '\\b').test(metin);
+}
 
 test('dosya okunabiliyor, gecerli UTF-8, BOM yok, CR yok', () => {
   assert.ok(TAMPON.length > 0, 'client/gizlilik.html bos olmamali');
@@ -124,38 +155,47 @@ const DUZLENMIS_BICIMLER = [
   'mac',                                                /* mac -> ma + kod(0xe7) */
   'kayitlar',                                            /* kayitlar -> kay + kod(0x131) + tlar */
   'mesajlari',                                            /* mesajlari -> mesajlar + kod(0x131) */
-  'calismasi'                                              /* calismasi -> + kod(0xe7) + al + kod(0x131) + + kod(0x15f) + mas + kod(0x131) */
+  'calismasi',                                             /* calismasi -> + kod(0xe7) + al + kod(0x131) + + kod(0x15f) + mas + kod(0x131) */
+  'guvenlik',                                               /* guvenlik -> g + kod(0xfc) + venlik (duzeltme turu 1: geri eklendi) */
+  'don',                                                     /* don -> d + kod(0xf6) + n (duzeltme turu 1: boundary ile guvenli, geri eklendi) */
+  'yas'                                                       /* yas -> ya + kod(0x15f) (duzeltme turu 1: boundary ile guvenli, geri eklendi) */
 ];
 
 /* DIKKAT - sartnamenin kendi onerdigi taban listesinden BILEREK CIKARILAN
- * uc bicim, gerekcesiyle:
+ * iki bicim, gerekcesiyle:
  *   - 'tutulur' ve 'engellemek': dogru Turkce yazimlarinda HICBIR ozel harf
  *     yok ("tutulur", "engellemek" zaten tamamen ASCII dogru bicimdir). Bu
  *     ikisini listeye koymak her zaman eslesirdi (metinde gercekten boyle
  *     gecerler) ve HER ZAMAN yanlis alarm verirdi - duzeltilecek bir sey
  *     yok cunku zaten dogru.
- *   - 'guvenlik': gizlilik.html'in gercek metninde bu sozcuk hic gecmiyor
- *     (dogrulandi); brief'in taban listesi baska bir taslaktan sizmis
- *     olabilir. Listede tutmak zararsiz olurdu (hep absent) ama anlamsiz,
- *     o yuzden cikarildi.
- * Ayrica DENENIP ELENEN iki aday (gercek icerikte YANLIS ALARM verdikleri
- * icin listeye ALINMADI):
- *   - 'don' (dogrusu "d" + kod(0xf6) + "n", OYUNA DON baglantisinda):
- *     metinde '...cihazin donanimindan turetilmez' cumlesindeki DOGRU
- *     yazilmis "donanimindan" sozcugunun ASCII onekiyle CAKISIR - "don"
- *     alt-dizgi olarak o sozcugun icinde zaten var, bu da duzeltilecek bir
- *     seyi degil DOGRU bir metni yakalardi.
- *   - 'yas' (dogrusu "ya" + kod(0x15f), COCUKLAR bolumunde "her yas icin"):
- *     metinde '...zorunluluk olmadikca...' cumlesindeki DOGRU yazilmis
- *     "Yasal" sozcugunun ASCII onekiyle CAKISIR.
- * Ikisi de bu depoda daha once ayni sinifta (locale/alt-dizgi) sinanan
- * hatalarla ayni soydan: yanlis pozitif riskini TEK TEK dogrulamadan liste
- * genisletmek tehlikeli. */
+ *
+ * DUZELTME TURU 1: 'guvenlik', 'don' ve 'yas' GERI EKLENDI. Ilk surumde
+ * bu ucu CIKARILMISTI cunku eslesme DUZ ALT-DIZGI (.includes()) ile
+ * yapiliyordu: 'don' "donanimindan" sozcugunun (dogru yazilmis) ASCII
+ * onekiyle, 'yas' "Yasal" sozcugunun (dogru yazilmis) ASCII onekiyle
+ * CAKISIYORDU ve 'guvenlik' metinde hic gecmiyordu. Simdi eslesme SOZCUK
+ * SINIRINA (bicimGectiMi, yukarida) tasindi: \bdon\b "donanimindan" icinde
+ * ARTIK eslesmiyor (hemen ardindan 'a' geliyor, sinir olusmuyor), \byas\b
+ * "Yasal" icinde ARTIK eslesmiyor (hemen ardindan 'a' geliyor) - bu REPO
+ * KOKUNDE node ile OLCULDU (bkz. rapor, "duzeltme turu 1" olcum ciktisi).
+ * 'guvenlik' zaten alt-dizgi sorunlu degildi (metinde hic gecmiyor), ama
+ * dogru yaziminda GERCEKTEN ozel harf (u-umlaut) tasidigi icin listede
+ * durmasi zararsiz VE ileride faydali (bedava koruma).
+ *
+ * 'calismasini' KORUNDU (dusurulMEDI) - bu, incelemeyle TEK FARKLI gorus
+ * noktasi: \b'ye gecince 'calismasi' (boundary'li) ARTIK "calismasini"
+ * icinde eslesmiyor (onceki duz-altdizgi rejiminde eslesirdi, o yuzden
+ * 'calismasini' o zaman OLU/gereksizdi). Boundary'li rejimde ikisi ARTIK
+ * BAGIMSIZ iki farkli gercek sozcugu (calismasi / calismasini) temsil
+ * ediyor ve biri digerini kapsamiyor - node ile dogrudan olculdu:
+ * /\bcalismasi\b/.test('calismasini') === false. 'calismasini' silinirse
+ * "sunucunun calismasini izlemek" cumlesinin olasi bir gelecek duzlenmesi
+ * YAKALANMAZ olurdu; bu yuzden iki ayri giris olarak TUTULDU. */
 
 test('gorunur metinde ASCII duzlenmis Turkce bicim yok', () => {
   const kucukMetin = trKucult(GORUNUR_METIN);
   for (const bicim of DUZLENMIS_BICIMLER) {
-    assert.ok(!kucukMetin.includes(bicim),
+    assert.ok(!bicimGectiMi(kucukMetin, bicim),
       'gizlilik.html gorunur metninde ASCII duzlenmis bicim gecti: "' + bicim + '"');
   }
 });
@@ -182,10 +222,16 @@ test('tr kucultme, dosyadaki BUYUK harfli basliklari yanlis bicime indirgemiyor'
     assert.notEqual(dogruKucultme, yanlisKucultme,
       '"' + baslik + '" icin tr-locale kucultme ile yerel-bagimsiz kucultme AYNI ' +
       'cikti - Turkce I/i sorununun bu testte hala ayirt edilmedigini gosterir');
+    /* duzeltme turu 1: bu ic dongu TOTOLOJIKTI - basliklar COK SOZCUKLU tam
+     * ifadeler, DUZLENMIS_BICIMLER TEK sozcuk; tam ESITLIK (notEqual) iki
+     * taraf farkli uzunlukta oldugu icin HICBIR ZAMAN cakismazdi, yani test
+     * hicbir sey sinamiyordu. Simdi "ICERIYOR mu" kontrolune (bicimGectiMi,
+     * sozcuk sinirli) cevrildi: basligin tr-locale kucultulmus hali, hicbir
+     * ASCII duzlenmis bicimi TAM SOZCUK olarak barindirmamali. */
     for (const bicim of DUZLENMIS_BICIMLER) {
-      assert.notEqual(dogruKucultme, bicim,
+      assert.ok(!bicimGectiMi(dogruKucultme, bicim),
         'trKucult("' + baslik + '") = "' + dogruKucultme + '" bir ASCII duzlenmis ' +
-        'bicimle AYNI cikmamali');
+        'bicimi ("' + bicim + '") sozcuk olarak icermemeli');
     }
   }
 });
