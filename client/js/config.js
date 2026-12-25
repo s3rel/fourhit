@@ -78,27 +78,35 @@
     easy:   { id: 'easy',   label: 'KOLAY', depth: 2,  randomness: 0.25, timeMs: 150 },
     medium: { id: 'medium', label: 'ORTA',  depth: 8,  randomness: 0.05, timeMs: 400 },
     hard:   { id: 'hard',   label: 'ZOR',   depth: 60, randomness: 0,    timeMs: 950 },
-    /* ULTRA: ZOR ile AYNI hatasiz arama, iki kaldirac daha ileri gider.
+    /* ULTRA: ZOR ile AYNI depth, yalnizca timeMs buyutulur.
      *
-     *   timeMs 950 -> 2700: asil kaldirac budur. ai.js'de ZOR zaten
-     *   randomness: 0 (hic "seviye hatasi" yok) ve derinlik siniri pratikte
-     *   HIC baglayici degil (iteratif derinlesme zaman asiminda durur, 60
-     *   derinligine zaten ulasilmiyor orta oyunda). Yani ZOR'u daha da
-     *   guclendirmenin tek GERCEK yolu dusunme butcesini buyutmek: ayni
-     *   alfa-beta + TT + hamle siralamasiyla DAHA FAZLA dugum taranir,
-     *   bu da orta oyunda daha derin goru, son oyunda ise TAM COZUM demektir.
-     *   Arama bir Web Worker'da calisir (bkz. client/js/ai.worker.js), yani
-     *   ana is parcacigi bloklanmaz; artan sure yalnizca CPU'nun "dusunme"
-     *   suresini uzatir, arayuzu dondurmez.
+     *   timeMs 950 -> 2700: TEK kaldirac budur, OLCULDU: ayni ara konumda
+     *   ULTRA ~2.3 kat daha fazla dugum tarar ve 1-2 hamle daha derine
+     *   iner (bkz. rapor). Tam oyun olcumunde de (ZOR'a karsi, 6 oyun)
+     *   yalnizca timeMs'i arttirmak 5-1 kazandirdi.
      *
-     *   depth 60 -> 100: en buyuk tabla 8x10 = 80 goz; 100 koyarak derinlik
-     *   siniri hicbir zaman son oyunda bile gercek bir engel olmaz, tum
-     *   olasi kalan hamle sayisini kapsar. Maliyeti YOKTUR (iteratif
-     *   derinlesme zaten zaman asiminda durur), yalnizca son oyunda tam
-     *   cozume ulasmayi GARANTI ALTINA alir.
+     *   depth BILEREK 60'TA BIRAKILDI - 100'e cikarilmisti ama OLCUM bunun
+     *   YANLIS oldugunu gosterdi: "depth tavanina hic ulasilmiyor" varsayimi
+     *   YALNIZCA orta oyun icin dogruydu. Oyunun SONUNA dogru, konum
+     *   "olu"ye yaklasip (Engine.isDead) skor 0'da sikisinca (ne WIN ne de
+     *   -WIN), iteratif derinlesmenin TEK erken-cikis sarti olan "kesin
+     *   sonuc bulundu" (bestScore >= WIN-100) HICBIR ZAMAN tetiklenmez -
+     *   donus/berabere icin esdeger bir erken-cikis YOKTUR. Sonuc: boyle
+     *   konumlarda arama depth tavanina KADAR (ya da zaman asimina kadar)
+     *   durmadan ayni "0" sonucunu tekrar tekrar kanitlar. OLCULDU: 3
+     *   tam oyunun birinde (kilitle biten oyun) ZOR'un kendisi 40 hamlenin
+     *   15'inde TAM OLARAK depth 60'a ulasti (diger iki oyun, kesin
+     *   kazanmayla bitti, HIC ulasmadi - bkz. olcum). depth'i 100'e
+     *   cikarmak bu konumlarda aramayi daha da UZUN SURE bos yere
+     *   dondurur ve hangi iterasyonun sonucunun kullanilacagini (ve
+     *   esit-degerli hamleler arasi rastgele secimi) degistirir - bu,
+     *   coordinator'in olctugu "d100 ZOR'a karsi daha zayif" sonucunun
+     *   acikca GOZLENEN sebebidir. Bu bir TASARIM BOSLUGU (donus/berabere
+     *   icin erken-cikis yok) - ZOR'u da etkiler, ayri bir karar; burada
+     *   DUZELTILMEDI. ULTRA bu yuzden depth'i ARTIRMAZ, yalnizca timeMs'i.
      *
      * randomness 0'da kaldi: ZOR'da da sifirdi, daha da dusurulemez. */
-    ultra:  { id: 'ultra',  label: 'ULTRA', depth: 100, randomness: 0,    timeMs: 2700 }
+    ultra:  { id: 'ultra',  label: 'ULTRA', depth: 60,  randomness: 0,    timeMs: 2700 }
   };
 
   /* Degistirilebilir ayarlar (menudeki AYARLAR ekrani).
