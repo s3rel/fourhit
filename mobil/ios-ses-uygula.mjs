@@ -82,8 +82,8 @@ function importEkle(metin) {
   if (/^\s*import\s+AVFoundation\s*$/m.test(metin)) {
     return metin; // zaten var, dokunulmadi
   }
-  /* Son "import X" satirinin hemen ardina eklenir - import bloğunun
-   * ortasina gelisigüzel satir eklemek yerine mevcut düzeni korur. */
+  /* Son "import X" satirinin hemen ardina eklenir - import blogunun
+   * ortasina gelisiguzel satir eklemek yerine mevcut duzeni korur. */
   const importKalip = /^import .+$/gm;
   let sonEslesme = null;
   let e;
