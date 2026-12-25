@@ -16,6 +16,8 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const WebSocket = require('../server/node_modules/ws');
+const Boards = require('../client/js/boards.js');
+const Engine = require('../client/js/engine.js');
 
 const PORT = 18411 + (process.pid % 200);
 const URL = 'ws://127.0.0.1:' + PORT + '/ws';
@@ -246,6 +248,151 @@ test('iki oyuncu eslesir, mac oynanir, puan hesaplara islenir', async () => {
   const geri = await baglan('OYUNCU-A', authA);
   assert.equal(geri.account.profile.xp, 500, 'online puan hesapta kalmali');
   geri.kapat();
+});
+
+/* --------------------------------------------------- sessiz yutma / bayat oda
+ *
+ * Kok neden: oyuncunun uzerinde bir oda varsa (canli ya da bitmis ama
+ * henuz kapatilmamis) sunucu quickmatch/createRoom/joinRoom isteklerini
+ * SESSIZCE yutuyordu (`if (player.room) return;`) - ne queued ne matched
+ * ne hata geliyordu, istemcideki sayac sonsuza kadar sayiyordu. Canli
+ * sunucuda olculmustu: oda uzerindeyken tekrar quickmatch -> 12 saniye
+ * tam sessizlik. Bu iki test o bosluga bakar.
+ */
+
+/* turnuva.test.js'teki ile ayni fikirde: tahtayi gercek motorla takip eder,
+ * ama burada amac kaybetmek degil GERCEKTEN KAZANMAK - mac dogal yoldan
+ * (hic kimse 'leave' gondermeden) bitsin diye. Kazanma firsati varsa once
+ * o oynanir, yoksa ilk acik sutun. */
+function oyuncuBaglat(ad) {
+  const c = { ws: new WebSocket(URL), ad, gelen: [], acik: false, oyun: null, koltuk: 0 };
+  c.ws.on('open', () => { c.acik = true; });
+  c.ws.on('message', (raw) => {
+    let m; try { m = JSON.parse(raw); } catch (e) { return; }
+    c.gelen.push(m);
+    if (m.t === 'start' && !m.watch) {
+      c.koltuk = m.you;
+      const spec = Boards.decode(m.board);
+      c.oyun = Engine.fromMoves(spec, m.moves || [], m.starter, m.connect);
+      c.oyna();
+    } else if (m.t === 'move' && c.oyun) {
+      Engine.play(c.oyun, m.col);
+      c.oyna();
+    } else if (m.t === 'roundEnd') {
+      c.oyun = null;
+    }
+  });
+  c.oyna = () => {
+    const g = c.oyun;
+    if (!g || g.winner || g.turn !== c.koltuk) return;
+    const acik = Engine.legal(g);
+    if (!acik.length) return;
+    let sutun = acik[0];
+    for (const col of acik) {
+      Engine.play(g, col);
+      const kazandi = g.winner === c.koltuk;
+      Engine.undo(g);
+      if (kazandi) { sutun = col; break; }
+    }
+    setTimeout(() => {
+      if (c.oyun === g && g.turn === c.koltuk && !g.winner) c.gonder({ t: 'move', col: sutun });
+    }, 30);
+  };
+  c.gonder = (o) => { try { c.ws.send(JSON.stringify(o)); } catch (e) {} };
+  c.al = async (tur, ms) => {
+    const son = Date.now() + (ms || 8000);
+    while (Date.now() < son) {
+      const i = c.gelen.findIndex(m => m.t === tur);
+      if (i >= 0) return c.gelen.splice(i, 1)[0];
+      await bekle(15);
+    }
+    throw new Error(ad + ': "' + tur + '" gelmedi. Gelenler: ' + c.gelen.map(m => m.t).join(', '));
+  };
+  c.acikBekle = async () => {
+    for (let i = 0; i < 200 && !c.acik; i++) await bekle(10);
+    if (!c.acik) throw new Error(ad + ': baglanti acilmadi');
+    return c;
+  };
+  c.kapat = () => { try { c.ws.close(); } catch (e) {} };
+  return c;
+}
+
+test('oda uzerindeyken (mac canli) tekrar quickmatch sessizce yutulmaz', async () => {
+  const a = await baglan('CANLI-A');
+  const b = await baglan('CANLI-B');
+
+  a.gonder({ t: 'quickmatch', connect: 4 });
+  b.gonder({ t: 'quickmatch', connect: 4 });
+  await a.al('matched');
+  await b.al('matched');
+  await a.al('start', 9000);
+  await b.al('start', 9000);
+
+  // mac hala devam ederken (move mesajlari akarken) ayni oyuncu tekrar arar
+  a.gonder({ t: 'quickmatch', connect: 4 });
+  const cevap = await a.al('error', 3000);
+  assert.equal(cevap.code, 'macta', 'canli odadayken acik bir hata gelmeli, sessiz kalinmamali');
+
+  a.kapat(); b.kapat();
+});
+
+test('mac dogal yoldan bitip kimse leave gondermeyince bayat oda temizlenir', async () => {
+  const a = oyuncuBaglat('BAYAT-A');
+  const b = oyuncuBaglat('BAYAT-B');
+  await a.acikBekle(); await b.acikBekle();
+  a.gonder({ t: 'hello', name: 'BAYAT-A' });
+  b.gonder({ t: 'hello', name: 'BAYAT-B' });
+  await a.al('welcome'); await b.al('welcome');
+
+  a.gonder({ t: 'quickmatch', connect: 4 });
+  b.gonder({ t: 'quickmatch', connect: 4 });
+  await a.al('matched'); await b.al('matched');
+
+  // mac GERCEK hamlelerle dogal yoldan biter, kimse 'leave' gondermez;
+  // boylece oda bitmis (over:true) ama HALA 'rooms' haritasinda kalir -
+  // tam da bayat referansi doguran durum.
+  await a.al('matchEnd', 25000);
+  await b.al('matchEnd', 25000);
+
+  // A hala o (bitmis) odayi gosteren bir player.room'a sahip; tekrar arar -
+  // sessiz kalinmamali, hizlica queued/matched/error gelmeli.
+  const basla = Date.now();
+  a.gonder({ t: 'quickmatch', connect: 4 });
+  let cevap = null;
+  for (let i = 0; i < 200 && !cevap; i++) {
+    const idx = a.gelen.findIndex(m => m.t === 'queued' || m.t === 'matched' || m.t === 'error');
+    if (idx >= 0) cevap = a.gelen[idx];
+    else await bekle(15);
+  }
+  assert.ok(cevap, 'bayat oda referansindan sonra sessiz kalinmamali (queued/matched/error gelmeli)');
+  assert.ok(Date.now() - basla < 3000,
+    'cevap hizli gelmeli - eski sessizlik 12 saniyeye kadar surebiliyordu');
+
+  a.kapat(); b.kapat();
+});
+
+/* Istemci (client/js/main.js, startQueueTicker) geri sayimi 'queued'
+ * mesajinin waitMs alanindan kurar ve bunu BIR KEZ kilitler; sonraki
+ * 'queued' mesajlari waitMs tasimasa da geri sayimi SIFIRLAMAZ. Bu testte
+ * tarayici yok, dogrudan istemci kodu calistirilamiyor - ama istemcinin
+ * dayandigi SOZLESME burada: kuyruga YALNIZ giren bir oyuncu ayni istekte
+ * once waitMs'li, hemen ardindan waitMs'siz bir 'queued' alir (quickmatch
+ * isleyicisindeki dogrudan send + tryQuickMatch'in kuyruk-boyu bildirimi).
+ * Bu sozlesme degisirse istemcinin "ikincisi sifirlamasin" varsayimi da
+ * gecersiz kalir - bu test o degisimi yakalar. */
+test('kuyruktaki oyuncu once waitMsli sonra waitMssiz queued alir', async () => {
+  const a = await baglan('TEK-KUYRUK');
+  a.gonder({ t: 'quickmatch', connect: 4 });
+
+  const ilk = await a.al('queued', 3000);
+  assert.ok(typeof ilk.waitMs === 'number' && ilk.waitMs > 0,
+    'ilk queued waitMs tasimali - istemcinin geri sayimi bundan kurulur');
+
+  const ikinci = await a.al('queued', 3000);
+  assert.equal(ikinci.waitMs, undefined,
+    'ikinci queued waitMs TASIMAMALI - istemci bunu sayaci sifirlama sinyali saymamali');
+
+  a.kapat();
 });
 
 /* -------------------------------------------------------------- turnuva */

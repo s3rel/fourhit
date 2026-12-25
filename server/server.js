@@ -338,6 +338,23 @@ function closeRoom(room, reason) {
 
 function opponentOf(room, p) { return room.players.find(x => x !== p) || null; }
 
+/* player.room DOLU olabilir ama bu GERCEKTEN mesgul oldugu anlamina gelmez.
+ * Oda artik rooms haritasinda yoksa ya da mac zaten bitmisse (room.over)
+ * bu BAYAT bir referanstir: oyuncunun sucu yok, sunucu temizligi atlamis
+ * (ornegin oyuncu 'leave' gondermeden yeni bir aramaya basladi). Boyle
+ * durumlarda sessizce TEMIZLENIR (bitmis odaysa closeRoom ile duzgunce
+ * kapatilir) ve cagiran normal akisina devam edebilir.
+ *
+ * Oda hala CANLIYSA (var ve bitmemisse) true doner; cagiran bunu ACIK bir
+ * hata ile oyuncuya bildirmeli - sessiz cikis YASAK (bkz. quickmatch). */
+function odaMesgulMu(player) {
+  if (!player.room) return false;
+  const r = rooms.get(player.room);
+  if (!r) { player.room = null; return false; }
+  if (r.over) { closeRoom(r, 'bayat oda'); return false; }
+  return true;
+}
+
 /* Iki oyuncu ayni rengi secmis olabilir. 1. koltuk secimini korur,
  * 2. koltuga onun tam karsiti verilir; boylece taslar hicbir zaman
  * karistirilamaz. Koltuk sirasiyla doner. */
@@ -1496,7 +1513,7 @@ wss.on('connection', (ws, req) => {
 
     switch (m.t) {
       case 'quickmatch': {
-        if (player.room) return;
+        if (odaMesgulMu(player)) { send(player, { t: 'error', code: 'macta' }); return; }
         if (m.color) player.color = CONFIG.colorById(m.color).id;
         player.pref = { connect: m.connect === 6 ? 6 : 4 };
         if (!queue.includes(player.token)) queue.push(player.token);
@@ -1521,7 +1538,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'createRoom': {
-        if (player.room) return;
+        if (odaMesgulMu(player)) { send(player, { t: 'error', code: 'macta' }); return; }
         queue = queue.filter(t => t !== player.token);
         clearWait(player);
         if (m.color) player.color = CONFIG.colorById(m.color).id;
@@ -1531,7 +1548,7 @@ wss.on('connection', (ws, req) => {
         break;
       }
       case 'joinRoom': {
-        if (player.room) return;
+        if (odaMesgulMu(player)) { send(player, { t: 'error', code: 'macta' }); return; }
         const code = (m.code || '').toString().toUpperCase().trim();
         const r = rooms.get(code);
         if (!r) return send(player, { t: 'error', code: 'yok', message: 'Boyle bir oda yok.' });

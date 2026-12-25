@@ -518,13 +518,44 @@
 
   /* ---------------------------------------------------------------- online */
 
-  /* Bekleme ekraninda gecen sureyi sayar; eslesince durur. */
-  let queueT = null, queueFrom = 0;
-  function startQueueTicker() {
+  /* Bekleme ekraninda GERI SAYIM gosterir; eslesince durur.
+   *
+   * Sunucu 'queued' ile waitMs gonderir: yapay rakibin devreye girecegi
+   * ana kadar kalan sure (bkz. server.js quickmatch). Geri sayim bu sureyi
+   * kullanir ki ekran GERCEKTEN olacak seyi gostersin. Sunucu kuyruk boyu
+   * guncellemek icin AYNI mesaji IKINCI KEZ waitMs'SIZ de gonderir - bu
+   * ikinci mesaj geri sayimi SIFIRLAMAMALI (queueDeadlineKesin bunu onler).
+   *
+   * EMNIYET KEMERI: sunucu bir sebeple hic cevap vermezse (sessiz kalirsa)
+   * ekran sonsuza kadar saymaz. Beklenen sureden bir pay sonra hala
+   * eslesme/hata/oda gelmediyse kullaniciya acikca soylenir ve menuye
+   * donulur. Olculdu: oda uzerindeyken tekrar aranince sunucu 12 saniye
+   * boyunca hicbir sey gondermiyordu, ekran sonsuza kadar sayiyordu. */
+  let queueT = null, queueFrom = 0, queueDeadline = 0, queueDeadlineKesin = false, queueSafety = null;
+  const QUEUE_VARSAYILAN_MS = 15000;  // sunucu cevabi gelene kadar GECICI tahmin
+  const QUEUE_EMNIYET_PAYI_MS = 6000; // beklenen sureden sonra bu kadar daha bekle
+
+  function queueGuvenligiKur() {
+    clearTimeout(queueSafety);
+    const kalan = Math.max(0, queueDeadline - Date.now());
+    queueSafety = setTimeout(onQueueZamanAsimi, kalan + QUEUE_EMNIYET_PAYI_MS);
+  }
+
+  function startQueueTicker(waitMs) {
     queueFrom = queueFrom || Date.now();
+    if (typeof waitMs === 'number' && waitMs > 0 && !queueDeadlineKesin) {
+      // sunucudan gelen GERCEK sure: geri sayim ve emniyet kemeri bundan kurulur
+      queueDeadline = Date.now() + waitMs;
+      queueDeadlineKesin = true;
+      queueGuvenligiKur();
+    } else if (!queueDeadline) {
+      // sunucu cevabi henuz gelmedi: gecici bir tahminle basla, dogrusu gelince duzelir
+      queueDeadline = Date.now() + QUEUE_VARSAYILAN_MS;
+      queueGuvenligiKur();
+    }
     if (queueT) return;
     const paint = () => {
-      const sn = Math.floor((Date.now() - queueFrom) / 1000);
+      const sn = Math.max(0, Math.ceil((queueDeadline - Date.now()) / 1000));
       const el = $('#waiting-text');
       if (el) el.textContent = T('online.rakipAraniyorSn', { sn: sn });
     };
@@ -535,6 +566,17 @@
     clearInterval(queueT);
     queueT = null;
     queueFrom = 0;
+    queueDeadline = 0;
+    queueDeadlineKesin = false;
+    clearTimeout(queueSafety);
+    queueSafety = null;
+  }
+  function onQueueZamanAsimi() {
+    queueSafety = null;
+    if (!queueT) return;   // zaten eslesmis ya da durmus
+    stopQueueTicker();
+    UI.toast(T('online.ulasilamadi'), 2600, 'bad');
+    UI.onlineMode('menu');
   }
 
   function ensureNet() {
@@ -559,7 +601,7 @@
       app.myName = m.name;
     });
 
-    net.on('queued', () => startQueueTicker());
+    net.on('queued', (m) => startQueueTicker(m && m.waitMs));
 
     net.on('room', (m) => {
       UI.onlineMode('waiting', { text: T('online.arkadasBekleniyor'), code: m.code });
@@ -581,7 +623,10 @@
 
     net.on('error', (m) => {
       stopQueueTicker();
-      UI.toast(m.message || T('hata.genel'), 2600, 'bad');
+      // 'macta' sunucudan metinsiz gelir: metin sozlukten (dort dilde) gelsin
+      // diye ayni kod hesap hatalarinda da kullanilan hataMetni'ne verilir.
+      const metin = m.code === 'macta' ? root.Account.hataMetni('macta') : (m.message || T('hata.genel'));
+      UI.toast(metin, 2600, 'bad');
       UI.onlineMode('menu');
     });
 
