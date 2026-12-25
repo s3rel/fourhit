@@ -214,6 +214,23 @@ uygulama ici satin alma.
    titiz incelemeden gecti ama anadili konusan biri bakmadi. Gizlilik sayfasi HUKUKI
    bir metin ve Play'de yayinlanacak - yayindan once goz gezdirilmesi iyi olur.
 
+
+### Apple'dan gelen ITMS-90725 maili PANIK SEBEBI DEGIL
+
+Her TestFlight yuklemesinden sonra App Store Connect su konulu bir mail gonderiyor:
+*"The uploaded build for FourHit has one or more issues."*
+
+Icerigi **ITMS-90725: SDK version issue** - "bu uygulama iOS 26.5 SDK ile derlendi,
+**Nisan 2027**'den itibaren iOS 27 SDK gerekecek".
+
+Bu bir HATA DEGIL, SON TARIH BILDIRIMI. Mailin kendisi de bunu soyluyor:
+*"Although delivery was successful..."* - yani yukleme BASARILI oldu, surum
+TestFlight'ta kullanilabilir durumda.
+
+**Yapilacak bir sey YOK.** `.github/workflows/ios.yml` Xcode surumunu SABITLEMIYOR
+(`runs-on: macos-latest`, varsayilan Xcode kullaniliyor). GitHub bu imaji Nisan
+2027'den cok once Xcode 27'ye guncelleyecek ve uyari kendiliginden kalkacak.
+
 ---
 
 ## 9. Dusuk degerli, yapilmadi (bilerek)
