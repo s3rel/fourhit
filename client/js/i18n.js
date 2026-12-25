@@ -250,8 +250,8 @@
                          tr: 'Rakibin süresi doldu — otomatik hamle',
                          de: 'Zeit des Gegners abgelaufen — automatischer Zug',
                          es: 'Al rival se le acabó el tiempo — jugada automática' },
-    'oyun.cpuDusunuyorKisa': { en: 'CPU is thinking…', tr: 'CPU düşünüyor…',
-                         de: 'CPU denkt nach…',  es: 'La CPU está pensando…' },
+    'oyun.cpuDusunuyorKisa': { en: 'FourHit AI is thinking…', tr: 'FourHit AI düşünüyor…',
+                         de: 'FourHit AI denkt nach…',  es: 'FourHit AI está pensando…' },
     'son.siradakiHazir': { en: 'Preparing the next game…', tr: 'Sıradaki oyun hazırlanıyor…',
                          de: 'Nächstes Spiel wird vorbereitet…', es: 'Preparando el siguiente juego…' },
     'son.beraberlikSira': { en: 'Nobody could make {n} in a row and the longest lines were equal. The score stays; the next board comes from the arenas where no lock-up was ever measured…',
@@ -496,7 +496,7 @@
                          de: 'Name gespeichert', es: 'Nombre guardado' },
 
     /* ================= CPU / SEVIYE ================= */
-    'cpu.baslik':      { en: 'CPU DIFFICULTY', tr: 'CPU ZORLUĞU', de: 'CPU-SCHWIERIGKEIT', es: 'DIFICULTAD CPU' },
+    'cpu.baslik':      { en: 'FourHit AI DIFFICULTY', tr: 'FourHit AI ZORLUĞU', de: 'FourHit AI-SCHWIERIGKEIT', es: 'DIFICULTAD FourHit AI' },
     'cpu.kolay':       { en: 'EASY',   tr: 'KOLAY',  de: 'LEICHT', es: 'FÁCIL' },
     'cpu.kolayNot':    { en: 'For beginners', tr: 'Yeni başlayanlar için',
                          de: 'Für Anfänger',  es: 'Para principiantes' },
@@ -508,9 +508,9 @@
                          tr: 'Tam güç arama — hata affetmez',
                          de: 'Suche mit voller Stärke — verzeiht nichts',
                          es: 'Búsqueda a máxima potencia — no perdona' },
-    /* Arama derinligi oyuncuya gosterilir: "CPU: 14 hamle ileri". */
-    'cpu.derinlik':    { en: 'CPU: {n} moves ahead', tr: 'CPU: {n} hamle ileri',
-                         de: 'CPU: {n} Züge voraus', es: 'CPU: {n} jugadas por delante' },
+    /* Arama derinligi oyuncuya gosterilir: "FourHit AI: 14 hamle ileri". */
+    'cpu.derinlik':    { en: 'FourHit AI: {n} moves ahead', tr: 'FourHit AI: {n} hamle ileri',
+                         de: 'FourHit AI: {n} Züge voraus', es: 'FourHit AI: {n} jugadas por delante' },
 
     /* ================= TABLA (ARENA) ADLARI =================
      * boards.js icindeki SHAPES listesinin adlari. id'ler (klasik, piramit…)
@@ -562,10 +562,10 @@
     /* ================= OYUN ================= */
     'oyun.tur':        { en: 'GAME {n}', tr: 'OYUN {n}', de: 'SPIEL {n}', es: 'JUEGO {n}' },
     'oyun.sen':        { en: 'YOU', tr: 'SİZ', de: 'DU', es: 'TÚ' },
-    'oyun.cpu':        { en: 'CPU', tr: 'CPU', de: 'CPU', es: 'CPU' },
+    'oyun.cpu':        { en: 'FourHit AI', tr: 'FourHit AI', de: 'FourHit AI', es: 'FourHit AI' },
     'oyun.siraSende':  { en: 'YOUR TURN', tr: 'SIRA SİZDE', de: 'DU BIST DRAN', es: 'TU TURNO' },
-    'oyun.cpuDusunuyor': { en: 'CPU IS THINKING…', tr: 'CPU DÜŞÜNÜYOR…',
-                         de: 'CPU DENKT NACH…', es: 'LA CPU ESTÁ PENSANDO…' },
+    'oyun.cpuDusunuyor': { en: 'FourHit AI IS THINKING…', tr: 'FourHit AI DÜŞÜNÜYOR…',
+                         de: 'FourHit AI DENKT NACH…', es: 'FourHit AI ESTÁ PENSANDO…' },
     'oyun.rakipOynuyor': { en: 'OPPONENT IS PLAYING…', tr: 'RAKİP OYNUYOR…',
                          de: 'GEGNER IST AM ZUG…', es: 'EL RIVAL ESTÁ JUGANDO…' },
     'oyun.sira':       { en: 'TURN: {ad}', tr: 'SIRA: {ad}', de: 'ZUG: {ad}', es: 'TURNO: {ad}' },
@@ -580,8 +580,8 @@
     /* ---- oyun sonu ---- */
     'son.oyunSenAldin':{ en: 'YOU TOOK THE GAME', tr: 'OYUNU SİZ ALDINIZ',
                          de: 'DU HAST DAS SPIEL', es: 'GANASTE EL JUEGO' },
-    'son.oyunCpuAldi': { en: 'CPU TOOK THE GAME', tr: 'OYUNU CPU ALDI',
-                         de: 'CPU HAT DAS SPIEL', es: 'LA CPU GANÓ EL JUEGO' },
+    'son.oyunCpuAldi': { en: 'FourHit AI TOOK THE GAME', tr: 'OYUNU FourHit AI ALDI',
+                         de: 'FourHit AI HAT DAS SPIEL', es: 'FourHit AI GANÓ EL JUEGO' },
     'son.oyunRakipAldi': { en: 'OPPONENT TOOK THE GAME', tr: 'OYUNU RAKİP ALDI',
                          de: 'GEGNER HAT DAS SPIEL', es: 'EL RIVAL GANÓ EL JUEGO' },
     'son.oyunAldi':    { en: '{ad} TOOK THE GAME', tr: 'OYUNU {ad} ALDI',
@@ -655,7 +655,7 @@
 
     /* puan sebepleri */
     'sebep.oyun':      { en: 'game won',        tr: 'oyun kazandınız',   de: 'Spiel gewonnen',   es: 'juego ganado' },
-    'sebep.cpu':       { en: 'CPU win',         tr: 'CPU galibiyeti',    de: 'Sieg gegen CPU',   es: 'victoria contra la CPU' },
+    'sebep.cpu':       { en: 'FourHit AI win',  tr: 'FourHit AI galibiyeti', de: 'Sieg gegen FourHit AI', es: 'victoria contra FourHit AI' },
     'sebep.onlineKazan': { en: 'online win',    tr: 'online galibiyet',  de: 'Online-Sieg',      es: 'victoria en línea' },
     'sebep.onlineKayip': { en: 'online match',  tr: 'online maç',        de: 'Online-Match',     es: 'partida en línea' },
     'sebep.turnuvaKatil': { en: 'tournament entry', tr: 'turnuvaya katılım', de: 'Turnierteilnahme', es: 'entrada al torneo' },

@@ -179,15 +179,15 @@
     /* Hizli eslesme: gercek rakip aranir, bulunamazsa EN ZOR seviyede bir
      * yapay rakip atanir.
      *
-     * Bekleme suresi SABIT DEGIL. Her maci tam 12. saniyede bulmak, rakibin
+     * Bekleme suresi SABIT DEGIL. Her maci tam 18. saniyede bulmak, rakibin
      * nereden geldigini ele veriyordu: gercek eslesmeler duzenli araliklarla
-     * olmaz. Simdi sure her aramada 6-12 saniye arasindan rastgele secilir.
+     * olmaz. Simdi sure her aramada 12-18 saniye arasindan rastgele secilir.
      *
      * Secilen sure RAKIBIN HAZIR OLDUGU ana kadar olan TOPLAM suredir; son
      * BOT_JOIN_DELAY_MS'i yapay rakibin odaya girisine ayrilir. Boylece
-     * tavan her kosulda 12 saniyedir. Arama bitmeden gercek bir oyuncu
+     * tavan her kosulda 18 saniyedir. Arama bitmeden gercek bir oyuncu
      * gelirse yine o onceliklidir. */
-    MATCH_WAIT_MS: [6000, 12000],
+    MATCH_WAIT_MS: [12000, 18000],
     BOT_JOIN_DELAY_MS: 900,
     BOT_ENABLED: true,
     BOT_LEVEL: 'hard',
