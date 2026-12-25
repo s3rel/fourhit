@@ -1735,16 +1735,53 @@
     const t = e.touches && e.touches[0] ? e.touches[0] : e;
     return view.columnAt(t.clientX, t.clientY);
   }
-  canvas.addEventListener('pointermove', (e) => {
-    if (!isHumanTurn() || app.busy) { view.setHover(-1); return; }
-    view.setHover(colFromEvent(e));
-  });
-  canvas.addEventListener('pointerleave', () => view.setHover(-1));
-  canvas.addEventListener('pointerdown', (e) => {
-    Sfx.unlock();
+
+  /* ----------------------------------------------- SUTUN SECICI
+   *
+   * Eskiden tablaya dokunuldugu AN tas dusuyordu. Telefonu tutarken parmagin
+   * kenara degmesi hamleyi yakiyordu ve geri alinamiyordu. Akis artik iki
+   * asamali:
+   *
+   *   1. tablaya dokunus            -> o sutun SECILIR (vurgu, cerceve,
+   *                                    hayalet tas ve nabiz gibi atan halka)
+   *   2. AYNI sutuna ikinci dokunus -> tas birakilir
+   *   3. BASKA sutuna dokunus       -> secim oraya TASINIR, tas dusmez
+   *   4. parmak basiliyken surukleme-> secim parmagin altina tasinir, ama
+   *                                    birakma onayi IPTAL olur; onay her
+   *                                    zaman ayri bir dokunusla verilir ki
+   *                                    yanlislikla kayan parmak hamle olmasin
+   *
+   * TEK KURAL: "dokunulan sutun ZATEN secili ise birak, degilse sec."
+   *
+   * FAREDE DAVRANIS DEGISMEZ. Imlec sutunun uzerinde gezerken pointermove o
+   * sutunu zaten secili yapar, bu yuzden tiklama birinci kurala takilir ve
+   * tas TEK TIKLA duser - masaustunde fazladan tiklama olmaz.
+   *
+   * Secim ayri bir degiskende DEGIL view.hover uzerinde tutulur. Boylece
+   * hamleden ve sira degisiminden sonra calisan MEVCUT temizlikler
+   * (view.setHover(-1), view.setEnabled(false)) secimi de temizler; unutulup
+   * takili kalabilecek ikinci bir durum olusmaz. */
+  let basiliId = -1;            // su an basili olan isaretcinin kimligi
+  let birakmaOnayi = false;     // bu basis zaten secili sutunun ONAYI mi
+  let secimIpucuVerildi = false;  // ipucu balonu acilista BIR KEZ gosterilir
+
+  function sutunSec(col, dokunarak) {
+    if (view.hover === col) return;
+    view.setHover(col, true);
+    Sfx.play('hover');
+    N.titret('tas');
+    // Ipucu yalnizca PARMAKLA secimde anlamli: farede tek tik zaten birakir.
+    if (dokunarak && !secimIpucuVerildi) {
+      secimIpucuVerildi = true;
+      UI.toast(T('oyun.sutunSecildi'), 2400);
+    }
+  }
+
+  function tasiBirak(col) {
     if (!isHumanTurn() || app.busy) return;
-    const col = colFromEvent(e);
-    if (col < 0) return;
+    if (col < 0 || col !== view.hover) return;   // parmak baska yere kaymis
+    // Sutun secildikten SONRA dolmus olabilir (online'da rakip oynar):
+    // onay aninda bir daha bakilir.
     if (root.Engine.landingRow(app.game, col) < 0) { UI.toast(T('oyun.sutunDolu'), 1400, 'warn'); return; }
     if (app.mode === 'online') {
       app.net.send({ t: 'move', col });
@@ -1753,6 +1790,56 @@
     } else {
       doLocalMove(col);
     }
+  }
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!isHumanTurn() || app.busy) { view.setHover(-1); return; }
+    const col = colFromEvent(e);
+    if (e.pointerId === basiliId) {
+      // basili surukleme: secim parmagin altina tasinir, onay iptal olur
+      if (col >= 0 && col !== view.hover && root.Engine.landingRow(app.game, col) >= 0) {
+        birakmaOnayi = false;
+        sutunSec(col, e.pointerType !== 'mouse');
+      }
+      return;
+    }
+    if (e.pointerType === 'mouse') view.setHover(col);   // masaustu onizlemesi
+  });
+
+  canvas.addEventListener('pointerleave', (e) => {
+    /* Dokunmatikte parmak kalkinca da pointerleave gelir. Secim burada
+     * silinirse ikinci dokunus asla "ayni sutun" olamaz ve tas HIC
+     * birakilamaz. Bu yuzden yalnizca FARE tabladan cikinca temizlenir. */
+    if (e.pointerType === 'mouse') view.setHover(-1);
+  });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    Sfx.unlock();
+    basiliId = -1;
+    birakmaOnayi = false;
+    if (!isHumanTurn() || app.busy) return;
+    const col = colFromEvent(e);
+    if (col < 0) return;
+    if (root.Engine.landingRow(app.game, col) < 0) { UI.toast(T('oyun.sutunDolu'), 1400, 'warn'); return; }
+    basiliId = e.pointerId;
+    birakmaOnayi = (view.hover === col);
+    if (!birakmaOnayi) sutunSec(col, e.pointerType !== 'mouse');
+  });
+
+  /* Tas parmak KALKINCA birakilir, basinca degil: boylece yanlislikla
+   * degen parmak kaydirilarak secimden vazgecilebilir. */
+  canvas.addEventListener('pointerup', (e) => {
+    if (e.pointerId !== basiliId) return;
+    basiliId = -1;
+    if (!birakmaOnayi) return;            // bu dokunus yalnizca SECTI
+    birakmaOnayi = false;
+    tasiBirak(colFromEvent(e));
+  });
+
+  canvas.addEventListener('pointercancel', (e) => {
+    if (e.pointerId !== basiliId) return;
+    basiliId = -1;
+    birakmaOnayi = false;
   });
 
   document.addEventListener('click', (e) => {

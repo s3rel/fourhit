@@ -89,3 +89,111 @@ test('bosluk ekranin centik-duyarli dolgusunun USTUNE eklenir (sabit px degil)',
     '.screen ust dolgusu artik centik duyarli degil - .stack uzerindeki sabit ' +
     'bosluk tek basina centikli iPhone\'da yetmez');
 });
+
+/* ------------------------------------------------- 2) sutun secici akisi */
+
+const MAIN = oku('client/js/main.js');
+const RENDER = oku('client/js/render.js');
+const I18N = oku('client/js/i18n.js');
+
+/* canvas.addEventListener('<olay>', ...) geri cagriminin govdesini cikarir.
+ * Suslu parantez sayarak sonu bulur; metin icindeki suslu parantezler bu
+ * dosyada yok, bu yuzden sayma yeterli. */
+function dinleyiciGovdesi(olay) {
+  const bas = MAIN.indexOf("canvas.addEventListener('" + olay + "'");
+  assert.ok(bas >= 0, olay + ' dinleyicisi main.js icinde bulunamadi');
+  const ilk = MAIN.indexOf('{', bas);
+  let derinlik = 0;
+  for (let i = ilk; i < MAIN.length; i++) {
+    if (MAIN[i] === '{') derinlik++;
+    else if (MAIN[i] === '}') { derinlik--; if (derinlik === 0) return MAIN.slice(ilk, i + 1); }
+  }
+  assert.fail(olay + ' dinleyicisinin sonu bulunamadi');
+}
+
+test('DOKUNULDUGU AN tas dusmez: pointerdown hamle gondermez', () => {
+  // Kullanicinin sikayet ettigi davranis tam olarak buydu. Hamle gonderimi
+  // pointerdown'a geri sizarsa bu test duser.
+  const govde = dinleyiciGovdesi('pointerdown');
+  assert.ok(!/doLocalMove\s*\(/.test(govde),
+    "pointerdown yine doLocalMove cagiriyor - tek dokunusla tas dusuyor demektir");
+  assert.ok(!/t:\s*'move'/.test(govde),
+    "pointerdown yine sunucuya 'move' gonderiyor - tek dokunusla tas dusuyor demektir");
+  assert.ok(/tasiBirak/.test(govde) === false,
+    'pointerdown dogrudan birakma yapmamali; onay pointerup icinde verilir');
+});
+
+test('pointerdown yalnizca SECER ve mevcut korumalari surdurur', () => {
+  const govde = dinleyiciGovdesi('pointerdown');
+  assert.ok(/isHumanTurn\(\)/.test(govde) && /app\.busy/.test(govde),
+    'sira/busy korumasi pointerdown icinde kalmali');
+  assert.ok(/landingRow/.test(govde) && /oyun\.sutunDolu/.test(govde),
+    'dolu sutun korumasi (ve uyari balonu) pointerdown icinde kalmali');
+  assert.ok(/sutunSec\s*\(/.test(govde), 'pointerdown sutunu secmeli');
+});
+
+test('tas parmak KALKINCA birakilir (pointerup) ve orada da korumalar var', () => {
+  const govde = dinleyiciGovdesi('pointerup');
+  assert.ok(/tasiBirak\s*\(/.test(govde), 'pointerup birakmayi tetiklemeli');
+  assert.ok(/birakmaOnayi/.test(govde),
+    'pointerup yalnizca ONAY veren basista birakmali; onay bayragi kayboldu');
+});
+
+test('birakma HER IKI MODDA da calisir (online + yerel) ve korumalar bozulmaz', () => {
+  const bas = MAIN.indexOf('function tasiBirak(');
+  assert.ok(bas >= 0, 'tasiBirak bulunamadi');
+  const govde = MAIN.slice(bas, MAIN.indexOf('\n  }', bas));
+  assert.ok(/isHumanTurn\(\)/.test(govde) && /app\.busy/.test(govde),
+    'tasiBirak sira/busy korumasini yapmali');
+  assert.ok(/landingRow\s*\(\s*app\.game\s*,\s*col\s*\)\s*<\s*0/.test(govde),
+    'tasiBirak onay aninda sutunun hala bos oldugunu dogrulamali ' +
+    '(online"da rakip araya girip sutunu doldurabilir)');
+  assert.ok(/app\.mode\s*===\s*'online'/.test(govde) && /t:\s*'move'/.test(govde),
+    'online dali kaybolmus');
+  assert.ok(/doLocalMove\s*\(\s*col\s*\)/.test(govde),
+    'tek kisilik / yerel dal kaybolmus');
+});
+
+test('dokunmatikte parmak kalkinca secim SILINMEZ (pointerleave yalnizca farede temizler)', () => {
+  // Dokunmatikte pointerup"tan sonra pointerleave de gelir. Burada secim
+  // silinirse ikinci dokunus asla "ayni sutun" olamaz ve tas HIC birakilamaz.
+  const govde = dinleyiciGovdesi('pointerleave');
+  assert.ok(/pointerType\s*===\s*'mouse'/.test(govde),
+    'pointerleave fare ile dokunusu ayirmiyor - dokunmatikte secim silinir ' +
+    've tas hicbir zaman birakilamaz');
+});
+
+test('masaustu bozulmadi: fare gezinmesi sutunu secili yapar, tek tik birakir', () => {
+  const govde = dinleyiciGovdesi('pointermove');
+  assert.ok(/pointerType\s*===\s*'mouse'/.test(govde) && /view\.setHover\(col\)/.test(govde),
+    'fare gezinme onizlemesi kayboldu - masaustunde tek tik yerine iki tik ' +
+    'gerekirdi');
+  assert.ok(/basiliId/.test(govde), 'basili surukleme dali kayboldu');
+});
+
+test('klavye kisayolu dogrudan oynamayi surdurur', () => {
+  const bas = MAIN.indexOf("window.addEventListener('keydown'");
+  assert.ok(bas >= 0, 'keydown dinleyicisi bulunamadi');
+  const govde = MAIN.slice(bas, bas + 600);
+  assert.ok(/doLocalMove\(col\)/.test(govde) && /t:\s*'move'/.test(govde),
+    'klavye ile oynama akisi bozulmus');
+});
+
+test('secili sutun cizici tarafindan AYRI gosterilir', () => {
+  assert.ok(/secili:\s*false/.test(RENDER), 'view.secili durumu kayboldu');
+  assert.ok(/view\.setHover\s*=\s*function\s*\(\s*c\s*,\s*secili\s*\)/.test(RENDER),
+    'setHover ikinci (secili) parametresini kaybetmis - secim ile fare ' +
+    'onizlemesi ayirt edilemez');
+  assert.ok(/view\.enabled\s*=\s*b;\s*if\s*\(!b\)\s*\{[^}]*view\.secili\s*=\s*false/.test(RENDER),
+    'setEnabled(false) secimi de temizlemeli, yoksa secim ekranda takili kalir');
+  assert.ok(/const sec = !!view\.secili/.test(RENDER), 'cizimde secili dali yok');
+});
+
+test('yeni ekran metni DORT DILDE var', () => {
+  const bas = I18N.indexOf("'oyun.sutunSecildi'");
+  assert.ok(bas >= 0, 'oyun.sutunSecildi anahtari i18n.js icinde yok');
+  const govde = I18N.slice(bas, I18N.indexOf('},', bas));
+  for (const dil of ['en', 'tr', 'de', 'es']) {
+    assert.ok(govde.includes(dil + ": '"), 'oyun.sutunSecildi: ' + dil + ' karsiligi yok');
+  }
+});

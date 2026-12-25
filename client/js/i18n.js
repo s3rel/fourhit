@@ -180,6 +180,13 @@
     /* ---- main.js'in urettigi bildirimler ---- */
     'oyun.sutunDolu':  { en: 'That column is full', tr: 'Bu sütun dolu',
                          de: 'Diese Spalte ist voll', es: 'Esa columna está llena' },
+    /* Sutun secici ipucu: uygulama acilisinda BIR KEZ gosterilir. Tek
+     * dokunusla tas dusmedigini ogretmezsek oyuncu "tabla tepki vermiyor"
+     * sanar. */
+    'oyun.sutunSecildi': { en: 'Column selected — tap it again to drop',
+                         tr: 'Sütun seçildi — bırakmak için tekrar dokun',
+                         de: 'Spalte gewählt — zum Einwerfen erneut tippen',
+                         es: 'Columna elegida: toca otra vez para soltar' },
     'oyun.tepkiGeldi': { en: 'Reaction from your opponent', tr: 'Rakipten tepki',
                          de: 'Reaktion des Gegners',   es: 'Reacción del rival' },
     'rovans.basliyor': { en: 'Rematch starting…', tr: 'Rövanş başlıyor…',

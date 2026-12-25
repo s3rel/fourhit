@@ -17,6 +17,7 @@
       canvas, ctx,
       game: null,
       hover: -1,
+      secili: false,     // hover SECIM mi (dokunusla), yoksa fare onizlemesi mi
       winLine: null,
       winT: 0,
       drops: [],          // {col,row,player,t,dur,onDone}
@@ -462,20 +463,42 @@
         const sp = view.spans && view.spans[view.hover];
         const hTop = (sp && sp.hi >= 0) ? cellXY(sp.hi, view.hover).y - geom.cell * 0.7 : geom.by;
         const hBot = (sp && sp.lo >= 0) ? cellXY(sp.lo, view.hover).y + geom.cell * 0.7 : geom.by + geom.bh;
+        // Secili sutun (dokunusla secildi, onay bekliyor) fare onizlemesinden
+        // DAHA BELIRGIN cizilir: oyuncu nereye birakacagini tereddutsuz gorsun.
+        const sec = !!view.secili;
+        const vurguRenk = view.colors[g.turn === 1 ? 0 : 1].main;
         ctx.save();
-        ctx.globalAlpha = 0.10;
+        ctx.globalAlpha = sec ? 0.18 : 0.10;
         ctx.fillStyle = '#ffffff';
         const x = geom.bx + geom.pad + view.hover * geom.cell;
         roundRect(x, hTop, geom.cell, hBot - hTop, 8);
         ctx.fill();
+        if (sec) {
+          ctx.globalAlpha = 0.85;
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = vurguRenk;
+          roundRect(x + 1, hTop + 1, geom.cell - 2, hBot - hTop - 2, 8);
+          ctx.stroke();
+        }
         ctx.restore();
         if (lr >= 0) {
           const p = cellXY(lr, view.hover);
-          drawPiece(p.x, p.y, geom.r * 0.92, g.turn, 0.30);
+          drawPiece(p.x, p.y, geom.r * 0.92, g.turn, sec ? 0.62 : 0.30);
+          if (sec) {
+            // nabiz gibi atan halka: "tas BURAYA duser, onayini bekliyorum"
+            ctx.save();
+            ctx.globalAlpha = 0.35 + Math.sin(ts / 180) * 0.25;
+            ctx.lineWidth = 2.5;
+            ctx.strokeStyle = vurguRenk;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, geom.r * (1.06 + 0.06 * Math.sin(ts / 180)), 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
           // ok
           ctx.save();
           ctx.globalAlpha = 0.65 + Math.sin(ts / 220) * 0.25;
-          ctx.fillStyle = view.colors[g.turn === 1 ? 0 : 1].main;
+          ctx.fillStyle = vurguRenk;
           const ax = geom.bx + geom.pad + view.hover * geom.cell + geom.cell / 2;
           const ay = hTop - geom.cell * 0.10;
           ctx.beginPath();
@@ -536,7 +559,9 @@
 
     view.setGame = function (g) { view.game = g; view.winLine = null; view.drops.length = 0; view.anim.clear(); layout(); };
     view.resize = layout;
-    view.setHover = function (c) { view.hover = c; };
+    /* secili=true: sutun DOKUNARAK secildi; onay bekledigi anlasilsin diye
+     * daha belirgin cizilir (bkz. main.js sutun secici). */
+    view.setHover = function (c, secili) { view.hover = c; view.secili = !!secili && c >= 0; };
     view.setWinLine = function (cells) {
       view.winLine = cells;
       view.winT = 0;
@@ -553,7 +578,7 @@
     view.setTheme = function (t) { view.theme = t; layout(); };
     view.setColors = function (pair) { view.colors = pair; };
     view.burst = spark;
-    view.setEnabled = function (b) { view.enabled = b; if (!b) view.hover = -1; };
+    view.setEnabled = function (b) { view.enabled = b; if (!b) { view.hover = -1; view.secili = false; } };
     view.isAnimating = function () { return view.drops.length > 0; };
     view.drop = function (col, row, player, onDone) {
       // dusus yuksekligine gore sure: ust siralara daha kisa surede duser
