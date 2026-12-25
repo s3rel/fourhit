@@ -72,7 +72,7 @@
    * ilerlemenin asil yolu insanlarla oynamak olmali. */
   const XP = {
     oyunKazan:   60,         // mac icindeki tek bir oyun
-    cpuKazan:    { easy: 50, medium: 140, hard: 280 },
+    cpuKazan:    { easy: 50, medium: 140, hard: 280, ultra: 600 },
     onlineKazan: 500,
     onlineKayip: 140,        // katilim payi: kaybeden de ilerler
     turnuvaKatil:  250,

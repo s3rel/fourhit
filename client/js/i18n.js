@@ -508,6 +508,13 @@
                          tr: 'Tam güç arama — hata affetmez',
                          de: 'Suche mit voller Stärke — verzeiht nichts',
                          es: 'Búsqueda a máxima potencia — no perdona' },
+    /* ULTRA marka gibi kisa bir ad; dort dilde de ULTRA kalir, alt aciklama
+     * ise her dilin kendisinde: en uzun dusunme suresi, pratikte kazanilmaz. */
+    'cpu.ultra':       { en: 'ULTRA', tr: 'ULTRA', de: 'ULTRA', es: 'ULTRA' },
+    'cpu.ultraNot':    { en: 'Longest thinking time — nearly unbeatable',
+                         tr: 'En uzun düşünme süresi — neredeyse yenilmez',
+                         de: 'Längste Denkzeit — praktisch unbesiegbar',
+                         es: 'Mayor tiempo de pensamiento — casi invencible' },
     /* Arama derinligi oyuncuya gosterilir: "FourHit AI: 14 hamle ileri". */
     'cpu.derinlik':    { en: 'FourHit AI: {n} moves ahead', tr: 'FourHit AI: {n} hamle ileri',
                          de: 'FourHit AI: {n} Züge voraus', es: 'FourHit AI: {n} jugadas por delante' },

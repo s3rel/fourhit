@@ -77,7 +77,28 @@
   const LEVELS = {
     easy:   { id: 'easy',   label: 'KOLAY', depth: 2,  randomness: 0.25, timeMs: 150 },
     medium: { id: 'medium', label: 'ORTA',  depth: 8,  randomness: 0.05, timeMs: 400 },
-    hard:   { id: 'hard',   label: 'ZOR',   depth: 60, randomness: 0,    timeMs: 950 }
+    hard:   { id: 'hard',   label: 'ZOR',   depth: 60, randomness: 0,    timeMs: 950 },
+    /* ULTRA: ZOR ile AYNI hatasiz arama, iki kaldirac daha ileri gider.
+     *
+     *   timeMs 950 -> 2700: asil kaldirac budur. ai.js'de ZOR zaten
+     *   randomness: 0 (hic "seviye hatasi" yok) ve derinlik siniri pratikte
+     *   HIC baglayici degil (iteratif derinlesme zaman asiminda durur, 60
+     *   derinligine zaten ulasilmiyor orta oyunda). Yani ZOR'u daha da
+     *   guclendirmenin tek GERCEK yolu dusunme butcesini buyutmek: ayni
+     *   alfa-beta + TT + hamle siralamasiyla DAHA FAZLA dugum taranir,
+     *   bu da orta oyunda daha derin goru, son oyunda ise TAM COZUM demektir.
+     *   Arama bir Web Worker'da calisir (bkz. client/js/ai.worker.js), yani
+     *   ana is parcacigi bloklanmaz; artan sure yalnizca CPU'nun "dusunme"
+     *   suresini uzatir, arayuzu dondurmez.
+     *
+     *   depth 60 -> 100: en buyuk tabla 8x10 = 80 goz; 100 koyarak derinlik
+     *   siniri hicbir zaman son oyunda bile gercek bir engel olmaz, tum
+     *   olasi kalan hamle sayisini kapsar. Maliyeti YOKTUR (iteratif
+     *   derinlesme zaten zaman asiminda durur), yalnizca son oyunda tam
+     *   cozume ulasmayi GARANTI ALTINA alir.
+     *
+     * randomness 0'da kaldi: ZOR'da da sifirdi, daha da dusurulemez. */
+    ultra:  { id: 'ultra',  label: 'ULTRA', depth: 100, randomness: 0,    timeMs: 2700 }
   };
 
   /* Degistirilebilir ayarlar (menudeki AYARLAR ekrani).

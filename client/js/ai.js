@@ -7,10 +7,13 @@
  *   KOLAY  derinlik 2,  %25 rastgele
  *   ORTA   derinlik 8,  %5  rastgele
  *   ZOR    sure butceli iteratif derinlesme, hatasiz
+ *   ULTRA  ZOR ile AYNI arama, yalnizca dusunme butcesi cok daha buyuk
+ *          (bkz. config.js LEVELS.ultra) - tek kisilik modda, oyuncu
+ *          kazanma ihtimalini daha da asagi cekmek icin
  *
  * Her seviyede sunlar GARANTIDIR (siralama asamasinda dogrudan bulunur):
- *   - kazanma hamlesi varsa oynanir  (ZOR ve ORTA'da)
- *   - rakibin kazanma hamlesi varsa kapatilir (ZOR ve ORTA'da)
+ *   - kazanma hamlesi varsa oynanir  (ZOR, ULTRA ve ORTA'da)
+ *   - rakibin kazanma hamlesi varsa kapatilir (ZOR, ULTRA ve ORTA'da)
  */
 (function (root, factory) {
   const m = factory(

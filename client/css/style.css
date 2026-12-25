@@ -181,6 +181,16 @@ body { background: transparent; }
 .btn-level strong { font-size: 19px; letter-spacing: 2px; }
 .btn-level em { font-style: normal; font-size: 12px; font-weight: 500; opacity: .78; letter-spacing: .2px; }
 
+/* ULTRA: en zor secenek, digerlerinden GORSEL olarak ayrissin diye kirmizi-
+ * siyah bir tema ve ince bir "tehlike" kenarligi kullanilir (btn-primary'nin
+ * altin tonundan bilerek uzak durulur, karistirilmasin). */
+.btn-level-ultra {
+  background: linear-gradient(180deg, #4a0d16 0%, #1a0306 100%);
+  box-shadow: 0 4px 0 #000, 0 10px 22px rgba(0, 0, 0, 0.45), inset 0 0 0 1.5px #ff3b4e;
+}
+.btn-level-ultra strong { color: #ff5566; }
+.btn-level-ultra:active { box-shadow: 0 0 0 #000, 0 4px 12px rgba(0, 0, 0, 0.36), inset 0 0 0 1.5px #ff3b4e; }
+
 /* ---------------- ayarlar ---------------- */
 
 .setting {
