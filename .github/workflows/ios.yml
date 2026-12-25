@@ -106,6 +106,16 @@ jobs:
       - name: Magaza uyumlulugu (ihracat beyani + asgari iOS 15.0)
         run: cd mobil && node ios-uyumluluk-uygula.mjs
 
+      # Magaza uyumlulugundan AYRI adim: o betik Info.plist/pbxproj'a magaza
+      # beyani icin dokunur, bu betik ise AppDelegate.swift'e ses oturumu
+      # kategorisini .playback yapmak icin dokunur - iOS'ta sessiz dugmesi
+      # acikken WKWebView sesi varsayilan "ambient" oturumda TAMAMEN susuyor
+      # (oyun sesi hic cikmiyor sikayetinin kok nedeni). Capacitor projesi
+      # URETILDIKTEN SONRA, derlemeden ONCE kosmali - ios/ depoda tutulmadigi
+      # icin bu adim her kosuda yeniden uygulanmali.
+      - name: Ses oturumu playback (sessiz modda da ses cikar)
+        run: cd mobil && node ios-ses-uygula.mjs
+
       - name: Uygulama kimligi ve surum
         run: |
           set -e
