@@ -173,9 +173,31 @@ body { background: transparent; }
 .btn-back:active { transform: translateX(-2px); }
 .btn-back:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
-/* geri dugmesi olan ekranlarda icerik ustten yapismasin */
-#screen-history, #screen-settings, #screen-colors,
-#screen-levels, #screen-online { padding-top: 68px; }
+/* GERI DUGMESI ICIN UST BOSLUK - kural YAPIYA bagli, ekran listesine degil.
+ *
+ * Buton position:fixed oldugu icin akista yer kaplamaz; yer acilmazsa ekran
+ * basligi butonun ALTINA girer ve ust uste biner. Eskiden bosluk iki ayri
+ * EKRAN-ID LISTESINE yaziliyordu; listeye eklenmeyen #screen-account ve
+ * #screen-board'da baslik butonla cakisiyordu. Liste tutuldugu surece bir
+ * sonraki ekran da ayni sekilde unutulur, o yuzden secici artik "geri
+ * dugmesinin kardesi olan icerik kutusu" diyor: yeni ekran ayni kaliba
+ * (btn-back + .stack) uydugu anda boslugu KENDILIGINDEN alir.
+ *
+ * Olcu: buton ~36px (9px dolgu + 16px ikon + 9px dolgu + 2x1px kenarlik).
+ * Ekranin kendi ust dolgusu zaten max(16px, env(safe-area-inset-top)); buraya
+ * yalnizca buton boyu + nefes payi eklenir. Boylece centikli telefonda olcu
+ * kendiliginden buyur - eski sabit 68px centigi yok sayiyordu ve iPhone'da
+ * iPhone'da butonun altina yetismiyordu. */
+.btn-back ~ .stack { padding-top: 48px; }
+
+/* Emniyet agi: ileride icerigini .stack'e koymayan bir ekran eklenirse
+ * bosluk ekranin kendisine verilir. :not(:has(> .stack)) sayesinde .stack
+ * kullanan ekranlarda IKINCI KEZ bosluk eklenmez. :has() desteklenmeyen bir
+ * motorda bu kural tumden dusar; mevcut ekranlarin hepsi .stack kullandigi
+ * icin ustteki kural onlari zaten korur. */
+.screen:has(> .btn-back):not(:has(> .stack)) {
+  padding-top: calc(max(16px, env(safe-area-inset-top)) + 48px);
+}
 
 .btn-level { display: flex; flex-direction: column; gap: 3px; align-items: center; }
 .btn-level strong { font-size: 19px; letter-spacing: 2px; }
@@ -810,8 +832,6 @@ body.is-gold .board-name {
 /* ================================================================
    KARIYER / KOLEKSIYON / TURNUVA / TEPKILER
    ================================================================ */
-
-#screen-career, #screen-cups, #screen-tourney { padding-top: 68px; }
 
 /* ---------------- ana menudeki kariyer seridi ---------------- */
 
