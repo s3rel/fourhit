@@ -129,7 +129,11 @@
     UI.setActive(g && !g.winner ? g.turn : 0);
     if (!g || g.winner || app.over) { UI.banner(''); return; }
     if (app.mode === 'cpu') {
-      UI.banner(T(g.turn === app.youSeat ? 'oyun.siraSende' : 'oyun.cpuDusunuyor'));
+      /* FourHit AI dusunurken UST AFIS BOS kalir: ayni bilgi sag alttaki
+       * durum satirinda zaten var (oyun.cpuDusunuyorKisa) ve iki yerde
+       * birden yazmak tablanin ustunu gereksiz kapatiyordu. Sira oyuncuya
+       * gecince afis yine yazar - asil ise yarayan bilgi odur. */
+      UI.banner(g.turn === app.youSeat ? T('oyun.siraSende') : '');
     } else if (app.mode === 'local') {
       UI.banner(T('oyun.sira', { ad: seatName(g.turn) }));
     } else if (app.watching) {

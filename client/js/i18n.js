@@ -578,8 +578,6 @@
     'oyun.sen':        { en: 'YOU', tr: 'SİZ', de: 'DU', es: 'TÚ' },
     'oyun.cpu':        { en: 'FourHit AI', tr: 'FourHit AI', de: 'FourHit AI', es: 'FourHit AI' },
     'oyun.siraSende':  { en: 'YOUR TURN', tr: 'SIRA SİZDE', de: 'DU BIST DRAN', es: 'TU TURNO' },
-    'oyun.cpuDusunuyor': { en: 'FourHit AI IS THINKING…', tr: 'FourHit AI DÜŞÜNÜYOR…',
-                         de: 'FourHit AI DENKT NACH…', es: 'FourHit AI ESTÁ PENSANDO…' },
     'oyun.rakipOynuyor': { en: 'OPPONENT IS PLAYING…', tr: 'RAKİP OYNUYOR…',
                          de: 'GEGNER IST AM ZUG…', es: 'EL RIVAL ESTÁ JUGANDO…' },
     'oyun.sira':       { en: 'TURN: {ad}', tr: 'SIRA: {ad}', de: 'ZUG: {ad}', es: 'TURNO: {ad}' },
