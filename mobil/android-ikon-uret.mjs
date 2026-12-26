@@ -3,9 +3,13 @@
  *
  *   node android-ikon-uret.mjs
  *
- * iOS karsiligi (ikon-uret.mjs) gibi ikonu YENIDEN URETIR, hazir dosya
- * kopyalamaz: kaynak tools/ikon.js, yani web ile uygulama ayni ikonu
- * kullanir ve renk degisirse iki yer birden degismez.
+ * UYGULAMA IKONU ARTIK PROSEDUREL URETILMIYOR: launcher ikonlari (eski +
+ * uyarlanabilir on katman) artik kullanicinin verdigi hazir kaynaktan
+ * (mobil/kaynak/ikon-1024.png) kutu filtresiyle olcekleniyor - bkz.
+ * tools/ikon.js -> kaynakOlcekli() / kaynakOnKatman(). BILDIRIM IKONU BU
+ * DEGISIKLIGIN DISINDA: Android onu beyaz siluet olarak cizdigi icin
+ * renkli kaynaktan URETILEMEZ, eskisi gibi prosedurel ikon()'dan turer
+ * (bkz. asagidaki "bildirim ikonu" bolumu).
  *
  * DUZELTME (kalite incelemesinden sonra): `npx cap add android` ile
  * GERCEK Capacitor 6 sablonu acilip incelendi (bkz. gorev-1-rapor.md /
@@ -56,12 +60,14 @@ const RES = process.env.FOURHIT_ANDROID_RES
   ? path.resolve(process.env.FOURHIT_ANDROID_RES)
   : path.resolve(BURASI, 'android', 'app', 'src', 'main', 'res');
 
-/* Uygulamanin koyu lacivert zemini (bkz. tools/ikon.js -> ZEMIN,
- * capacitor.config.json -> backgroundColor). Adaptive icon'un arka plan
- * renginde de aynisi kullanilir: on katman (sadece taslar + mavi kare,
- * kenarda saydam) ile sistemin cizdigi arka plan birbirine uysun diye -
- * sablonun varsayilani (#FFFFFF, beyaz) FourHit zeminiyle cakisiyordu. */
-const ZEMIN_HEX = '#0b1020';
+/* Adaptive icon'un arka plan rengi: sablonun varsayilani (#FFFFFF, beyaz)
+ * FourHit zeminiyle cakisiyordu. Deger artik SABIT GOMULMUYOR, kaynak
+ * gorselden TURETILIYOR (bkz. tools/ikon.js -> kaynakZeminRengiHex()):
+ * kaynagin kosesi/kenari duz tek renk degil hafif bir gecis oldugundan,
+ * sistemin cizecegi tek duz renk o gecisin bir ORTALAMASIDIR - mukemmel
+ * degil ama eskiden kullanilan sabit '#0b1020' degerinden daha isabetli,
+ * cunku gercekten BU kaynaga gore hesaplaniyor. */
+const ZEMIN_HEX = Ikon.kaynakZeminRengiHex();
 
 /* legacy launcher ikonu icin yogunluk -> piksel boyu (API<26) */
 const LAUNCHER_BOYLAR = { mdpi: 48, hdpi: 72, xhdpi: 96, xxhdpi: 144, xxxhdpi: 192 };
@@ -148,27 +154,31 @@ function main() {
   // --- eski (legacy) launcher ikonu: API<26 icin hala okunuyor ---
   // ic_launcher_round icin ayri bir sekil yok: dairesel launcher
   // destekleyen eski cihazlarda kirpmayi launcher'in kendisi yapar,
-  // burada ayni opak kare tekrar yazilir.
+  // burada ayni opak kare tekrar yazilir. Kaynak zaten alfasiz oldugu
+  // icin alfasiz() blend fonksiyonuna gerek yok (bkz. kaynak() -> alfa
+  // 255 hep dolu geliyor, kutu filtresi ortalamasi da hep 255 kalir) -
+  // sadece png() encoder'ina { alfasiz: true } verilip kanal CIKARILIYOR.
   for (const yogunluk of Object.keys(LAUNCHER_BOYLAR)) {
     const boy = LAUNCHER_BOYLAR[yogunluk];
     const dizin = path.join(RES, 'mipmap-' + yogunluk);
-    yaz(path.join(dizin, 'ic_launcher.png'), alfasiz(Ikon.ikon(boy, 1)), { alfasiz: true });
-    yaz(path.join(dizin, 'ic_launcher_round.png'), alfasiz(Ikon.ikon(boy, 1)), { alfasiz: true });
+    yaz(path.join(dizin, 'ic_launcher.png'), Ikon.kaynakOlcekli(boy), { alfasiz: true });
+    yaz(path.join(dizin, 'ic_launcher_round.png'), Ikon.kaynakOlcekli(boy), { alfasiz: true });
   }
 
   // --- adaptive icon on katmani: API 26+ bunu gosterir ---
-  // dolgu=0.66: Android'in guvenli alan kurali (108dp tuval icinde
+  // guvenliOran=0.66: Android'in guvenli alan kurali (108dp tuval icinde
   // ~72dp/66dp merkez bolge disina tasan kisim launcher maskesi
-  // tarafindan kirpilir). Ikonun kendi zemin karesi CIZILIR, ama tuvalin
-  // tamamini kaplamaz: %66'lik merkez bolgeye sigar, kenarda saydam pay
-  // kalir ki sistemin @color/ic_launcher_background katmani oradan
-  // gorunsun ve maske kirparken bos kose cikmasin. Buraya
-  // { zeminsiz: true } EKLENMEMELI - eklenirse taslarin altindaki zemin
-  // yok olur ve ikon bosa dusmus taslar gibi gorunur.
+  // tarafindan kirpilir). KAYNAK GORSELIN KENDI ZEMINI VAR ve KARE - onu
+  // dogrudan tam tuvali kaplayan bir on katman yapmak guvenli alan disina
+  // tasirip kirpilmaya yol acardi (bkz. dosya basindaki "UC TUZAK"
+  // yorumu). Bu yuzden Ikon.kaynakOnKatman(): kaynagi guvenliOran kadar
+  // KUCULTUP tuvalin TAM ORTASINA, kenarda SAYDAM pay birakarak koyar;
+  // o saydam pay disinda sistemin @color/ic_launcher_background katmani
+  // gorunur (bkz. ZEMIN_HEX - kaynaktan turetilen renk).
   for (const yogunluk of Object.keys(ONKATMAN_BOYLAR)) {
     const boy = ONKATMAN_BOYLAR[yogunluk];
     const dizin = path.join(RES, 'mipmap-' + yogunluk);
-    yaz(path.join(dizin, 'ic_launcher_foreground.png'), Ikon.ikon(boy, 0.66));
+    yaz(path.join(dizin, 'ic_launcher_foreground.png'), Ikon.kaynakOnKatman(boy, 0.66));
   }
   yazArkaPlanRengi(path.join(RES, 'values', 'ic_launcher_background.xml'), ZEMIN_HEX);
 

@@ -2,16 +2,18 @@
  *
  *   node ikon-uret.mjs
  *
- * Ikonu yeniden URETIR, hazir dosya kopyalamaz: kaynak tools/ikon.js,
- * yani web ile uygulama ayni ikonu kullanir ve renk degisirse iki yer
- * birden degismez.
- *
- * iOS 17+ tek bir 1024x1024 "universal" ikonla yetinir; eski boy listesi
- * artik gerekmiyor. Acilis gorseli Capacitor'un Splash.imageset'ine yazilir.
+ * UYGULAMA IKONU ARTIK PROSEDUREL URETILMIYOR: kaynak, kullanicinin verdigi
+ * hazir gorsel (mobil/kaynak/ikon-1024.png). Kaynak zaten tam iOS'un
+ * istedigi 1024x1024 "universal" boyutta VE zaten alfasiz (RGB) - bu
+ * yuzden yeniden olceklendirmeye ya da zemine basmaya GEREK YOK, dosya
+ * OLDUGU GIBI (bayt bayt) kopyalanir. Acilis gorseli hala Capacitor'un
+ * Splash.imageset'ine yaziliyor ve ortasindaki onizleme de ayni kaynaktan
+ * kesiliyor (bkz. tools/ikon.js -> acilis()).
  *
  * ONEMLI: ikon ALFA KANALI TASIYAMAZ. App Store Connect, saydamlik iceren
- * ikonu yuklemede reddeder ("Invalid large app icon"). Bu yuzden uretilen
- * gorsel opak bir zemine basilir.
+ * ikonu yuklemede reddeder ("Invalid large app icon"). Bu yuzden kaynagin
+ * alfasiz oldugu VARSAYILMAZ - Ikon.kaynak() her cagrida dogrular (bkz.
+ * tools/ikon.js), burada da kopyalamadan ONCE ayrica okunup dogrulanir.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +25,13 @@ const require = createRequire(import.meta.url);
 const BURASI = path.dirname(fileURLToPath(import.meta.url));
 const Ikon = require(path.resolve(BURASI, '..', 'tools', 'ikon.js'));
 
-const IOS = path.resolve(BURASI, 'ios', 'App', 'App', 'Assets.xcassets');
+/* FOURHIT_IOS: ios/ KOKUNU gosterir (ios-uyumluluk-uygula.mjs'teki ayni
+ * adli degiskenle AYNI fikir - bkz. o dosya). Test, gercek mobil/ios/
+ * agacina dokunmadan gecici bir agac uzerinde dogrulama yapabilsin diye. */
+const IOS_KOK = process.env.FOURHIT_IOS
+  ? path.resolve(process.env.FOURHIT_IOS)
+  : path.resolve(BURASI, 'ios');
+const IOS = path.join(IOS_KOK, 'App', 'App', 'Assets.xcassets');
 
 /* Saydam pikselleri opak zemine basar: App Store alfa kabul etmiyor. */
 function alfasiz(t, zemin) {
@@ -60,11 +68,20 @@ function main() {
   }
   console.log('iOS gorselleri uretiliyor');
 
-  // --- uygulama ikonu (alfasiz, 1024) ---
+  // --- uygulama ikonu: GERCEK KAYNAKTAN, OLDUGU GIBI (1024, alfasiz) ---
+  // Ikon.kaynak() dosyayi okur ve alfasiz oldugunu DOGRULAR (alfali ise
+  // hata firlatir, bkz. tools/ikon.js). Kaynak zaten 1024x1024 ve RGB
+  // oldugu icin yeniden olceklendirme/zemine basma YOK - dogrudan bayt
+  // bayt kopyalanir, boylece yeniden sikistirmadan kaynaklanan kalite
+  // kaybi da olmaz.
+  Ikon.kaynak();
   const ikonDizin = path.join(IOS, 'AppIcon.appiconset');
   // Capacitor sablonunun biraktigi eski dosyalar kalmasin
   if (fs.existsSync(ikonDizin)) fs.rmSync(ikonDizin, { recursive: true, force: true });
-  yaz(path.join(ikonDizin, 'AppIcon-512@2x.png'), alfasiz(Ikon.ikon(1024, 1)));
+  fs.mkdirSync(ikonDizin, { recursive: true });
+  fs.copyFileSync(Ikon.KAYNAK_YOLU, path.join(ikonDizin, 'AppIcon-512@2x.png'));
+  console.log('  ' + path.relative(BURASI, path.join(ikonDizin, 'AppIcon-512@2x.png')) +
+              '  1024x1024  (kaynaktan bayt bayt kopyalandi)');
   json(path.join(ikonDizin, 'Contents.json'), {
     images: [{ filename: 'AppIcon-512@2x.png', idiom: 'universal',
                platform: 'ios', size: '1024x1024' }],
