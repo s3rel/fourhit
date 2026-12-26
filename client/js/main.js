@@ -1256,15 +1256,13 @@
     // planlanamaz, bolum tumden gizlenir.
     const hat = $('#setting-hatirlatma');
     if (hat) hat.hidden = !N.yerli;
-    const R = rounds();
     // Dizilim dugmeleri ("4'LÜ" / "4") dile gore yazilir
     for (const b of document.querySelectorAll('[data-conn-label]')) {
       b.textContent = connLabel(Number(b.dataset.connLabel));
     }
     $('#menu-mode').textContent = T('menu.ozet', {
       n: C.WINS_TO_WIN,
-      dizi: connLabel(S.connect),
-      tablalar: R.map(r => r.cols + 'x' + r.rows).join(' / ')
+      dizi: connLabel(S.connect)
     });
     $('#sound-btn').textContent = S.muted ? '🔇' : '🔊';
     settingsDemo().setNeed(S.connect);

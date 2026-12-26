@@ -308,14 +308,17 @@
     'gecmis.kazandi':  { en: 'Player {n} won', tr: 'Oyuncu {n} kazandı',
                          de: 'Spieler {n} gewinnt', es: 'Ganó el jugador {n}' },
     'gecmis.hukmen':   { en: 'forfeit', tr: 'hükmen', de: 'kampflos', es: 'por abandono' },
+    /* KISA TUTULUR (en fazla iki satir): menude uzun metin kimse okumuyordu.
+     * Tabla olculeri listesi bilerek CIKARILDI - oyuncunun karar vermesine
+     * yaramiyordu, yalnizca satir sayisini kabartiyordu. */
     'menu.ozet':       { en: 'Online and two-player: first to {n} wins; single player runs as a streak. ' +
-                             '{dizi} in a row, boards {tablalar}. If the board locks up the longest line wins; if that is dead even the round is replayed on a safer arena, and the GOLD ROUND can never end in a draw.',
+                             '{dizi} in a row; if the board locks up, the longest line wins.',
                          tr: 'Online ve iki kişilikte ilk {n} galibiyet kazanır, tek kişilikte seri sürer. ' +
-                             '{dizi} dizilim, tablalar {tablalar}. Tabla kilitlenirse en uzun dizi kazanır; tam eşitlikte tur daha güvenli bir arenada tekrarlanır, GOLD TUR ise berabere bitemez.',
+                             '{dizi} dizilim; tabla kilitlenirse en uzun dizi kazanır.',
                          de: 'Online und zu zweit: erster mit {n} Siegen; Einzelspieler läuft als Serie. ' +
-                             '{dizi} in einer Reihe, Bretter {tablalar}. Bei Blockade gewinnt die längste Reihe; bei völligem Gleichstand wird die Runde auf einer sichereren Arena wiederholt, und die GOLD-RUNDE kann nie unentschieden enden.',
+                             '{dizi} in einer Reihe; bei Blockade gewinnt die längste Reihe.',
                          es: 'En línea y a dos: el primero en ganar {n}; un jugador corre como racha. ' +
-                             '{dizi} en línea, tableros {tablalar}. Si el tablero se bloquea gana la línea más larga; en igualdad total la ronda se repite en una arena más segura y la RONDA DORADA nunca puede acabar en empate.' },
+                             '{dizi} en línea; si el tablero se bloquea, gana la línea más larga.' },
     'ayar.seninRengin':{ en: ' — your colour', tr: ' — sizin renginiz',
                          de: ' — deine Farbe',  es: ' — tu color' },
     'ortak.tur':       { en: 'ROUND', tr: 'TUR', de: 'RUNDE', es: 'RONDA' },
