@@ -731,10 +731,17 @@
     net.on('tourBracket', (m) => {
       app.tour = app.tour || {};
       app.tour.bracket = m.bracket;
-      if (UI.current === 'tourney') {
-        root.Screens.tourneyMode('bracket');
-        root.Screens.bracket(m.bracket);
-      }
+      /* renderTourney() CAGRILIR, Screens.bracket() DOGRUDAN DEGIL.
+       *
+       * Burada dogrudan Screens.bracket(m.bracket) cagriliyordu ve ikinci
+       * parametre (opts) bos gidiyordu: opts.onWatch olmayinca Screens
+       * "CANLI IZLE" dugmesini hic basmiyor (bkz. screens.js bracket()).
+       * Yani tablo her guncellendiginde - tur acilisi dahil - dugme
+       * kayboluyordu; elenen oyuncuya ancak baska bir sebeple tam cizim
+       * yapilinca geri geliyordu. "Izleme dugmesi cok gec geliyor"
+       * sikayetinin kaynagi buydu. Durum satiri da ayni sekilde
+       * guncellenmiyordu. */
+      if (UI.current === 'tourney') renderTourney();
     });
 
     net.on('tourOut', (m) => {

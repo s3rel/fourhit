@@ -53,7 +53,7 @@ surumlemeye girmez).
 ```bash
 # Testler (depo kokunden)
 cd server && npm test          # hizli katman, 14 dosya, ~35 sn
-cd server && npm run test:tam  # + turnuva.test.js, ~5 dk
+cd server && npm run test:tam  # + turnuva.test.js, ~17 dk
 
 # Yayinlama (sunucuya)
 FOURHIT_SSH_KEY=~/.ssh/asmipos_vps ./deploy/deploy.sh root@72.60.178.166
@@ -70,8 +70,10 @@ yayinlama onu ezmez.
 
 **CI hatlari:**
 - `.github/workflows/test.yml` - her `push` ve `pull_request`'ta `npm test`.
-  Yalnizca HIZLI katmani kosar; `test:tam` bilerek disarida (turnuva testi ~5 dk ve
-  kararsizlik gecmisi var).
+  Yalnizca HIZLI katmani kosar; `test:tam` bilerek disarida (turnuva testi ~17 dk ve
+  kararsizlik gecmisi var). Sure 5 dk'dan 17 dk'ya cikti: tablodaki kadro maclari
+  artik benzetilmiyor, insan temposunda GERCEKTEN oynaniyor (bkz.
+  CONFIG.WATCH_DELAY_MS).
 - `.github/workflows/android.yml` - YALNIZCA `android-fourhit-*` etiketinde.
 - `.github/workflows/ios.yml` - YALNIZCA `ios-fourhit-*` etiketinde.
 - `codemagic.yaml` - YEDEK hat, su an test kosmuyor, gercek yayin GH Actions'tan gidiyor.

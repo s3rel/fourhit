@@ -784,9 +784,11 @@ function maybeBotMove(room) {
   if (!bot) return;
 
   const stamp = ++room.botSeq;
-  // Odada hic insan OYUNCU yoksa bu bir izleme macidir: gecikme kisalir.
+  /* Odada hic insan OYUNCU yoksa bu bir IZLEME macidir: tempo oradaki
+   * iki tarafa ayri ayri verilir (bkz. openBotRoom), boylece seyreden
+   * kisi ayni hizda oynayan iki makine degil iki ayri oyuncu gorur. */
   const izlemeMaci = room.players.every(p => p.isBot);
-  const target = Bot.delayMs(izlemeMaci);
+  const target = Bot.delayMs(izlemeMaci, bot.tempo);
   const t0 = Date.now();
   const stale = () => !rooms.has(room.code) || room.botSeq !== stamp ||
                       !room.game || room.game.winner || room.game.turn !== bot.seat;
@@ -974,19 +976,6 @@ function anyHumanWatching(b) {
   return false;
 }
 
-/* Tabloda, artik yarismayan ama hala bakan bir insan var mi?
- * Varsa kalan maclar benzetilmez, GERCEKTEN oynanir - yoksa izlenecek
- * bir sey kalmaz. */
-function elenenIzleyiciVar(b) {
-  for (const tok of b.watchers || []) {
-    const p = players.get(tok);
-    if (!isOnline(p) || p.tour !== b.id) continue;
-    const idx = Tour.indexOfToken(b, tok);
-    if (idx >= 0 && Tour.isOut(b, idx)) return true;
-  }
-  return false;
-}
-
 /* Bir insan macinin odasini acar. Taraflardan biri ayrilmissa hukmen
  * sonuclandirir; tablo asla asili kalmaz. */
 function openTourRoom(b, f) {
@@ -1058,17 +1047,11 @@ function openTourRoom(b, f) {
   return true;
 }
 
-/* Bu mac IZLENEBILIR mi?
+/* Bu macin KARDESINDE (i ^ 1) bir insan var mi?
  *
- * Bir turda oyuncunun siradaki rakibi, KARDES macin (i ^ 1) kazanandir.
- * Oyuncu kendi macini bitirip tabloya dondugunde beklemek zorunda kalmasin,
- * o maci canli izleyebilsin istiyoruz - ama izlenecek bir mac olmasi icin
- * macin GERCEKTEN oynanmasi gerekir.
- *
- * Bu yuzden yalnizca kardes mac gercek bir odada oynatilir; tablodaki diger
- * kadro-kadro maclari eskisi gibi benzetilir. Tur basina en fazla BIR fazladan
- * yapay zeka maci demek - sunucu yuku bununla sinirli kalir.
- */
+ * Bir turda oyuncunun siradaki rakibi, kardes macin kazanandir. Yani bu mac,
+ * oyuncunun bir sonraki rakibini belirleyen mactir: sahaya cikacak maclar
+ * sinirlanmak zorunda kalirsa oncelik bunundur (bkz. startStage). */
 function kardesteInsanVar(b, stage, i) {
   const sib = b.rounds[stage] && b.rounds[stage][i ^ 1];
   if (!sib) return false;
@@ -1086,21 +1069,6 @@ function kardesteInsanVar(b, stage, i) {
  * degil, daha uzun sira demektir. Ucte tuttuk: elenen oyuncunun izleyecek
  * maci olur ama hala oynayan insanin rakibi sirada beklemez. */
 const CANLI_BOT_MAX = 3;
-
-/* Bu mac benzetilmek yerine GERCEKTEN oynatilsin mi?
- *
- * Iki sebep var:
- *   1. KARDES MAC - oyuncunun siradaki rakibini belirler. Kendi macini
- *      erken bitiren oyuncu bos ekrana bakmak yerine rakibinin kim
- *      olacagini canli gorsun.
- *   2. ELENEN IZLEYICI - turnuvadan dusen oyuncu tabloda kilitli kalmasin.
- *      Onun icin turnuvanin geri kalani da sahada oynanir; final dahil.
- *
- * Benzetilen mac izlenemez: izlemek icin ortada bir oda olmasi gerekir. */
-function isWatchable(b, stage, i) {
-  if (kardesteInsanVar(b, stage, i)) return true;
-  return elenenIzleyiciVar(b);
-}
 
 /* Iki kadro oyuncusu arasindaki maci GERCEKTEN oynatir (izlenebilsin diye).
  * Odada insan yoktur; iki taraf da sunucudaki arama ile oynar. Her bot kendi
@@ -1124,6 +1092,10 @@ function openBotRoom(b, f, esZamanli) {
     id: uid(6), token: 'bot-' + uid(10), name: ent.name,
     ws: null, room: null, seat, graceTimer: null, color,
     isBot: true,
+    // Kisisel tempo: bu kadro oyuncusu mac boyunca kendi hizinda oynar
+    // (bkz. bot.js delayMs). Iki tarafin ayni ritimde oynamasi, izleyene
+    // "ikisi de makine" dedirten en belirgin isaretti.
+    tempo: Bot.tempoOf(),
     // guclu kadro oyuncusu daha derin arar, zayifi daha cok hata yapar
     opts: {
       depth: base.depth,
@@ -1177,19 +1149,29 @@ function startStage(b) {
   for (const f of Tour.humanMatches(b, stage)) openTourRoom(b, f);
 
   const lo = CONFIG.TOURNEY.SIM_MS[0], hi = CONFIG.TOURNEY.SIM_MS[1];
-  const botlar = Tour.botMatches(b, stage);
-  // Kac tanesi canli oynanacak: sinirin altinda kalmak icin onceden sayilir,
-  // boylece bot dusunme suresi bastan paylastirilabilir.
-  const canliSayisi = Math.min(
-    CANLI_BOT_MAX,
-    botlar.filter(f => isWatchable(b, stage, f.i)).length);
+
+  /* Tabloya bakan bir insan var (yukarida kontrol edildi), bu yuzden kadro
+   * maclari BENZETILMEZ: hepsi sahada oynanir ve hepsi izlenebilir.
+   *
+   * Eskiden yalnizca KARDES mac (oyuncunun siradaki rakibini belirleyen) ve
+   * bir oyuncu ELENDIKTEN SONRA kalan maclar sahaya cikardi; gerisi 1-3
+   * saniyede benzetiliyordu. Iki zarari vardi: oyuncu elendigi anda icinde
+   * bulundugu turun obur maclari coktan bitmis oluyordu - "CANLI IZLE"
+   * dugmesi ancak bir sonraki tur acilinca geliyordu - ve tabloda uc macin
+   * ayni anda sonuclanmasi zaten "burada kimse oynamiyor" demekti.
+   *
+   * Sinir asilirsa (bkz. CANLI_BOT_MAX) oncelik kardes macindir: oyuncunun
+   * rakibini belirleyen mac her kosulda sahada oynanmali. */
+  const botlar = Tour.botMatches(b, stage).slice().sort(
+    (x, y) => (kardesteInsanVar(b, stage, y.i) ? 1 : 0) -
+              (kardesteInsanVar(b, stage, x.i) ? 1 : 0));
+  // Kac tanesi canli oynanacak: bot dusunme suresi bastan paylastirilabilsin
+  // diye onceden sayilir.
+  const canliSayisi = Math.min(CANLI_BOT_MAX, botlar.length);
   let acilan = 0;
 
   for (const f of botlar) {
-    // Oyuncunun siradaki rakibini belirleyecek mac ve elenen oyuncunun
-    // izleyecegi maclar: benzetilmez, gercekten oynanir.
-    if (acilan < canliSayisi && isWatchable(b, stage, f.i) &&
-        openBotRoom(b, f, canliSayisi)) { acilan++; continue; }
+    if (acilan < canliSayisi && openBotRoom(b, f, canliSayisi)) { acilan++; continue; }
 
     setTimeout(() => {
       if (!brackets.has(b.id) || b.stage !== stage || f.m.done) return;

@@ -177,8 +177,18 @@ test.after(() => {
 
 /* ------------------------------------------------------------------------ */
 
+/* SURE: bu test 25 dakikaya kadar surebilir ve bu BILEREKTIR.
+ *
+ * Kadro maclari artik insan temposunda oynaniyor (CONFIG.WATCH_DELAY_MS;
+ * hamle basina ortalama ~2 sn, eskiden ~0,5 sn) ve tablonun TAMAMI sahada
+ * oynaniyor, benzetilmiyor. Olculen deger: elenme 36. saniyede, tablonun
+ * sonu 990. saniyede (ceyrek + yari + final, hepsi gercek mac).
+ *
+ * Tavan 990 sn'nin ~%40 ustune konuldu: yavas bir makinede kirmizi
+ * vermesin ama GERCEK bir takilma (oda kapanmiyor, arama donmuyor) hala
+ * yakalansin. Bu dosya CI'da degil, test:tam ile elle kosar. */
 test('elenen oyuncu tabloda kalir, kalan maclari izler ve sampiyonu gorur',
-  { timeout: 420000 }, async () => {
+  { timeout: 1500000 }, async () => {
 
   const t0 = Date.now();
   const sure = (ad) => console.log('  [sure] ' + ad + ': ' + ((Date.now() - t0) / 1000).toFixed(1) + ' sn');
@@ -228,7 +238,7 @@ test('elenen oyuncu tabloda kalir, kalan maclari izler ve sampiyonu gorur',
 
   // --- turnuva sonuna kadar oynanmali -------------------------------------
   sure('izleme basladi');
-  const bitti = await c.al('tourEnd', 380000);
+  const bitti = await c.al('tourEnd', 1400000);
   sure('turnuva bitti');
   assert.ok(bitti.champion, 'bir sampiyon belli olmali');
   assert.equal(bitti.won, false, 'elenen oyuncu sampiyon olamaz');

@@ -223,11 +223,34 @@
     BOT_THINK_MS: 800,        // sunucudaki arama butcesi
     BOT_DELAY_MS: [1200, 3400],   // hamleyi gonderme gecikmesi (insan hissi)
 
-    /* IKI BOTUN oynadigi mac (elenen oyuncunun izledigi tablo maci) baska
-     * bir sey: orada "insan gibi dursun" diye beklemenin anlami yok, izleyen
-     * biri var ve o bekliyor. Gecikme bu yuzden kisa tutulur - yine de
-     * hamleler birbirine girmesin diye sifir degil. */
-    WATCH_DELAY_MS: [320, 760],
+    /* IKI BOTUN oynadigi mac (turnuva tablosunda canli izlenen mac).
+     *
+     * Burada bir kez YANLIS karar verildi: "izleyen biri bekliyor, o halde
+     * hizli oynasinlar" denip gecikme 320-760 ms'e indirilmisti. Sonuc,
+     * izleyicinin ilk saniyede fark ettigi bir seydi - tas tas ustune
+     * duser, iki taraf da hic duraklamaz, ekranda iki insan degil iki
+     * makine oynar. Izleyici maci BEKLEMEZ, SEYREDER; seyredilen seyin
+     * inandirici olmasi hizli bitmesinden onemli.
+     *
+     * Bu yuzden tempo artik insan ritmini taklit eder ve asil is
+     * DEGISKENLIKTE: duz bir araliktan cekilen sure hala makine gibi
+     * durur. Uc kip var:
+     *   - SNAP: zorunlu cevap, dusunmeden oynanir
+     *   - normal: olagan hamle
+     *   - LONG: kritik pozisyon, oyuncu duraklar
+     * Ustune her bot kendi TEMPO carpanini alir (bkz. server.js
+     * openBotRoom): biri hizli, oburu agir oynar - iki ayri insan gibi.
+     *
+     * Tavan TURN_SECONDS'in ALTINDA kalmali: sayac dolarsa sunucu rastgele
+     * bir hamle oynatir (bkz. server.js onTimeout) ve guclu bir rakibin
+     * birden sacma oynamasi izleyiciye tuhaf gorunur. En kotu hal
+     * 5200 x 1.28 = 6,7 sn; 10 sn'lik sayacta ~3,3 sn pay kalir. */
+    WATCH_DELAY_MS:     [900, 2600],   // olagan hamle
+    WATCH_SNAP_CHANCE:  0.16,          // zorunlu/aciksecik cevap orani
+    WATCH_SNAP_MS:      [450, 900],
+    WATCH_LONG_CHANCE:  0.16,          // uzun dusunme orani
+    WATCH_LONG_MS:      [3400, 5200],
+    WATCH_TEMPO:        [0.80, 1.28],  // bot basina kisisel tempo carpani
 
     /* ------------------------------------------------------------ turnuva
      *

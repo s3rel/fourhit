@@ -86,14 +86,39 @@ function think(board, moves, starter, need, opts, cb) {
   w.postMessage({ id, board, moves, starter, need, opts: use });
 }
 
+function araliktan(r) {
+  const [lo, hi] = r;
+  return lo + Math.floor(Math.random() * (hi - lo + 1));
+}
+
 /* Hamlenin gonderilmesinden once beklenecek sure.
  *
  * izleme=true ise oda iki bottan ibarettir ve karsisinda oynayan degil,
- * IZLEYEN biri vardir: insan taklidi gecikmesi orada yalnizca olu zamandir.
- * Bir turnuva tablosu bu yuzden dakikalarca suruyordu. */
-function delayMs(izleme) {
-  const [lo, hi] = izleme ? CONFIG.WATCH_DELAY_MS : CONFIG.BOT_DELAY_MS;
-  return lo + Math.floor(Math.random() * (hi - lo + 1));
+ * IZLEYEN biri vardir. Bir sure boyunca buradan "oyleyse hizli oynasinlar"
+ * sonucu cikarildi ve gecikme 320-760 ms'e indirildi; izleyicinin gordugu
+ * sey iki insan degil, hizlandirilmis bir kayit oldu. Izleyici maci
+ * BEKLEMIYOR, SEYREDIYOR: tempo artik insan ritmini taklit eder.
+ *
+ * Duz bir araliktan sure cekmek YETMEZ - duzgun araliklarla gelen hamle
+ * kendi basina bir makine isaretidir. Bu yuzden sure uc kipten birinden
+ * secilir (snap / normal / uzun dusunme), tempo ise bota ozeldir:
+ * ayni odadaki iki taraf ayni hizda oynamaz.
+ *
+ * tempo: bota ozel carpan (bkz. CONFIG.WATCH_TEMPO). Verilmezse 1. */
+function delayMs(izleme, tempo) {
+  if (!izleme) return araliktan(CONFIG.BOT_DELAY_MS);
+  const r = Math.random();
+  let ms;
+  if (r < CONFIG.WATCH_SNAP_CHANCE) ms = araliktan(CONFIG.WATCH_SNAP_MS);
+  else if (r < CONFIG.WATCH_SNAP_CHANCE + CONFIG.WATCH_LONG_CHANCE) ms = araliktan(CONFIG.WATCH_LONG_MS);
+  else ms = araliktan(CONFIG.WATCH_DELAY_MS);
+  return Math.round(ms * (tempo > 0 ? tempo : 1));
+}
+
+/* Bir kadro oyuncusuna turnuva maci boyunca kalacak kisisel tempo verir. */
+function tempoOf() {
+  const [lo, hi] = CONFIG.WATCH_TEMPO;
+  return lo + Math.random() * (hi - lo);
 }
 
 /* Hizli eslesmede gercek rakibin aranacagi sure. Sabit degil: bkz.
@@ -105,4 +130,4 @@ function matchWaitMs() {
   return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
-module.exports = { randomName, think, delayMs, matchWaitMs, defaultOpts };
+module.exports = { randomName, think, delayMs, tempoOf, matchWaitMs, defaultOpts };
