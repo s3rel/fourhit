@@ -1,8 +1,8 @@
 # FourHit - Devir Belgesi
 
-**Tarih:** 25 Aralik 2026
-**Son commit:** `d0faad8`
-**Testler:** 199 (16 dosya), hepsi geciyor
+**Tarih:** 28 Aralik 2026
+**Son commit:** `efafcb6` (bkz. bolum 5b)
+**Testler:** 235 (17 dosya), hepsi geciyor
 **Durum:** para/karar gerektirmeyen is havuzu TUKENDI
 
 Bu belge, projeyi devralan kisinin (ya da sonraki oturumun) bilmesi gereken HER SEYI
@@ -17,8 +17,9 @@ surumlemeye girmez).
 |---|---|
 | Sunucu | `http://72.60.178.166:8090` - AYAKTA (HTTP 200), duz http, **HTTPS YOK** |
 | Web sunucusu | **Caddy** (nginx DEGIL - `deploy/nginx.conf` OLU dosya) |
-| Android hatti | KANITLANMIS (gercek APK uretti) |
-| iOS hatti | KANITLANMIS (gercek TestFlight yuklemesi) |
+| Yayindaki kod | 28 Aralik'ta guncellendi, `main` ile ESIT |
+| Android hatti | KANITLANMIS - son paket `android-fourhit-4` (28 Aralik) |
+| iOS hatti | KANITLANMIS - son yukleme `ios-fourhit-8` (26 Aralik) |
 | CI testleri | Her push ve her PR'da kosuyor |
 | Magaza metinleri | HAZIR, dort dilde |
 | Gizlilik sayfasi | HAZIR, dort dilde |
@@ -127,6 +128,51 @@ Sekiz adim, 25 commit (`4ded467..d0faad8`), testler 153 -> 199.
 
 ---
 
+## 5b. 25-28 Aralik 2026 oturumlarinda yapilanlar
+
+On dort commit (`d0faad8..efafcb6`), testler 199 -> 235. Hepsi oyun hissi ve
+hatalar; yayin blokajlarina (bolum 6) DOKUNULMADI, onlar hala duruyor.
+
+**Oynanis**
+- **ULTRA zorluk** ZOR'un ustune eklendi (tek kisilik). Ilk hali depth'i de
+  artiriyordu; geri alindi - tek kaldirac `timeMs` (2700). Sebep: derinlik artisi
+  bu motorda tek basina guc getirmiyor (bkz. `config.js` icindeki not).
+- **Tas artik sec-sonra-birak ile dusuyor**: sutun secici eklendi, yanlis sutuna
+  dokunup geri alma mumkun.
+- CPU'nun adi **FourHit AI** oldu; hizli eslesme beklemesi 12-18 sn'ye cikti
+  (sabit 18 sn rakibin bot oldugunu ele veriyordu).
+- Online eslesmede **sessiz yutma** duzeltildi: oda uzerindeyken gelen
+  `quickmatch` artik cevapsiz kalmiyor.
+
+**Turnuva canli izleme** (`fcced1c`) - iki ayri hata, kullanici sikayetiyle bulundu:
+- `tourBracket` mesaji `Screens.bracket()`'i **opts vermeden** cagiriyordu;
+  `opts.onWatch` olmayinca "CANLI IZLE" dugmesi hic basilmiyor. Tablo her
+  guncellendiginde dugme kayboluyordu. Artik `renderTourney()` cagriliyor.
+- `WATCH_DELAY_MS` 320-760 ms idi ("izleyen biri bekliyor, hizli oynasinlar").
+  Izleyici maci beklemiyor, SEYREDIYOR. Artik uc kipli insan ritmi
+  (snap / normal / uzun dusunme, ortalama ~2 sn) + bot basina kisisel tempo
+  carpani. Ayrica kadro maclari artik benzetilmiyor, hepsi sahada oynaniyor.
+  **Bedeli:** tablonun tamami ~5 dk'dan ~17 dk'ya cikti (olculdu).
+
+**Gorunum**
+- Ust bandaki buyuk "FourHit AI dusunuyor" afisi kaldirildi.
+- Menudeki ozet metinden tabla olculeri listesi cikti.
+- Uygulama ikonu artik prosedurel uretilmiyor, gercek kaynaktan uretiliyor
+  (`tools/ikon-magaza.mjs` ve kardesleri henuz COMMIT EDILMEDI - `git status`
+  temiz degil, bkz. asagisi).
+- `client/sw.js` onbellek surumu **v15**. 3 Aralik'tan beri artmamisti; dort
+  yayin boyunca donen oyuncu bir acilis eski dosyalarla calisiyordu.
+
+**iOS**
+- Ses oturumu `playback` yapildi: cihazin sessiz dugmesi acikken ses susmuyor.
+
+**Depoda commit edilmemis duran dosyalar** (`git status`): `tasarim/`,
+`tools/logo-*.mjs`, `tools/ikon-magaza.mjs`, `tools/6g-govde.mjs`,
+`fourhit-7x9-*.png`. Bunlar logo/ikon arastirmasinin cikti ve betikleri.
+Saklanacaklarsa commit edilmeli, degilse silinmeli - su an ikisi de degil.
+
+---
+
 ## 6. KULLANICI KARARINI BEKLEYENLER
 
 Bunlar olmadan anlamli ilerleme YOK. Siraya dikkat - birincisi digerlerini aciyor.
@@ -211,7 +257,9 @@ uygulama ici satin alma.
 2. **Kesif fetch'inin CORS'u WebView icinde HIC kanitlanmadi** (testler fetch'i taklit
    ediyor).
 3. **`test/turnuva.test.js` kararsiz.** Bir tam kosuda dustu, tek basina ve ikinci
-   kosuda gecti, yeniden uretilemedi. CI'da KOSMUYOR (bilerek).
+   kosuda gecti, yeniden uretilemedi. CI'da KOSMUYOR (bilerek). 27 Aralik'ta tam
+   kosu gecti (990 sn); artik ~17 dk suruyor cunku kadro maclari gercekten
+   oynaniyor.
 4. **Dort dilli metinlerin anadil dogrulamasi YOK.** Almanca ve Ispanyolca ceviriler
    titiz incelemeden gecti ama anadili konusan biri bakmadi. Gizlilik sayfasi HUKUKI
    bir metin ve Play'de yayinlanacak - yayindan once goz gezdirilmesi iyi olur.
@@ -250,8 +298,12 @@ TestFlight'ta kullanilabilir durumda.
 
 ## 10. Sonraki oturum icin tavsiye
 
-Alan adi gelene kadar **kod tarafinda yapilacak anlamli is yok**. Havuz olculerek
-tuketildi. Alan adi alindigi gun sirayla sunlar acilir:
+Alan adi gelene kadar **kendi basina baslatilabilecek anlamli is yok**. Havuz
+olculerek tuketildi; 25-28 Aralik'ta yapilan isler (bolum 5b) KULLANICININ
+oynarken fark ettigi seylerden geldi, havuzdan degil. Yani bundan sonraki kod isi
+de buyuk olasilikla oyun oynanirken cikacak - kendiliginden aranacak bir sey yok.
+
+Alan adi alindigi gun sirayla sunlar acilir:
 
 1. `sunucu.json`'u `wss://alanadi/ws` yap ve main'e it. **Magaza surumu GEREKMEZ** -
    kurulu uygulamalar baglanti kurulamayinca burayi okuyup yeni adrese gecer.
