@@ -9,7 +9,7 @@ anlatir ve her maddede **kimin yapacagini** soyler: betik mi, insan mi.
 
 | Parca | Durum |
 |---|---|
-| Imzali AAB hatti | **HAZIR** - gizli degerler girilince calisir |
+| Imzali AAB hatti | **CALISIYOR** - anahtar uretildi, gizli degerler girildi |
 | Surum numarasi | **OTOMATIK** - her derlemede `github.run_number` |
 | Uygulama kimligi | `com.asmipos.fourhit` (sabit) |
 | Magaza metinleri | **HAZIR**, dort dilde (`magaza/aciklamalar.json`) |
@@ -17,44 +17,58 @@ anlatir ve her maddede **kimin yapacagini** soyler: betik mi, insan mi.
 | Ekran goruntuleri | **EKSIK** (bkz. `magaza/ekran-taslak/`) |
 | Veri guvenligi formu | **HTTPS'e bagimli** (asagida) |
 | Reklam beyani | AdMob baglanana kadar **VERILMEZ** (bkz. `mobil/ADMOB.md`) |
+| Yukleme | **ELLE** - Play API otomasyonu yok, olculdu |
 
 ---
 
-## 1. IMZALAMA ANAHTARI - once bu, geri donusu yok
+## 1. IMZALAMA ANAHTARI - YAPILDI
 
-Play'e ilk yuklenen anahtar o uygulamanin **upload anahtaridir**.
-Sonradan degistirmek Google destek talebi gerektirir. Bu yuzden anahtar
-bir derleme betigi tarafindan **uretilmez**; insan bilincli olarak uretir.
+**Durum: anahtar uretildi, gizli degerler girildi, hat calisiyor.**
 
-**Once kontrol et:** asmipos tarafinda zaten bir upload keystore var mi?
-Varsa YENISINI URETME, onu kullan.
+Anahtar klasoru (depoda DEGIL - depo herkese acik):
 
-Yoksa uret (yerel makinede, bir kez):
+    C:/Users/s3rel/AsmiPOS-Anahtarlar/fourhit-upload.jks
+                                      fourhit-upload.jks.base64.txt
+                                      OKUBENI-FOURHIT.txt   <- parola burada
 
-```bash
-keytool -genkeypair -v \
-  -keystore upload.jks -alias fourhit-upload \
-  -keyalg RSA -keysize 4096 -validity 10000
-```
+RSA 4096, SHA384withRSA, 10000 gun, alias `fourhit-upload`.
+**Bu klasoru yedekle.**
 
-> **Bu dosyayi kaybetme.** Kaybedilirse uygulamaya bir daha guncelleme
-> yuklenemez. Depoya KOYMA - depo herkese acik.
+### Neden Asmipos'un anahtari kullanilmadi
 
-GitHub'a gir (Settings -> Secrets and variables -> Actions -> Secrets):
+Play'de yukleme anahtari **uygulama basinadir**, hesap basina degil.
+Makinede kurulu desen de bu: her uygulama kendi dosyasini aliyor
+(`asmipos-upload.jks`, `asmipos-caller-id-upload.jks`, simdi
+`fourhit-upload.jks`). Ortak anahtar kullanmak hicbir sey kazandirmaz,
+yalnizca iki urunun kimligini birbirine baglar.
 
-| Secret | Deger |
+### "Geri donusu yok" ne kadar dogru
+
+Kismen. Play'e **ilk yuklemeden sonra** o uygulamanin butun surumleri ayni
+anahtari ister. Ama Play App Signing acikken (varsayilan) Google gercek
+imza anahtarini kendi tutar; bu dosya yalnizca YUKLEME anahtaridir ve
+kaybolursa Play Console'dan sifirlama talep edilebilir. Yani dikkat
+gerektirir, felaket degildir.
+
+FourHit **henuz Play'e yuklenmedi**, yani anahtar su an hala degistirilebilir.
+
+### Gizli degerler (girildi, 28 Aralik 2026)
+
+| Secret | Icerik |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | `base64 -w0 upload.jks` ciktisi |
-| `ANDROID_KEYSTORE_SIFRE` | keystore sifresi |
+| `ANDROID_KEYSTORE_BASE64` | keystore'un base64 hali |
+| `ANDROID_KEYSTORE_SIFRE` | store parolasi |
 | `ANDROID_ANAHTAR_ADI` | `fourhit-upload` |
-| `ANDROID_ANAHTAR_SIFRE` | anahtar sifresi |
+| `ANDROID_ANAHTAR_SIFRE` | key parolasi (store ile ayni) |
 
-Bunlar girildikten sonra `android-fourhit-*` etiketi atmak **imzali AAB**
-uretir (`fourhit-release-aab` adiyla is akisi ciktilarina eklenir).
-Girilmezse is akisi bugunku gibi debug APK uretip yesil biter.
+Imzali AAB uretmek icin etiket atmak yeterli:
+
+    git tag android-fourhit-7 && git push origin android-fourhit-7
+
+Cikti: is akisinin `fourhit-release-aab` artifact'i.
 
 Sifreler `build.gradle` dosyasina YAZILMAZ; betik `System.getenv()`
-cagrilari yazar, degerler yalnizca derleme suresince ortamda bulunur
+cagrilari yazar ve degerler yalnizca derleme suresince ortamda bulunur
 (`test/mobil-imza.test.js` bunu olcer).
 
 ---
@@ -96,16 +110,30 @@ Bunlarin hicbiri kodla yapilamaz.
 
 ---
 
-## 4. Yukleme
+## 4. Yukleme - ELLE
 
-Su an yukleme **elle** yapilir: is akisi ciktisindan `.aab` indirilir ve
-konsola surulur.
+Olculdu (28 Aralik 2026): bu makinede Play Developer API otomasyonu
+**YOK**. `gcloud` kurulu degil, `fastlane` kurulu degil, hicbir is akisinda
+`androidpublisher` / `supply` gecmiyor, ve anahtar klasorundeki tek servis
+hesabi JSON'u Play'e degil Firebase'e ait. Asmipos'un onceki yuklemeleri de
+konsol arayuzunden elle yapilmis.
 
-Otomatik yukleme (Play Developer API) icin bir **servis hesabi JSON
-anahtari** gerekir. Kurulmadi, cunku:
-- Ilk surum zaten elle incelemeden gecmeli,
-- Servis hesabi anahtari depoya baglanan yeni bir yetki yuzeyi acar ve
-  bunun bilincli bir karar olmasi gerekir.
+Yani: is akisi ciktisindan `.aab` indir, Play Console'a surukle.
 
-Istenirse eklenebilir; gereken tek sey anahtarin bir gizli degere
-konmasi ve is akisina bir yukleme adimi eklenmesidir.
+Otomatik yukleme istenirse eklenebilir; gereken tek sey bir servis hesabi
+JSON anahtarinin gizli degere konmasi ve is akisina bir yukleme adimi
+eklenmesidir. Kurulmadi cunku ilk surum zaten elle incelemeden gecmeli ve
+servis hesabi anahtari depoya baglanan yeni bir yetki yuzeyi acar.
+
+---
+
+## 5. ACIK SORU: hangi Google hesabi?
+
+Play Console'un hangi hesaba bagli oldugu **dogrulanmadi**. Makinedeki tek
+kesin kimlik Apple tarafindaki Account Holder: `asmisoftware@gmail.com`
+(kaynak: anahtar klasorundeki OKUBENI-ONEMLI.txt). Play'in de ayni hesap
+olmasi muhtemel ama bu bir TAHMIN, olcum degil.
+
+Onemli, cunku **AdMob hesabi da buna baglanacak**. Olculdu: Asmipos
+tarafinda kurulmus bir AdMob hesabi ya da entegrasyonu YOK - FourHit icin
+sifirdan kurulacak (bkz. `mobil/ADMOB.md`).

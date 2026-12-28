@@ -23,7 +23,7 @@
 #
 # GIZLI DEGER YOK: imzalama olmadigi icin bu is akisi hic secrets kullanmaz.
 
-name: Android debug APK
+name: Android paket (debug APK + imzali AAB)
 
 on:
   push:
