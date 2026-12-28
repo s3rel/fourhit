@@ -75,6 +75,13 @@ jobs:
           node-version: '20'
 
       - name: Web varliklarini hazirla
+        env:
+          # Reklam BIRIMI kimligi (ca-app-pub-.../...). Gizli deger yoksa
+          # bos gelir, hazirla.mjs hic AdMob yazmaz ve uygulama yer tutucu
+          # reklamla derlenir - yani AdMob hesabi acilmadan da bu is akisi
+          # calismaya devam eder.
+          FOURHIT_ADMOB_IOS_GECIS: ${{ secrets.ADMOB_IOS_GECIS }}
+          FOURHIT_ADMOB_SINAMA: ${{ vars.ADMOB_SINAMA }}
         run: |
           set -e
           cd mobil
@@ -97,6 +104,16 @@ jobs:
 
       - name: ATS istisnasi (sunucu TLS'siz ise)
         run: cd mobil && node ats-uygula.mjs
+
+      # AdMob UYGULAMA kimligi (ca-app-pub-...~...) Info.plist icine
+      # yazilir. Gizli deger yoksa betik hicbir sey yapmaz. Deger VARSA
+      # betik once gizlilik metnini denetler ve metin hala "reklam agi
+      # yoktur" diyorsa DERLEMEYI DUSURUR - yanlis beyanla TestFlight'a
+      # paket gitmesin.
+      - name: AdMob uygulama kimligi
+        env:
+          FOURHIT_ADMOB_IOS_UYGULAMA: ${{ secrets.ADMOB_IOS_UYGULAMA }}
+        run: cd mobil && node admob-uygula.mjs
 
       # ATS'den AYRI bir adim: ats-uygula.mjs sunucu wss:// olunca
       # bilerek hicbir sey yapmaz, bu betik ise HER ZAMAN gerekli olan

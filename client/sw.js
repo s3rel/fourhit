@@ -19,7 +19,7 @@
  */
 'use strict';
 
-const SURUM = 'v15';
+const SURUM = 'v16';
 const ONBELLEK = 'fourhit-' + SURUM;
 
 /* Uygulama kabugu: ilk kurulumda indirilen dosyalar. Listede olmayan bir
@@ -40,6 +40,7 @@ const KABUK = [
   './js/render.js',
   './js/history.js',
   './js/ads.js',
+  './js/ads-admob.js',
   './js/background.js',
   './js/demo.js',
   './js/net.js',

@@ -89,11 +89,52 @@ function kopyala(kaynak, hedef, onek) {
   }
 }
 
+/* ------------------------------------------------------------------ AdMob
+ *
+ * Reklam BIRIMI kimlikleri (ca-app-pub-.../...) uygulamanin JS tarafina
+ * yazilir; UYGULAMA kimligi (ca-app-pub-...~...) ise yerli projeye girer
+ * ve onu admob-uygula.mjs yazar. Ikisi FARKLI kimliklerdir; biri digerinin
+ * yerine konursa reklam SESSIZCE hic gelmez - en sik yapilan hata budur,
+ * bu yuzden bicim burada dogrulanir.
+ *
+ * Kimlik verilmezse hicbir sey yazilmaz: client/js/ads-admob.js o zaman
+ * kendini devre disi birakir ve oyun yer tutucu reklamla calisir. Yani
+ * "AdMob hesabi henuz yok" ozel bir durum degil, VARSAYILAN durumdur. */
+const BIRIM_BICIMI = /^ca-app-pub-\d{16}\/\d{10}$/;
+
+function admobAyari() {
+  const oku = (ad) => (process.env[ad] || '').trim();
+  const sinama = oku('FOURHIT_ADMOB_SINAMA') === '1';
+  const kisisellestirilmis = oku('FOURHIT_ADMOB_KISISELLESTIRILMIS') === '1';
+
+  const ayar = {};
+  for (const [platform, degisken] of [['android', 'FOURHIT_ADMOB_ANDROID_GECIS'],
+                                      ['ios',     'FOURHIT_ADMOB_IOS_GECIS']]) {
+    const gecis = oku(degisken);
+    if (!gecis) continue;
+    if (!BIRIM_BICIMI.test(gecis)) {
+      console.error('!!! ' + degisken + ' bir REKLAM BIRIMI kimligi degil: ' + gecis);
+      console.error('    Beklenen bicim: ca-app-pub-0000000000000000/0000000000 (egik cizgi)');
+      console.error('    Tilde (~) iceren kimlik UYGULAMA kimligidir; o admob-uygula.mjs icin.');
+      process.exit(1);
+    }
+    ayar[platform] = { gecis, sinama, kisisellestirilmis };
+  }
+  return Object.keys(ayar).length ? ayar : null;
+}
+
 function sunucuDosyasi() {
-  return '/* URETILMISTIR - mobil/hazirla.mjs yazar, elle duzenleme.\n' +
-         ' * Uygulama icinde sayfa cihazdan acilir, bu yuzden sunucunun\n' +
-         ' * adresi burada acikca verilir (bkz. client/js/net.js). */\n' +
-         'window.FOURHIT_SUNUCU = ' + JSON.stringify(SUNUCU) + ';\n';
+  let s = '/* URETILMISTIR - mobil/hazirla.mjs yazar, elle duzenleme.\n' +
+          ' * Uygulama icinde sayfa cihazdan acilir, bu yuzden sunucunun\n' +
+          ' * adresi burada acikca verilir (bkz. client/js/net.js). */\n' +
+          'window.FOURHIT_SUNUCU = ' + JSON.stringify(SUNUCU) + ';\n';
+
+  const admob = admobAyari();
+  if (admob) {
+    s += '\n/* AdMob reklam birimi kimlikleri (bkz. client/js/ads-admob.js). */\n' +
+         'window.FOURHIT_ADMOB = ' + JSON.stringify(admob, null, 2) + ';\n';
+  }
+  return s;
 }
 
 function indexDuzenle(dosya) {
@@ -123,6 +164,8 @@ function main() {
   console.log('  kaynak : ' + KAYNAK);
   console.log('  hedef  : ' + HEDEF);
   console.log('  sunucu : ' + SUNUCU);
+  const admobOzet = admobAyari();
+  console.log('  admob  : ' + (admobOzet ? Object.keys(admobOzet).join(', ') : 'YOK (yer tutucu reklam)'));
 
   if (!fs.existsSync(KAYNAK)) {
     console.error('!!! client/ bulunamadi: ' + KAYNAK);
