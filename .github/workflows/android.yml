@@ -143,3 +143,91 @@ jobs:
           path: mobil/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: ignore
           retention-days: 14
+
+      # ---------------------------------------------------------------
+      # YAYIN PAKETI (AAB) - Play Console imzali paket ister
+      #
+      # Debug APK Play'e YUKLENEMEZ: Android'in genel hata ayiklama
+      # anahtariyla imzalidir ve konsol onu reddeder. Play ayrica APK
+      # degil AAB (Android App Bundle) ister.
+      #
+      # Bu adimlar yalnizca IMZALAMA GIZLI DEGERLERI tanimliysa calisir.
+      # Tanimli degilse atlanirlar ve is akisi bugunku gibi debug APK
+      # uretip yesil biter - yani anahtar gelmeden once de calisir.
+      #
+      # GEREKEN GIZLI DEGERLER (Settings -> Secrets -> Actions):
+      #   ANDROID_KEYSTORE_BASE64  keystore dosyasinin base64 hali
+      #                            (base64 -w0 upload.jks)
+      #   ANDROID_KEYSTORE_SIFRE   keystore sifresi
+      #   ANDROID_ANAHTAR_ADI      anahtar takma adi (alias)
+      #   ANDROID_ANAHTAR_SIFRE    anahtar sifresi
+      #
+      # ANAHTAR BIR KEREDE SECILIR, GERI ALINAMAZ. Play'e ilk yuklenen
+      # anahtar o uygulamanin UPLOAD ANAHTARIDIR; sonradan degistirmek
+      # Google destek talebi gerektirir. Bu yuzden anahtar BU IS AKISINDA
+      # URETILMEZ - disarida bilincli olarak uretilip gizli degere konur.
+      # ---------------------------------------------------------------
+      - name: Imzalama anahtarini kur
+        id: imza
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -e
+          if [ -z "$KEYSTORE" ]; then
+            echo "imzalama anahtari yok: yayin paketi URETILMEYECEK (debug APK yeterli)"
+            echo "var=hayir" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          # Sessiz basarisizliga karsi: base64 bozuksa dosya olusur ama bos
+          # ya da cok kucuk olur ve gradle cok sonra anlasilmaz bir hata verir.
+          BOYUT=$(stat -c%s "$RUNNER_TEMP/upload.jks")
+          if [ "$BOYUT" -lt 100 ]; then
+            echo "!!! keystore cozulemedi ($BOYUT bayt) - ANDROID_KEYSTORE_BASE64 bozuk olabilir"
+            exit 1
+          fi
+          echo "keystore hazir ($BOYUT bayt)"
+          echo "var=evet" >> "$GITHUB_OUTPUT"
+
+      - name: Yayin paketi uret (AAB)
+        if: steps.imza.outputs.var == 'evet'
+        env:
+          FOURHIT_KEYSTORE: ${{ runner.temp }}/upload.jks
+          FOURHIT_KEYSTORE_SIFRE: ${{ secrets.ANDROID_KEYSTORE_SIFRE }}
+          FOURHIT_ANAHTAR_ADI: ${{ secrets.ANDROID_ANAHTAR_ADI }}
+          FOURHIT_ANAHTAR_SIFRE: ${{ secrets.ANDROID_ANAHTAR_SIFRE }}
+          # Play ayni versionCode'u iki kez kabul etmez. iOS tarafinda da
+          # ayni kaynak kullaniliyor (agvtool new-version, run_number).
+          FOURHIT_SURUM_KODU: ${{ github.run_number }}
+          FOURHIT_SURUM_ADI: '1.0.0'
+        run: |
+          set -e
+          cd mobil
+          node android-imza-uygula.mjs
+          cd android
+          ./gradlew bundleRelease
+
+      - name: AAB'yi dogrula
+        if: steps.imza.outputs.var == 'evet'
+        run: |
+          set -e
+          AAB=$(find mobil/android/app/build/outputs/bundle/release -name '*.aab' | head -1)
+          if [ -z "$AAB" ]; then
+            echo "!!! AAB bulunamadi"
+            exit 1
+          fi
+          BOYUT=$(stat -c%s "$AAB")
+          echo "AAB: $AAB  ($BOYUT bayt)"
+          if [ "$BOYUT" -lt 1000000 ]; then
+            echo "!!! AAB cok kucuk ($BOYUT bayt), bozuk olabilir"
+            exit 1
+          fi
+
+      - name: AAB'yi sakla
+        if: steps.imza.outputs.var == 'evet'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fourhit-release-aab
+          path: mobil/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
