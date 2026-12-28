@@ -32,3 +32,10 @@ mobil/node_modules/
 
 # subagent-driven-development calisma alani (uretilmis, surumlemeye girmez)
 .superpowers/
+
+# logo/ikon arastirmasinin CIKTILARI (28 MB, 77 dosya).
+# Uretenler surumleniyor: tools/logo-*.mjs, tools/ikon-magaza.mjs,
+# tools/6g-govde.mjs. Secilen ikon zaten client/assets/ altinda.
+# Ciktiyi tarihe gommek her klonlayana kalici bir bedel yukler, uretici
+# betikler ise ayni sonucu her zaman geri verir.
+tasarim/
